@@ -796,6 +796,45 @@ un cliente.
   attiva; quando ce ne sarà una, la policy va allargata a `owner_id` e
   `created_by` uguali a `auth.uid()`.
 
+## La milestone segue le sue task (§503, migration 284_milestone_segue_task)
+
+Chiudere l'ultima task di una milestone non chiudeva la milestone: restava «da
+fare» con tutto il lavoro fatto, e al 27 novembre erano otto consegne così. Il
+contrario c'era già — «Completa milestone» sulla corsia chiude anche le task
+aperte, dopo una conferma — e resta com'è.
+
+- **Nel database, non in un'azione.** `trg_tasks_milestone_segue` su `tasks`
+  (dopo insert, delete e update di `status`, `milestone_id`, `deleted_at`)
+  chiama `milestone_segue_task(milestone, riapri)`. Una task si chiude da «Le
+  mie attività», dalla corsia, dall'assistente, dal connettore di Claude e
+  dall'import: una regola scritta in uno solo di quei posti non è una regola.
+- **Si chiude** quando ha almeno una task viva (fuori dal cestino) e sono tutte
+  `completato`: `completata`, con `completed_at`. Una milestone senza task non
+  si chiude — non c'è niente da cui dedurlo.
+- **Si riapre** («da fare», `completed_at` a NULL) quando una task ci **entra**
+  aperta: riaperta, aggiunta, spostata dentro, ripristinata dal cestino. Una
+  task già aperta che passa da «da fare» a «in corso» non riapre niente: una
+  milestone chiusa a mano con task aperte (sette al 27 novembre) resta chiusa
+  finché qualcuno non riapre una task.
+- **Fuori, di proposito**: le milestone di sistema («Operatività continua»), che
+  non hanno data, non si chiudono e ricevono le serie ricorrenti — si
+  chiuderebbero e riaprirebbero a ogni occorrenza; le milestone
+  `in_approvazione` e quelle con `approval_required`, perché lì manca
+  un'approvazione, non lavoro.
+- **Chi ha chiuso l'ultima task è l'autore** anche della milestone completata:
+  `log_activity()` legge `x-actor-id` dalla stessa richiesta. Il riallineamento
+  della migration (le otto consegne già fatte) risulta «Sistema».
+- **Le funzioni non si chiamano da fuori**: `SECURITY DEFINER` perché la task la
+  può chiudere anche chi non ha il permesso di scrivere sulla milestone, quindi
+  chiuse a `PUBLIC`, `anon` e `authenticated`.
+- **Verifica**: dentro un blocco annullato in produzione, il 20 novembre —
+  riallineamento 6 → 0 e nessuna milestone di sistema chiusa; tutte chiuse →
+  completata con autore in cronologia; riaperta una → da fare; da fare → in
+  corso non cambia niente; task aggiunta → riapre, nel cestino → richiude,
+  ripristinata → riapre, eliminata → richiude; sistema resta aperta; chiusa a
+  mano con task aperte resta chiusa; con approvazione richiesta non si chiude;
+  zero permessi ad `anon`/`authenticated`/`PUBLIC`.
+
 ## Più assegnatari alla nascita (§470)
 
 Il composer aveva una tendina sola: per dare la task a due persone si creava,
