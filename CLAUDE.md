@@ -399,7 +399,11 @@ admin. Il bottone «Nuovo Cliente» in `ClientiList` non passa più da
 ruolo, e la porta vera è `requireClientCreator()` nell'action: `admin` + `manager`.
 
 **Creare non è gestire.** Modifica dell'anagrafica, label, canone, dati fiscali
-ed eliminazione restano `requireAdmin`. Il workspace resta senza numeri perché
+ed eliminazione restano `requireAdmin`. Una sola eccezione (§504,
+`puoCambiareStato` in `lib/clients.ts`): il manager riporta attivo un cliente
+in pending (`stabile` o `in_bilico`) dal badge in testata, perché quando il
+lavoro riparte lo sa chi segue il cliente; il verso si controlla in `applyLabelChange` sullo
+stato letto dal database, e fermare, perdere o promuovere resta all'admin. Il workspace resta senza numeri perché
 la `NewClientModal` non ne chiede: `mrr: 0`, `payment_status: 'in_attesa'`,
 avvio a oggi (§169, li riscrive il primo contratto venduto). La riga che torna
 dall'insert arriva però dalla tabella piena, non dalla VIEW: `onCreated` la

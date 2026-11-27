@@ -14,7 +14,7 @@ import { SOCIAL_TAB } from '@/lib/social'
 import { ClientFilesTab } from '@/components/clients/tabs/ClientFilesTab'
 import { clientName } from '@/lib/utils'
 import { mrrOrigin, economicsHref, CONTRACT_PERIOD_HINT, PAYMENT_STATUS_HINT } from '@/lib/economics-source'
-import { paymentLabel, isLead } from '@/lib/clients'
+import { paymentLabel, isLead, puoCambiareStato } from '@/lib/clients'
 import dynamic from 'next/dynamic'
 // una scheda sola è a video per volta: le altre non devono pesare sul primo
 // carico. /clienti/[id] era la rotta più grossa dell'app.
@@ -126,8 +126,10 @@ function InlineTextField({ value, field, clientId, canEdit, className = '' }: {
 }
 
 // Inline select/badge that opens a dropdown on click
-function InlineBadgeSelect({ value, options, field, clientId, canEdit, badgeClass, labelFn }: {
-  value: string; options: string[]; field: string; clientId: string; canEdit: boolean;
+function InlineBadgeSelect({ value, options, field, clientId, canEdit: puoModificare, badgeClass, labelFn }: {
+  /* §504 — le voci possono dipendere dallo stato attuale: il manager riporta
+     attivo un cliente in pending, e da lì il badge torna in sola lettura. */
+  value: string; options: string[] | ((current: string) => string[]); field: string; clientId: string; canEdit: boolean;
   badgeClass: (v: string) => string; labelFn?: (v: string) => string
 }) {
   const [open, setOpen] = useState(false)
@@ -164,6 +166,8 @@ function InlineBadgeSelect({ value, options, field, clientId, canEdit, badgeClas
   }
 
   const label = labelFn ? labelFn(current) : current.replace('_', ' ')
+  const voci = typeof options === 'function' ? options(current) : options
+  const canEdit = puoModificare && voci.some(v => v !== current)
 
   return (
     <div className="relative inline-block">
@@ -184,7 +188,7 @@ function InlineBadgeSelect({ value, options, field, clientId, canEdit, badgeClas
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div role="menu"
             className="absolute top-full left-0 mt-1 bg-surface border border-border-strong rounded-xl shadow-pop z-50 min-w-[150px] overflow-hidden p-1 animate-scale-in">
-            {options.map(opt => (
+            {voci.map(opt => (
               <button key={opt} role="menuitem" onClick={() => select(opt)}
                 className={`w-full flex items-center gap-2 text-left px-2.5 py-1.5 rounded-lg text-xs capitalize transition-colors ${
                   opt === current ? 'bg-gold-dim text-gold-text font-bold' : 'text-text-primary hover:bg-surface-hover'}`}>
@@ -297,8 +301,10 @@ export function ClientPageClient({
                 {client.client_type === 'growth_digital' ? 'Growth + Digital'
                   : client.client_type === 'digital' ? 'Digital' : 'Growth'}
               </span>
-              <InlineBadgeSelect value={client.client_label ?? 'stabile'} options={labelOptions} field="client_label"
-                clientId={client.id} canEdit={isAdmin}
+              <InlineBadgeSelect value={client.client_label ?? 'stabile'} field="client_label"
+                options={attuale => labelOptions.filter(a => a === attuale
+                  || puoCambiareStato({ admin: isAdmin, manager: currentProfile?.app_role === 'manager' }, attuale as ClientLabel, a as ClientLabel))}
+                clientId={client.id} canEdit={isAdmin || currentProfile?.app_role === 'manager'}
                 labelFn={v => LABEL_TEXT[v] ?? v}
                 badgeClass={v => labelBadge[v] ?? 'border-border text-text-secondary bg-transparent'} />
             </div>

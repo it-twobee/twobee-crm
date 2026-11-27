@@ -41,6 +41,24 @@ export const countsInStats = (c: Countable) =>
   !c.is_internal && !isLost(c) && !isPaused(c) && !isLead(c)
 
 /**
+ * §504 — Riportare attivo un cliente fermo lo fa anche il manager.
+ *
+ * Lo stato del cliente resta una decisione da admin (§317: creare non è
+ * gestire), con una porta sola aperta: da `pending` a uno stato attivo. È il
+ * gesto di chi segue il cliente quando il lavoro riparte, e Plus Vending era
+ * rimasto «in pending» perché chi lo segue, da manager, non poteva toccarlo.
+ * Il resto no: fermare, perdere, fare lead o partner cambia i conti e la
+ * storia del rapporto, e resta all'admin.
+ */
+export const RIATTIVA_IN: ClientLabel[] = ['stabile', 'in_bilico']
+
+export const puoCambiareStato = (
+  chi: { admin: boolean; manager: boolean },
+  da: ClientLabel | null | undefined,
+  a: ClientLabel,
+) => chi.admin || (chi.manager && da === 'pending' && RIATTIVA_IN.includes(a))
+
+/**
  * §326 — In che area della lista sta questa riga.
  *
  * `is_internal` dice «non conta nelle statistiche» (§213) e sotto quella parola

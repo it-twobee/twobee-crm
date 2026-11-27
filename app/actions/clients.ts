@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient, createActorClient } from '@/lib/supabase/admin'
 import { revalidatePath } from 'next/cache'
 import { SUPER_ADMIN_EMAILS, ADMIN_ROLES, canCreateClients } from '@/lib/permissions'
-import type { ClientSegment } from '@/lib/clients'
+import { puoCambiareStato, type ClientSegment } from '@/lib/clients'
 import type {
   Client, ClientContact, ClientStakeholder, StakeholderRole,
   ClientType, ClientLabel, PaymentStatus,
@@ -295,12 +295,30 @@ export async function setClientSegment(clientIds: string[], segment: ClientSegme
   return clientIds.length
 }
 
+/**
+ * §504 — Chi può cambiare lo stato dalla scheda: l'admin sempre, il manager
+ * solo per riportare attivo un cliente in pending (`puoCambiareStato`). Il
+ * verso si controlla in `applyLabelChange`, sullo stato letto dal database:
+ * quello che il browser crede di vedere non conta.
+ */
+async function requireLabelEditor(): Promise<{ uid: string; admin: boolean; manager: boolean }> {
+  const sb = await createClient()
+  const { data: { user } } = await sb.auth.getUser()
+  if (!user) throw new Error('Non autenticato')
+  const { data: p } = await sb.from('profiles').select('role, app_role, email').eq('id', user.id).single()
+  const admin = p?.role === 'admin' || SUPER_ADMIN_EMAILS.includes(p?.email ?? '')
+  const manager = p?.app_role === 'manager'
+  if (!admin && !manager) throw new Error('Permesso negato: lo stato del cliente lo cambiano admin e manager')
+  return { uid: user.id, admin, manager }
+}
+
 /** Cambio label dalla scheda cliente (badge in testata). */
 export async function setClientLabel(clientId: string, label: ClientLabel) {
-  const uid = await requireAdmin()
-  await applyLabelChange(clientId, label, uid)
+  const chi = await requireLabelEditor()
+  await applyLabelChange(clientId, label, chi.uid, da => puoCambiareStato(chi, da, label))
   revClient(clientId)
   revalidatePath('/clienti')
+  revalidatePath('/workspace/clienti')
   revalidatePath('/dashboard')
 }
 
@@ -309,7 +327,10 @@ export async function setClientLabel(clientId: string, label: ClientLabel) {
  * prima volta soltanto — avvisa gli admin. `lost_at` non si azzera se il cliente
  * torna attivo, così un secondo passaggio da "perso" non rinotifica.
  */
-async function applyLabelChange(clientId: string, label: ClientLabel, actorId: string) {
+async function applyLabelChange(
+  clientId: string, label: ClientLabel, actorId: string,
+  consenti?: (da: ClientLabel) => boolean,
+) {
   const admin = createActorClient(actorId)
   const COLS = 'client_label, company_name, display_name, mrr'
   // finché la 161 non è applicata si degrada: si cambia label, ma senza memoria
@@ -320,6 +341,9 @@ async function applyLabelChange(clientId: string, label: ClientLabel, actorId: s
   if (res.error) throw new Error(res.error.message)
   const before = res.data as { client_label: ClientLabel; company_name: string; display_name: string | null; mrr: number | null; lost_at?: string | null }
   if (before.client_label === label) return
+  if (consenti && !consenti(before.client_label)) {
+    throw new Error('Permesso negato: un manager può solo riportare attivo un cliente in pending')
+  }
 
   const firstLoss = label === 'perso' && !before.lost_at
   // §176: la sospensione tiene l'ULTIMA data, non la prima — serve a sapere da

@@ -1,5 +1,5 @@
 /* Verifica degli stati del cliente. Esegui: npx tsx lib/clients.check.ts */
-import { isLost, isPaused, isLead, countsInStats, countsInDelivery, pausedDays, paymentLabel } from '@/lib/clients'
+import { isLost, isPaused, isLead, countsInStats, countsInDelivery, pausedDays, paymentLabel, puoCambiareStato } from '@/lib/clients'
 import type { ClientLabel } from '@/lib/types/database'
 import { canSeeClientAnagrafica, canSeeEconomics } from '@/lib/permissions'
 
@@ -80,6 +80,19 @@ is('profilo assente: anagrafica nascosta', canSeeClientAnagrafica(null), false)
 is('ruolo assente: anagrafica nascosta', canSeeClientAnagrafica({}), false)
 is('Marco: anagrafica visibile', canSeeClientAnagrafica({ email: 'm.lucci@twobee.it' }), true)
 is('manager: economics ancora vietate', canSeeEconomics({ app_role: 'manager' }), false)
+
+console.log('\n— Chi cambia lo stato (§504) —')
+/* Il manager ha una porta sola: da pending a uno stato attivo. Ogni altra
+   coppia resta all'admin, e la lista sotto è il posto dove deciderlo. */
+const MANAGER = { admin: false, manager: true }
+const coppie = TUTTI.flatMap(da => TUTTI.filter(a => a !== da && puoCambiareStato(MANAGER, da, a)).map(a => `${da}→${a}`))
+is('manager: solo la riattivazione', coppie, ['pending→stabile', 'pending→in_bilico'])
+is('manager: non ferma un cliente attivo', puoCambiareStato(MANAGER, 'stabile', 'pending'), false)
+is('manager: non riapre un perso', puoCambiareStato(MANAGER, 'perso', 'stabile'), false)
+is('manager: non promuove un lead', puoCambiareStato(MANAGER, 'lead', 'stabile'), false)
+is('stato ignoto: no', puoCambiareStato(MANAGER, null, 'stabile'), false)
+is('admin: tutto', TUTTI.every(da => TUTTI.every(a => puoCambiareStato({ admin: true, manager: false }, da, a))), true)
+is('né admin né manager: niente', TUTTI.some(a => puoCambiareStato({ admin: false, manager: false }, 'pending', a)), false)
 
 console.log(fail ? `\n${fail} controlli falliti.` : '\nTutti i controlli passano.')
 process.exit(fail ? 1 : 0)
