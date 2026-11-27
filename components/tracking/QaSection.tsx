@@ -10,7 +10,7 @@ import { Card, GoldButton, QaChip, fmtDate } from './ui'
 
 /**
  * Il blocco mostra l'ultimo esito, non una verifica dal vivo: dopo aver
- * cambiato Property ID, container o Pixel va rilanciato, altrimenti resta
+ * cambiato sito, container o Pixel va rilanciato, altrimenti resta
  * fermo al risultato precedente.
  */
 export function QaSection({ clientId, onChanged }: { clientId: string; onChanged: () => void }) {

@@ -22,10 +22,9 @@ const AnagraficaTab = dynamic(() => import('./tabs/AnagraficaTab').then(m => ({ 
 const PanoramicaTab = dynamic(() => import('./tabs/PanoramicaTab').then(m => ({ default: m.PanoramicaTab })))
 const ClientProjectsTab = dynamic(() => import('./tabs/ClientProjectsTab').then(m => ({ default: m.ClientProjectsTab })))
 const ClientAdHocTab = dynamic(() => import('./tabs/ClientAdHocTab').then(m => ({ default: m.ClientAdHocTab })))
-// §316 — modulo Tracking: quattro tab, le ultime due solo per lo staff interno
+// §316 — modulo Tracking: tre tab, l'ultima solo per lo staff interno
 const ClientTrackingTab = dynamic(() => import('@/components/tracking/ClientTrackingTab').then(m => ({ default: m.ClientTrackingTab })))
 const ClientReportTab = dynamic(() => import('@/components/tracking/ClientReportTab').then(m => ({ default: m.ClientReportTab })))
-const ClientKeysTab = dynamic(() => import('@/components/tracking/ClientKeysTab').then(m => ({ default: m.ClientKeysTab })))
 const ClientLoginsTab = dynamic(() => import('@/components/tracking/ClientLoginsTab').then(m => ({ default: m.ClientLoginsTab })))
 const ClientPortalTab = dynamic(() => import('./tabs/ClientPortalTab').then(m => ({ default: m.ClientPortalTab })))
 const ClientSocialTab = dynamic(() => import('./tabs/ClientSocialTab').then(m => ({ default: m.ClientSocialTab })))
@@ -220,7 +219,7 @@ export function ClientPageClient({
   const canSeeAnagrafica = canSeeClientAnagrafica(currentProfile)
   const canManagePortal = canManageClientPortal(currentProfile) && !isLead(client)
   const canSeeMrr = isAdminLevel && !hideEconomics
-  // chiavi e password: staff interno, mai esterni (TRACKING_SECRET_ROLES)
+  // password degli accessi: staff interno, mai esterni (TRACKING_SECRET_ROLES)
   const canSeeSecrets = isAdmin || canSeeTrackingSecrets(currentProfile?.app_role)
   // dal workspace le rotte admin sono rimbalzate dal middleware
   const portalBase = backHref.startsWith('/workspace') ? '/workspace' : ''
@@ -240,7 +239,7 @@ export function ClientPageClient({
     { label: 'Task al cliente', index: 4 },
     { label: 'Tracking', index: 6 },
     { label: 'Report', index: 7 },
-    ...(canSeeSecrets ? [{ label: 'Chiavi', index: 8 }, { label: 'Accessi', index: 9 }] : []),
+    ...(canSeeSecrets ? [{ label: 'Accessi', index: 9 }] : []),
     /* §403 — lo spazio file c'è per ogni cliente, senza aspettare il portale:
        è dove mettiamo la roba nostra del lavoro, e dove arriva la sua. */
     { label: 'File', index: 11 },
@@ -404,7 +403,6 @@ export function ClientPageClient({
         {activeTab === 5 && economics}
         {activeTab === 6 && <ClientTrackingTab clientId={client.id} website={client.website ?? ''} />}
         {activeTab === 7 && <ClientReportTab clientId={client.id} clientName={clientName(client)} />}
-        {activeTab === 8 && canSeeSecrets && <ClientKeysTab clientId={client.id} />}
         {activeTab === 9 && canSeeSecrets && <ClientLoginsTab clientId={client.id} clientName={clientName(client)} />}
         {activeTab === 11 && <ClientFilesTab key={client.id} clientId={client.id}
           portalTabHref={canManagePortal ? `${portalBase}/clienti/${client.id}?tab=${PORTAL_TAB}` : undefined} />}

@@ -1,83 +1,48 @@
 'use server'
 
+import { randomUUID } from 'crypto'
 import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireStaff } from '@/lib/tracking/guards'
 import { run } from '@/lib/tracking/action-result'
 import { TrackingError } from '@/lib/tracking/errors'
-import { isVaultConfigured } from '@/lib/tracking/crypto'
-import { hasAgencyKey, hasClientKey } from '@/lib/tracking/secrets'
-import { definitionFor, periodLast30, type ReportPeriod, type ShapedReport } from '@/lib/tracking/reporting'
-import { runHistory, loadReport } from '@/lib/tracking/reporting-store'
+import { deleteObject, isStorageConfigured, putObject, sanitizeFilename } from '@/lib/storage/s3'
 import {
-  runGa4Report as ga4Runner, runKlaviyoReport as klaviyoRunner, runMetaReport as metaRunner,
-  type Ga4ReportOutcome, type KlaviyoReportOutcome, type MetaReportOutcome, type ReportClient,
-} from '@/lib/tracking/reporting-runners'
-import { fetchMetadata, type Ga4Metadata } from '@/lib/tracking/ga4'
-import { ga4ContextFor } from '@/lib/tracking/contexts'
-import type { ClientTracking, TrackingReportRun } from '@/lib/types/database'
+  MAX_REPORT_BYTES, REPORT_PROMPT, compareReports, comparisonSummary, comparisonText, detectFileKind,
+  extractReportData, monthLabel, parseMonth, previousMonth, resolveMonth,
+  type ComparisonOutcome, type ComparisonText, type MetricComparison, type ReportData, type ReportFileKind,
+} from '@/lib/tracking/monthly-report'
+import type { TrackingMonthlyReport } from '@/lib/types/database'
 
-export type SourceState = { canRun: boolean; blockers: string[] }
-export type ReportStatus = {
-  propertyId: string
-  leadEvent: string
-  archetype: string | null
-  definition: string | null
-  period: ReportPeriod
-  ga4: SourceState
-  klaviyo: SourceState
-  meta: SourceState
-  runs: TrackingReportRun[]
+/*
+ * Report mensili caricati a mano. Il file (HTML o PDF, preparato con Claude
+ * Code) va su MinIO; la riga tiene il blocco dati letto dall'HTML, da cui si
+ * fa il confronto col mese precedente. Lettura del blocco, mese e confronto
+ * stanno in `lib/tracking/monthly-report.ts`, condiviso col laboratorio.
+ */
+
+const COLUMNS = 'id, client_id, month, kind, filename, size, object_key, data, uploaded_at, uploaded_by'
+const MIME: Record<ReportFileKind, string> = { html: 'text/html; charset=utf-8', pdf: 'application/pdf' }
+
+export type MonthSummary = {
+  month: string; label: string; kind: ReportFileKind; filename: string; size: number
+  uploadedAt: string; hasData: boolean; metrics: number
+}
+export type ReportsState = { months: MonthSummary[]; prompt: string; maxBytes: number; storageConfigured: boolean }
+export type ComparisonRow = MetricComparison & { testo: ComparisonText }
+export type MonthView = MonthSummary & {
+  data: ReportData | null
+  previous: { month: string; label: string; available: boolean; hasData: boolean }
+  comparison: ComparisonRow[] | null
+  summary: Record<ComparisonOutcome, number> | null
 }
 
-/** Stato del tab: cosa manca per poter generare, per ogni fonte, più lo storico. */
-export async function getReportStatus(clientId: string) {
-  return run(async (): Promise<ReportStatus> => {
-    await requireStaff()
-    const admin = createAdminClient()
-    const [{ data: tracking }, ga4Agency, klaviyoKey, metaAccount, metaToken, runs] = await Promise.all([
-      admin.from('client_tracking').select('*').eq('client_id', clientId).maybeSingle(),
-      hasAgencyKey(admin, 'ga4'), hasClientKey(admin, clientId, 'klaviyo'),
-      hasClientKey(admin, clientId, 'meta'), hasAgencyKey(admin, 'meta'),
-      runHistory(admin, clientId),
-    ])
-    const t = (tracking ?? null) as ClientTracking | null
-    const vault = isVaultConfigured()
-    const vaultBlocker = 'VAULT_KEY non configurata sul server: i segreti non sono leggibili'
-
-    const ga4: string[] = []
-    if (!t?.archetype) ga4.push('Assegna un archetipo al cliente nel tab Tracking (determina la definizione del report)')
-    if (!t?.ga4_property_id) ga4.push('Inserisci il Property ID GA4 di questo cliente')
-    if (!ga4Agency) ga4.push('Configura il service account GA4 in Impostazioni → Chiavi tracking')
-    if (!vault) ga4.push(vaultBlocker)
-
-    const klaviyo: string[] = []
-    if (!klaviyoKey) klaviyo.push('Inserisci la chiave API Klaviyo nel tab Chiavi di questo cliente')
-    if (!vault) klaviyo.push(vaultBlocker)
-
-    const meta: string[] = []
-    if (!metaAccount) meta.push("Inserisci l'Ad Account ID nel tab Chiavi di questo cliente")
-    if (!metaToken) meta.push('Configura il token System User Meta in Impostazioni → Chiavi tracking')
-    if (!vault) meta.push(vaultBlocker)
-
-    let definition: string | null = null
-    try { definition = t?.archetype ? definitionFor(t.archetype)?.title ?? null : null } catch (e) { ga4.push(String(e instanceof Error ? e.message : e)) }
-
-    return {
-      propertyId: t?.ga4_property_id ?? '', leadEvent: t?.lead_event ?? '', archetype: t?.archetype ?? null, definition,
-      period: periodLast30(),
-      ga4: { canRun: ga4.length === 0, blockers: ga4 },
-      klaviyo: { canRun: klaviyo.length === 0, blockers: klaviyo },
-      meta: { canRun: meta.length === 0, blockers: meta },
-      runs,
-    }
-  })
-}
-
-async function reportClient(clientId: string, uid: string): Promise<ReportClient> {
-  const { data } = await createAdminClient().from('client_tracking').select('*').eq('client_id', clientId).maybeSingle()
-  if (!data) throw new TrackingError(409, 'Configura prima il tracking del cliente (archetipo, Property ID, chiavi)')
-  return { id: clientId, tracking: data as ClientTracking, createdBy: uid }
+/** Prima della migration la tabella non c'è: lo si dice, invece di un errore di Postgres. */
+function dbError(error: { code?: string; message: string }): Error {
+  if (error.code === '42P01' || error.code === 'PGRST205') {
+    return new TrackingError(503, 'Report mensili non ancora attivi: manca la migration sul database')
+  }
+  return new Error(error.message)
 }
 
 function revalidate(clientId: string) {
@@ -85,49 +50,106 @@ function revalidate(clientId: string) {
   revalidatePath(`/workspace/clienti/${clientId}`)
 }
 
-export async function runGa4Report(clientId: string) {
-  return run(async (): Promise<Ga4ReportOutcome> => {
-    const { uid } = await requireStaff()
-    const result = await ga4Runner(createAdminClient(), await reportClient(clientId, uid))
-    revalidate(clientId)
-    return result
-  })
+function summaryOf(r: TrackingMonthlyReport): MonthSummary {
+  return {
+    month: r.month, label: monthLabel(r.month), kind: r.kind, filename: r.filename, size: r.size,
+    uploadedAt: r.uploaded_at, hasData: !!r.data, metrics: r.data?.metriche.length ?? 0,
+  }
 }
 
-export async function runKlaviyoReport(clientId: string) {
-  return run(async (): Promise<KlaviyoReportOutcome> => {
-    const { uid } = await requireStaff()
-    const result = await klaviyoRunner(createAdminClient(), await reportClient(clientId, uid))
-    revalidate(clientId)
-    return result
-  })
+async function loadRow(clientId: string, month: string): Promise<TrackingMonthlyReport | null> {
+  const { data, error } = await createAdminClient().from('tracking_monthly_reports').select(COLUMNS)
+    .eq('client_id', clientId).eq('month', month).maybeSingle()
+  if (error) throw dbError(error)
+  return (data ?? null) as TrackingMonthlyReport | null
 }
 
-export async function runMetaReport(clientId: string) {
-  return run(async (): Promise<MetaReportOutcome> => {
-    const { uid } = await requireStaff()
-    const result = await metaRunner(createAdminClient(), await reportClient(clientId, uid))
-    revalidate(clientId)
-    return result
-  })
+/** Un mese con il confronto sul mese di calendario precedente. */
+async function monthView(clientId: string, month: string): Promise<MonthView> {
+  const prevMonth = previousMonth(month)
+  const [row, prev] = await Promise.all([loadRow(clientId, month), loadRow(clientId, prevMonth)])
+  if (!row) throw new TrackingError(404, `Nessun report per ${monthLabel(month)}`)
+  const rows = row.data ? compareReports(row.data, prev?.data ?? null) : null
+  return {
+    ...summaryOf(row),
+    data: row.data,
+    previous: { month: prevMonth, label: monthLabel(prevMonth), available: !!prev, hasData: !!prev?.data },
+    comparison: rows?.map(r => ({ ...r, testo: comparisonText(r) })) ?? null,
+    summary: rows && prev?.data ? comparisonSummary(rows) : null,
+  }
 }
 
-export async function getReport(clientId: string, runId: string) {
-  return run(async (): Promise<ShapedReport> => {
+export async function getMonthlyReports(clientId: string) {
+  return run(async (): Promise<ReportsState> => {
     await requireStaff()
-    return loadReport(createAdminClient(), clientId, runId)
+    const { data, error } = await createAdminClient().from('tracking_monthly_reports').select(COLUMNS)
+      .eq('client_id', clientId).order('month', { ascending: false })
+    if (error) throw dbError(error)
+    return {
+      months: ((data ?? []) as TrackingMonthlyReport[]).map(summaryOf),
+      prompt: REPORT_PROMPT, maxBytes: MAX_REPORT_BYTES, storageConfigured: isStorageConfigured(),
+    }
   })
 }
 
-/** Metriche e dimensioni realmente disponibili sulla property, custom comprese. */
-export async function getGa4Metadata(clientId: string) {
-  return run(async (): Promise<Ga4Metadata> => {
+export async function getMonthlyReport(clientId: string, month: string) {
+  return run(async (): Promise<MonthView> => {
     await requireStaff()
-    const admin = createAdminClient()
-    const { data } = await admin.from('client_tracking').select('ga4_property_id').eq('client_id', clientId).maybeSingle()
-    if (!data?.ga4_property_id) throw new TrackingError(409, 'Property ID GA4 mancante per questo cliente')
-    const prepared = await ga4ContextFor(admin)
-    if (!prepared.context) throw new TrackingError(409, prepared.error)
-    return fetchMetadata(data.ga4_property_id as string, prepared.context)
+    return monthView(clientId, parseMonth(month))
+  })
+}
+
+/**
+ * Caricamento: `file`, `mese` (vuoto se lo dice il blocco dati) e `sostituisci`.
+ * Un mese già presente si sostituisce solo con `sostituisci=1`, così un
+ * caricamento distratto non cancella il report giusto: senza, risponde 409.
+ */
+export async function uploadMonthlyReport(clientId: string, form: FormData) {
+  return run(async (): Promise<MonthView & { replaced: boolean }> => {
+    const { uid } = await requireStaff()
+    if (!isStorageConfigured()) throw new TrackingError(503, 'Archivio file non configurato sul server: il report non si può salvare')
+    const file = form.get('file')
+    if (!(file instanceof File)) throw new TrackingError(400, 'Nessun file ricevuto')
+    const bytes = new Uint8Array(await file.arrayBuffer())
+
+    const kind = detectFileKind(bytes)
+    const data = kind === 'html' ? extractReportData(new TextDecoder().decode(bytes)) : null
+    const month = resolveMonth(form.get('mese'), data)
+    const existing = await loadRow(clientId, month)
+    if (existing && form.get('sostituisci') !== '1') {
+      throw new TrackingError(409, `Esiste già il report di ${monthLabel(month)} (${existing.filename}): vuoi sostituirlo?`)
+    }
+
+    const filename = sanitizeFilename(file.name || 'report')
+    const objectKey = `tracking-report/${clientId}/${month}/${randomUUID()}-${filename}`
+    await putObject(objectKey, bytes, MIME[kind])
+
+    const { error } = await createAdminClient().from('tracking_monthly_reports').upsert({
+      client_id: clientId, month, kind, filename, size: bytes.length, object_key: objectKey, data,
+      uploaded_at: new Date().toISOString(), uploaded_by: uid,
+    }, { onConflict: 'client_id,month' })
+    if (error) {
+      await deleteObject(objectKey).catch(() => undefined)
+      throw dbError(error)
+    }
+    // il file vecchio si toglie solo a riga aggiornata: prima, un errore a DB
+    // lascerebbe la riga a puntare su un oggetto già cancellato
+    if (existing) await deleteObject(existing.object_key).catch(e => console.error('[tracking] report sostituito, oggetto vecchio non rimosso:', e))
+
+    revalidate(clientId)
+    return { ...(await monthView(clientId, month)), replaced: !!existing }
+  })
+}
+
+export async function deleteMonthlyReport(clientId: string, month: string) {
+  return run(async (): Promise<void> => {
+    await requireStaff()
+    const m = parseMonth(month)
+    const row = await loadRow(clientId, m)
+    if (!row) throw new TrackingError(404, `Nessun report per ${monthLabel(m)}`)
+    const { error } = await createAdminClient().from('tracking_monthly_reports').delete().eq('id', row.id)
+    if (error) throw dbError(error)
+    await deleteObject(row.object_key).catch(e => console.error('[tracking] report eliminato, oggetto non rimosso:', e))
+    revalidate(clientId)
   })
 }

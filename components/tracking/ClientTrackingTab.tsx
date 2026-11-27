@@ -15,8 +15,8 @@ import { SiteCheckSection } from './SiteCheckSection'
 import { QaSection } from './QaSection'
 
 const EMPTY: Omit<ClientTracking, 'client_id' | 'created_at' | 'updated_at' | 'updated_by'> = {
-  archetype: null, cms: '', gtm_container_id: '', meta_pixel_id: '', ga4_property_id: '', ga4_measurement_id: '', lead_event: '',
-  status_gtm: 'todo', status_ga4: 'todo', status_meta_pixel: 'todo', status_klaviyo: 'todo', status_gsc: 'todo',
+  archetype: null, cms: '', gtm_container_id: '', meta_pixel_id: '', ga4_measurement_id: '',
+  status_gtm: 'todo', status_ga4: 'todo', status_meta_pixel: 'todo', status_gsc: 'todo',
 }
 
 type Form = { archetype: string; cms: string; gtm_container_id: string; ga4_measurement_id: string; meta_pixel_id: string; website: string }
@@ -107,7 +107,7 @@ export function ClientTrackingTab({ clientId, website: initialWebsite }: { clien
             <input value={form.gtm_container_id} onChange={e => setForm(f => ({ ...f, gtm_container_id: e.target.value }))}
               className={`${inputCls} font-mono`} placeholder="GTM-ABC1234" />
           </Field>
-          <Field label="ID misurazione GA4" hint="G-XXXXXXXXXX, non il Property ID">
+          <Field label="ID misurazione GA4" hint="G-XXXXXXXXXX: lo confronta la verifica del sito">
             <input value={form.ga4_measurement_id} onChange={e => setForm(f => ({ ...f, ga4_measurement_id: e.target.value }))}
               className={`${inputCls} font-mono`} placeholder="G-ABC123DEF4" />
           </Field>

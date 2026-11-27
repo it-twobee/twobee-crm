@@ -1,5 +1,5 @@
 import { getSessionProfile, type SessionProfile } from '@/lib/auth'
-import { canSeeTrackingSecrets, canManageAgencyKeys, isAdminRole, isSuperAdminRaw } from '@/lib/permissions'
+import { canSeeTrackingSecrets, isSuperAdminRaw } from '@/lib/permissions'
 import { TrackingError } from './errors'
 
 /**
@@ -19,26 +19,10 @@ export async function requireStaff(): Promise<Viewer> {
   return { uid: profile.id, profile }
 }
 
-/** Staff interno: chi può vedere chiavi e password (`TRACKING_SECRET_ROLES`). */
+/** Staff interno: chi può vedere le password degli accessi (`TRACKING_SECRET_ROLES`). */
 export async function requireInternalStaff(): Promise<Viewer> {
   const v = await requireStaff()
   const ok = canSeeTrackingSecrets(v.profile.app_role) || isSuperAdminRaw(v.profile.email, v.profile.app_role)
   if (!ok) throw new TrackingError(403, 'Le credenziali sono riservate allo staff interno')
-  return v
-}
-
-/** Admin: chiavi condivise e impostazioni. */
-export async function requireAdmin(): Promise<Viewer> {
-  const v = await requireStaff()
-  const ok = v.profile.role === 'admin' || isAdminRole(v.profile.app_role) || isSuperAdminRaw(v.profile.email, v.profile.app_role)
-  if (!ok) throw new TrackingError(403, 'Riservato agli amministratori')
-  return v
-}
-
-/** Chiavi condivise: admin e manager (`TRACKING_SHARED_ROLES`). */
-export async function requireAgencyKeyManager(): Promise<Viewer> {
-  const v = await requireStaff()
-  const ok = canManageAgencyKeys(v.profile.app_role) || v.profile.role === 'admin' || isSuperAdminRaw(v.profile.email, v.profile.app_role)
-  if (!ok) throw new TrackingError(403, 'Le chiavi condivise le gestiscono admin e manager')
   return v
 }

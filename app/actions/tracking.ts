@@ -7,8 +7,7 @@ import { run } from '@/lib/tracking/action-result'
 import { TrackingError } from '@/lib/tracking/errors'
 import { channelsFor, CHANNEL_KEYS, type TrackingStatus } from '@/lib/tracking/vocab'
 import {
-  normalizeUrl, parseArchetype, parseStatus, parseGtmContainerId, parseLeadEvent,
-  parseMetaPixelId, parseGa4PropertyId, parseGa4MeasurementId, text,
+  normalizeUrl, parseArchetype, parseStatus, parseGtmContainerId, parseMetaPixelId, parseGa4MeasurementId, text,
 } from '@/lib/tracking/validate'
 import { fetchSite, detectTags, evaluate, assertPublicHost, type FoundTags, type EvaluationInput } from '@/lib/tracking/site-check'
 import { templateFor, mergeChecklist, hasItem, EMPTY_CHECKLIST, type MergedChecklist, type ChecklistItemState } from '@/lib/tracking/checklist'
@@ -37,11 +36,11 @@ export async function getClientTracking(clientId: string) {
 }
 
 export type ClientTrackingPatch = Partial<Pick<ClientTracking,
-  'archetype' | 'cms' | 'gtm_container_id' | 'meta_pixel_id' | 'ga4_property_id' | 'ga4_measurement_id' | 'lead_event' |
-  'status_gtm' | 'status_ga4' | 'status_meta_pixel' | 'status_klaviyo' | 'status_gsc'
+  'archetype' | 'cms' | 'gtm_container_id' | 'meta_pixel_id' | 'ga4_measurement_id' |
+  'status_gtm' | 'status_ga4' | 'status_meta_pixel' | 'status_gsc'
 >>
 
-const STATUS_FIELDS = ['status_gtm', 'status_ga4', 'status_meta_pixel', 'status_klaviyo', 'status_gsc'] as const
+const STATUS_FIELDS = ['status_gtm', 'status_ga4', 'status_meta_pixel', 'status_gsc'] as const
 
 /** Scrive solo i campi inviati, validati uno per uno. */
 export async function upsertClientTracking(clientId: string, patch: ClientTrackingPatch) {
@@ -55,9 +54,7 @@ export async function upsertClientTracking(clientId: string, patch: ClientTracki
     if ('cms' in patch) row.cms = text(patch.cms, 80)
     if ('gtm_container_id' in patch) row.gtm_container_id = parseGtmContainerId(patch.gtm_container_id)
     if ('meta_pixel_id' in patch) row.meta_pixel_id = parseMetaPixelId(patch.meta_pixel_id)
-    if ('ga4_property_id' in patch) row.ga4_property_id = parseGa4PropertyId(patch.ga4_property_id)
     if ('ga4_measurement_id' in patch) row.ga4_measurement_id = parseGa4MeasurementId(patch.ga4_measurement_id)
-    if ('lead_event' in patch) row.lead_event = parseLeadEvent(patch.lead_event)
     for (const f of STATUS_FIELDS) if (f in patch) row[f] = parseStatus(f, patch[f])
 
     // Alla prima assegnazione di un archetipo i canali non pertinenti partono
@@ -120,7 +117,7 @@ export type SiteCheckOutcome = {
   durationMs: number
 }
 
-const NO_TAGS: FoundTags = { gtmIds: [], ga4Ids: [], gtagLoaded: false, metaIds: [], fbevents: false, klaviyo: false }
+const NO_TAGS: FoundTags = { gtmIds: [], ga4Ids: [], gtagLoaded: false, metaIds: [], fbevents: false }
 
 /** Scarica la homepage, applica le modifiche di stato e registra l'esito. */
 export async function runSiteCheck(clientId: string) {
@@ -135,7 +132,7 @@ export async function runSiteCheck(clientId: string) {
     if (!client.website) throw new TrackingError(409, "Aggiungi l'URL del sito prima di lanciare la verifica")
     const t = (tracking ?? {
       archetype: null, gtm_container_id: '', meta_pixel_id: '', ga4_measurement_id: '',
-      status_gtm: 'todo', status_ga4: 'todo', status_meta_pixel: 'todo', status_klaviyo: 'todo',
+      status_gtm: 'todo', status_ga4: 'todo', status_meta_pixel: 'todo',
     }) as EvaluationInput
 
     const url = normalizeUrl(client.website)
@@ -154,7 +151,7 @@ export async function runSiteCheck(clientId: string) {
 
     const { error: insErr } = await admin.from('tracking_checks').insert({
       client_id: clientId, url: result.finalUrl, ok: result.ok, http_status: result.httpStatus, error: result.error,
-      gtm_ids: found.gtmIds, ga4_ids: found.ga4Ids, meta_ids: found.metaIds, klaviyo: found.klaviyo,
+      gtm_ids: found.gtmIds, ga4_ids: found.ga4Ids, meta_ids: found.metaIds,
       changes, bytes: result.bytes, duration_ms: result.durationMs,
     })
     if (insErr) throw new Error(insErr.message)

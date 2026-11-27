@@ -4,7 +4,7 @@
  *
  * Politica asimmetrica, e il perché: lo snippet GTM sta SEMPRE nell'HTML, quindi
  * se il container configurato non compare è un'assenza reale e lo stato GTM si
- * muove in entrambe le direzioni. GA4, Meta Pixel e Klaviyo di solito li carica
+ * muove in entrambe le direzioni. GA4 e Meta Pixel di solito li carica
  * GTM a runtime e nel sorgente non compaiono: non trovarli non prova niente, si
  * portano ad "active" solo quando il tag è visibile, mai al ribasso.
  */
@@ -113,7 +113,6 @@ export type FoundTags = {
   gtagLoaded: boolean
   metaIds: string[]
   fbevents: boolean
-  klaviyo: boolean
 }
 
 const unique = (values: string[]): string[] => Array.from(new Set(values))
@@ -142,19 +141,12 @@ export function detectTags(html: string): FoundTags {
   )
   const fbevents = /connect\.facebook\.net\/[^"']*\/fbevents\.js/i.test(html)
 
-  // Solo segnali di codice eseguibile: la parola "klaviyo" in un footer
-  // "powered by" non prova che il tracking sia attivo.
-  const klaviyo =
-    /(static|a|fast)[\w.-]*\.klaviyo\.com/i.test(html) ||
-    /klaviyo\.js/i.test(html) ||
-    /_learnq/.test(html)
-
-  return { gtmIds, ga4Ids, gtagLoaded, metaIds, fbevents, klaviyo }
+  return { gtmIds, ga4Ids, gtagLoaded, metaIds, fbevents }
 }
 
 export type EvaluationInput = Pick<
   ClientTracking,
-  'archetype' | 'gtm_container_id' | 'meta_pixel_id' | 'ga4_measurement_id' | 'status_gtm' | 'status_ga4' | 'status_meta_pixel' | 'status_klaviyo'
+  'archetype' | 'gtm_container_id' | 'meta_pixel_id' | 'ga4_measurement_id' | 'status_gtm' | 'status_ga4' | 'status_meta_pixel'
 >
 export type Evaluation = { changes: TrackingChange[]; notes: string[]; gtmPresente: boolean }
 
@@ -202,13 +194,12 @@ export function evaluate(tracking: EvaluationInput, found: FoundTags): Evaluatio
   const configuredGa4 = (tracking.ga4_measurement_id ?? '').trim().toUpperCase()
   const ga4Mismatch = !!configuredGa4 && found.ga4Ids.length > 0 && !found.ga4Ids.includes(configuredGa4)
 
-  const positives: { key: ChannelKey; label: string; hit: boolean; reason: string; viaApi?: string }[] = [
+  const positives: { key: ChannelKey; label: string; hit: boolean; reason: string }[] = [
     {
       key: 'ga4',
       label: 'GA4',
       hit: !ga4Mismatch && (found.ga4Ids.length > 0 || found.gtagLoaded),
       reason: found.ga4Ids.length ? `Measurement ID ${found.ga4Ids.join(', ')} nel sorgente` : 'gtag.js caricato direttamente nel sorgente',
-      viaApi: 'La prova reale è "Dati GA4 recenti", che interroga la Data API.',
     },
     {
       key: 'meta_pixel',
@@ -216,7 +207,6 @@ export function evaluate(tracking: EvaluationInput, found: FoundTags): Evaluatio
       hit: !pixelMismatch && (found.metaIds.length > 0 || found.fbevents),
       reason: found.metaIds.length ? `Pixel ${found.metaIds.join(', ')} nel sorgente` : 'fbevents.js caricato nel sorgente',
     },
-    { key: 'klaviyo', label: 'Klaviyo', hit: found.klaviyo, reason: 'Script Klaviyo nel sorgente' },
   ]
 
   for (const channel of positives) {
@@ -239,7 +229,7 @@ export function evaluate(tracking: EvaluationInput, found: FoundTags): Evaluatio
       // GTM inietta gli altri tag a runtime: un "non trovato" qui non dice niente.
       notes.push(
         `${channel.label} non compare nell'HTML, ma il sito carica GTM: è il caso normale quando è configurato lì dentro. ` +
-          (channel.viaApi ?? 'Il segnale attendibile è il controllo giornaliero, non il sorgente della pagina.'),
+          "Dal sorgente non si può dire di più: va verificato con l'anteprima di GTM.",
       )
     } else if (tracking[field] === 'active') {
       notes.push(`${channel.label} è segnato attivo ma non compare nell'HTML, e sul sito non c'è GTM che possa caricarlo: da controllare.`)

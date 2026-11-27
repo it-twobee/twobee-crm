@@ -1,6 +1,6 @@
 /* Verifica dei controlli QA puri. Esegui: npx tsx lib/tracking/qa-checks.check.ts */
 import {
-  summarize, checkGtm, checkMetaPixel, evaluatePixels, evaluateGa4, promotionsFor, viewsFor, NO_SITE, type QaTarget, type QaSite,
+  summarize, checkGtm, checkGa4, checkMetaPixel, promotionsFor, viewsFor, NO_SITE, type QaTarget, type QaSite,
 } from '@/lib/tracking/qa-checks'
 
 let fail = 0
@@ -30,8 +30,8 @@ is('c: tutto na → na, non verde', s.get('c')?.status, 'na')
 is('d: solo indeterminati → na', s.get('d')?.status, 'na')
 is('cliente mai controllato assente', s.has('e'), false)
 
-const t = (o: Partial<QaTarget>): QaTarget => ({ website: 'https://sito.it/', gtm_container_id: 'GTM-ABC1234', meta_pixel_id: '1234567890123456', ga4_property_id: '123456789', ...o })
-const site = (o: Partial<QaSite['tags']>, ok = true): QaSite => ({ ok, error: ok ? null : 'Sito non raggiungibile: timeout', tags: { gtmIds: [], metaIds: [], ...o } })
+const t = (o: Partial<QaTarget>): QaTarget => ({ website: 'https://sito.it/', gtm_container_id: 'GTM-ABC1234', meta_pixel_id: '1234567890123456', ...o })
+const site = (o: Partial<QaSite['tags']>, ok = true): QaSite => ({ ok, error: ok ? null : 'Sito non raggiungibile: timeout', tags: { gtmIds: [], metaIds: [], ga4Ids: [], gtagLoaded: false, ...o } })
 
 is('gtm: senza URL → na', checkGtm(t({ website: null }), NO_SITE).status, 'na')
 is('gtm: senza container → na', checkGtm(t({ gtm_container_id: '' }), site({})).status, 'na')
@@ -47,15 +47,14 @@ is('pixel: diverso → problema anche con GTM', checkMetaPixel(t({}), site({ met
 is('pixel: assente ma GTM presente → indeterminato', checkMetaPixel(t({}), site({ gtmIds: ['GTM-QUALSIASI'] })).status, 'indeterminato')
 is('pixel: assente senza GTM → problema', checkMetaPixel(t({}), site({})).status, 'problema')
 
-const now = Date.parse('2026-09-03T08:00:00Z')
-is('pixel api: nessun pixel → problema', evaluatePixels([], now).status, 'problema')
-is('pixel api: eventi recenti → ok', evaluatePixels([{ id: '1', name: 'Px', lastFiredTime: '2026-09-02T20:00:00Z' }], now).status, 'ok')
-is('pixel api: eventi vecchi → problema', evaluatePixels([{ id: '1', name: 'Px', lastFiredTime: '2026-08-20T20:00:00Z' }], now).status, 'problema')
-is('pixel api: mai → problema', evaluatePixels([{ id: '1', name: 'Px', lastFiredTime: null }], now).detail, 'Il pixel non ha mai ricevuto eventi')
+is('pixel: indeterminato non rimanda più alle Chiavi', checkMetaPixel(t({}), site({ gtmIds: ['GTM-X'] })).detail.includes('Chiavi'), false)
 
-is('ga4: dati → ok', evaluateGa4([{ metrics: { sessions: 12, eventCount: 40 } }], '1').status, 'ok')
-is('ga4: zero → problema', evaluateGa4([{ metrics: { sessions: 0, eventCount: 0 } }], '1').status, 'problema')
-is('ga4: nessuna riga → problema', evaluateGa4([], '1').status, 'problema')
+is('ga4: senza URL → na', checkGa4(t({ website: null }), NO_SITE).status, 'na')
+is('ga4: sito giù → problema', checkGa4(t({}), site({}, false)).status, 'problema')
+is('ga4: measurement id → ok con ID', checkGa4(t({}), site({ ga4Ids: ['G-ABCDEFG1'] })).detail, 'Measurement ID G-ABCDEFG1 presente sul sito')
+is('ga4: solo gtag.js → ok', checkGa4(t({}), site({ gtagLoaded: true })).status, 'ok')
+is('ga4: assente ma GTM presente → indeterminato', checkGa4(t({}), site({ gtmIds: ['GTM-ABC1234'] })).status, 'indeterminato')
+is('ga4: né GA4 né GTM → problema', checkGa4(t({}), site({})).status, 'problema')
 
 const ok = { status: 'ok' as const, detail: '' }, no = { status: 'problema' as const, detail: '' }
 is('promozione: solo i canali ok, mai na',

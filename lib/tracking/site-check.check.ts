@@ -22,11 +22,9 @@ j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefo
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-XXXXXXX');</script>
 <script>!function(f,b,e,v,n,t,s){}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
 fbq('init', '1234567890123456');fbq('track','PageView');</script>
-<script async src="https://static.klaviyo.com/onsite/js/klaviyo.js?company_id=ABC123"></script>
 </head><body>
 <noscript id="gtm-noscript"><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-ABC1234"></iframe></noscript>
 <div class="gtm-script"></div>
-<footer>powered by klaviyo</footer>
 </body></html>`
 
 // --- detectTags
@@ -36,15 +34,12 @@ is('GA4: measurement id', found.ga4Ids, ['G-XXXXXXX'])
 is('GA4: gtag.js caricato', found.gtagLoaded, true)
 is('Meta: pixel id da fbq init', found.metaIds, ['1234567890123456'])
 is('Meta: fbevents.js', found.fbevents, true)
-is('Klaviyo: script con company_id', found.klaviyo, true)
 
 is('attributi gtm-noscript/gtm-script non contano', detectTags('<div id="gtm-noscript" class="gtm-script"></div>').gtmIds, [])
 is('GTM-NOSCRIPT maiuscolo in blocklist', detectTags('<div id="GTM-NOSCRIPT" class="GTM-SCRIPT"></div>').gtmIds, [])
 is('gtm-abc1234 minuscolo non conta (case-sensitive)', detectTags("'gtm-abc1234'").gtmIds, [])
-is('"powered by klaviyo" da solo non conta', detectTags('<footer>powered by klaviyo</footer>').klaviyo, false)
-is('_learnq conta', detectTags('<script>var _learnq=_learnq||[];</script>').klaviyo, true)
 is('pixel via img di fallback', detectTags('<img src="https://www.facebook.com/tr?id=9876543210&ev=PageView"/>').metaIds, ['9876543210'])
-is('HTML vuoto: niente trovato', detectTags(''), { gtmIds: [], ga4Ids: [], gtagLoaded: false, metaIds: [], fbevents: false, klaviyo: false })
+is('HTML vuoto: niente trovato', detectTags(''), { gtmIds: [], ga4Ids: [], gtagLoaded: false, metaIds: [], fbevents: false })
 
 // --- assertPublicHost
 throws('localhost rifiutato', () => assertPublicHost('http://localhost:3000/'), 400)
@@ -56,11 +51,11 @@ is('host pubblico passa', (() => { assertPublicHost('https://www.example.com/');
 is('172.32 è pubblico', (() => { assertPublicHost('https://172.32.0.1/'); return 'ok' })(), 'ok')
 
 // --- evaluate
-const none: FoundTags = { gtmIds: [], ga4Ids: [], gtagLoaded: false, metaIds: [], fbevents: false, klaviyo: false }
+const none: FoundTags = { gtmIds: [], ga4Ids: [], gtagLoaded: false, metaIds: [], fbevents: false }
 const withGtm: FoundTags = { ...none, gtmIds: ['GTM-ABC1234'] }
 const row = (o: Partial<EvaluationInput> = {}): EvaluationInput => ({
   archetype: 'ecommerce', gtm_container_id: 'GTM-ABC1234', meta_pixel_id: '', ga4_measurement_id: '',
-  status_gtm: 'todo', status_ga4: 'todo', status_meta_pixel: 'todo', status_klaviyo: 'todo', ...o,
+  status_gtm: 'todo', status_ga4: 'todo', status_meta_pixel: 'todo', ...o,
 })
 const fields = (r: ReturnType<typeof evaluate>) => r.changes.map(c => `${c.field}:${c.from}>${c.to}`)
 
@@ -90,8 +85,8 @@ is('GTM già active e trovato → nessuna modifica', fields(r), [])
 
 r = evaluate(row({ status_gtm: 'active', status_ga4: 'todo' }), withGtm)
 is('GA4 non trovato con GTM presente → nessuna modifica', fields(r).filter(f => f.startsWith('status_ga4')), [])
-is('  nota GA4 via GTM + Data API', r.notes.some(n => n.startsWith('GA4 non compare') && n.includes('Data API')), true)
-is('  note anche per Meta e Klaviyo', r.notes.length, 3)
+is('  nota GA4: da verificare in GTM', r.notes.some(n => n.startsWith('GA4 non compare') && n.includes('anteprima di GTM')), true)
+is('  nota anche per Meta, nessuna per Klaviyo', [r.notes.length, r.notes.some(n => n.includes('Klaviyo'))], [2, false])
 
 r = evaluate(row({ status_gtm: 'active', status_ga4: 'active' }), none)
 is('GA4 active, niente GTM né GA4 → nessuna modifica, nota da controllare',
@@ -135,31 +130,22 @@ is('  nota disallineamento Pixel', r.notes.some(n => n === 'Disallineamento Pixe
 r = evaluate(row({ status_gtm: 'active', status_ga4: 'active', meta_pixel_id: '1234567890123456' }), { ...withGtm, fbevents: true })
 is('pixel id in scheda, solo fbevents.js → active', fields(r), ['status_meta_pixel:todo>active'])
 
-r = evaluate(row({ status_gtm: 'active', status_ga4: 'active', status_meta_pixel: 'active' }), { ...withGtm, klaviyo: true })
-is('klaviyo trovato (ecommerce) → active', fields(r), ['status_klaviyo:todo>active'])
+r = evaluate(row({ status_gtm: 'active', status_ga4: 'active', status_meta_pixel: 'active' }), detectTags(FIXTURE + '<script src="https://static.klaviyo.com/onsite/js/klaviyo.js"></script>'))
+is('script Klaviyo sul sito: ignorato, né modifiche né note', [fields(r), r.notes.some(n => n.includes('Klaviyo'))], [[], false])
 
-r = evaluate(row({ status_gtm: 'active', status_ga4: 'active', status_meta_pixel: 'active', status_klaviyo: 'na' }), { ...withGtm, klaviyo: true })
-is('klaviyo na → non toccato anche se trovato', [fields(r), r.notes.some(n => n.includes('Klaviyo'))], [[], false])
-
-r = evaluate(row({ archetype: 'leadgen-b2b', status_gtm: 'active', status_ga4: 'active', status_meta_pixel: 'active' }), { ...withGtm, klaviyo: true })
-is('leadgen: klaviyo fuori archetipo → né modifica né nota', [fields(r), r.notes.some(n => n.includes('Klaviyo'))], [[], false])
-
-r = evaluate(row({ archetype: null, status_gtm: 'active', status_ga4: 'active', status_meta_pixel: 'active' }), { ...withGtm, klaviyo: true })
-is('senza archetipo: set base, klaviyo non toccato', fields(r), [])
-
-r = evaluate(row({ status_gtm: 'na', status_ga4: 'na', status_meta_pixel: 'na', status_klaviyo: 'na' }), { ...withGtm, ga4Ids: ['G-XXXXXXX'], metaIds: ['1234567890123456'], klaviyo: true })
+r = evaluate(row({ status_gtm: 'na', status_ga4: 'na', status_meta_pixel: 'na' }), { ...withGtm, ga4Ids: ['G-XXXXXXX'], metaIds: ['1234567890123456'] })
 is('tutti na → niente, nemmeno note', [fields(r), r.notes], [[], []])
 
-r = evaluate(row({ status_gtm: 'active', status_ga4: 'active', status_meta_pixel: 'active', status_klaviyo: 'active' }), none)
-is('pagina vuota, tutto active: solo GTM scende, gli altri notano', [fields(r), r.notes.length], [['status_gtm:active>todo'], 3])
+r = evaluate(row({ status_gtm: 'active', status_ga4: 'active', status_meta_pixel: 'active' }), none)
+is('pagina vuota, tutto active: solo GTM scende, gli altri notano', [fields(r), r.notes.length], [['status_gtm:active>todo'], 2])
 
 r = evaluate(row(), none)
 is('pagina vuota, tutto todo: nessuna modifica e nessuna nota', [fields(r), r.notes, r.gtmPresente], [[], [], false])
 
 // fixture intera contro una scheda coerente
 r = evaluate(row({ meta_pixel_id: '1234567890123456' }), detectTags(FIXTURE))
-is('fixture completa: quattro promozioni, zero note',
-  [fields(r), r.notes], [['status_gtm:todo>active', 'status_ga4:todo>active', 'status_meta_pixel:todo>active', 'status_klaviyo:todo>active'], []])
+is('fixture completa: tre promozioni, zero note',
+  [fields(r), r.notes], [['status_gtm:todo>active', 'status_ga4:todo>active', 'status_meta_pixel:todo>active'], []])
 
 console.log(fail ? `\n${fail} controlli falliti` : '\nTutti i controlli passano')
 process.exit(fail ? 1 : 0)

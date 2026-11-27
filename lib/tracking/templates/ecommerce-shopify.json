@@ -123,32 +123,6 @@
       ]
     },
     {
-      "id": "klaviyo",
-      "title": "Klaviyo",
-      "items": [
-        {
-          "id": "kl-onsite",
-          "title": "Onsite JS attivo",
-          "detail": "App Shopify o snippet manuale. Verificare che carichi su tutte le pagine."
-        },
-        {
-          "id": "kl-viewed-product",
-          "title": "Viewed Product",
-          "detail": "Serve a browse abandonment: senza questo il flusso non parte."
-        },
-        {
-          "id": "kl-added-to-cart",
-          "title": "Added to Cart",
-          "detail": "Serve al flusso carrello abbandonato lato Klaviyo."
-        },
-        {
-          "id": "kl-identify",
-          "title": "Identificazione email",
-          "detail": "Form di iscrizione e checkout devono passare l'email a Klaviyo, altrimenti gli eventi restano anonimi."
-        }
-      ]
-    },
-    {
       "id": "qa",
       "title": "Consenso e collaudo",
       "items": [

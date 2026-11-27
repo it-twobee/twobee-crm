@@ -1,6 +1,5 @@
-import type {
-  TrackingStatus, Archetype, PlatformKey, AgencyPlatformKey, QaCheckKey, QaStatus, ReportSource,
-} from '@/lib/tracking/vocab'
+import type { TrackingStatus, Archetype, QaCheckKey, QaStatus } from '@/lib/tracking/vocab'
+import type { ReportData, ReportFileKind } from '@/lib/tracking/monthly-report'
 
 export type Role = 'admin' | 'team' | 'client' | 'guest'
 export type AppRole =
@@ -1076,13 +1075,10 @@ export interface ClientTracking {
   cms: string
   gtm_container_id: string
   meta_pixel_id: string
-  ga4_property_id: string
   ga4_measurement_id: string
-  lead_event: string
   status_gtm: TrackingStatus
   status_ga4: TrackingStatus
   status_meta_pixel: TrackingStatus
-  status_klaviyo: TrackingStatus
   status_gsc: TrackingStatus
   created_at: string
   updated_at: string
@@ -1115,7 +1111,6 @@ export interface TrackingCheck {
   gtm_ids: string[]
   ga4_ids: string[]
   meta_ids: string[]
-  klaviyo: boolean
   changes: TrackingChange[]
   bytes: number | null
   duration_ms: number | null
@@ -1140,51 +1135,22 @@ export interface TrackingQaRun {
   error: string | null
 }
 
-export interface TrackingReportRun {
+/**
+ * Report del mese caricato a mano, uno per cliente e mese. Il file (HTML o
+ * PDF) sta su MinIO in `object_key`; `data` è il blocco dati letto
+ * dall'HTML, null per un PDF o un HTML senza blocco: si vede, ma non si confronta.
+ */
+export interface TrackingMonthlyReport {
   id: string
   client_id: string
-  source: ReportSource
-  definition: Record<string, unknown>
-  definition_ver: number | null
-  period_start: string
-  period_end: string
-  compare_start: string | null
-  compare_end: string | null
-  ok: boolean
-  error: string | null
-  row_count: number
-  duration_ms: number | null
-  created_at: string
-  created_by: string | null
-}
-
-export interface TrackingReportRow {
-  id: number
-  run_id: string
-  period: 'current' | 'previous'
-  scope: 'total' | 'breakdown'
-  breakdown: string | null
-  dimensions: Record<string, string>
-  metrics: Record<string, number>
-}
-
-/** Stato di uno slot chiave: mai il valore, solo se c'è. */
-export interface PlatformKeyStatus {
-  platform: PlatformKey
-  label: string
-  hint: string
-  hasValue: boolean
-  updatedAt: string | null
-}
-
-export interface AgencyKeyStatus {
-  platform: AgencyPlatformKey
-  label: string
-  hint: string
-  kind: 'json' | 'text'
-  implemented: boolean
-  hasValue: boolean
-  updatedAt: string | null
+  month: string
+  kind: ReportFileKind
+  filename: string
+  size: number
+  object_key: string
+  data: ReportData | null
+  uploaded_at: string
+  uploaded_by: string | null
 }
 
 /** Accesso ad account umano, senza la password: solo `has_secret`. */

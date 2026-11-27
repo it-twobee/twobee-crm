@@ -1,18 +1,15 @@
 /**
- * §316 — Vocabolario del modulo Tracking: archetipi, canali, stati, piattaforme.
+ * §316 — Vocabolario del modulo Tracking: archetipi, canali, stati, servizi.
  * Una sola fonte per server e componenti client: qui non si importa niente di
  * server-side.
  */
 
 export type TrackingStatus = 'active' | 'partial' | 'todo' | 'na'
-export type ChannelKey = 'gtm' | 'ga4' | 'meta_pixel' | 'klaviyo'
+export type ChannelKey = 'gtm' | 'ga4' | 'meta_pixel'
 export type StatusChannelKey = ChannelKey | 'gsc'
 export type Archetype = 'ecommerce' | 'leadgen-b2b' | 'hospitality'
-export type PlatformKey = 'ga4' | 'google_ads' | 'meta' | 'klaviyo'
-export type AgencyPlatformKey = 'ga4' | 'google_ads' | 'meta'
 export type QaCheckKey = 'gtm' | 'ga4' | 'meta_pixel'
 export type QaStatus = 'ok' | 'indeterminato' | 'problema' | 'na'
-export type ReportSource = 'ga4' | 'klaviyo' | 'meta'
 
 /** Toni semantici: si mappano sui token `text-<tone>` / `bg-<tone>-dim`. */
 export type Tone = 'success' | 'warning' | 'error' | 'muted'
@@ -31,7 +28,6 @@ export const CHANNELS: { key: ChannelKey; label: string }[] = [
   { key: 'gtm', label: 'Google Tag Manager' },
   { key: 'ga4', label: 'GA4' },
   { key: 'meta_pixel', label: 'Meta Pixel' },
-  { key: 'klaviyo', label: 'Klaviyo' },
 ]
 export const CHANNEL_KEYS = CHANNELS.map(c => c.key)
 
@@ -39,7 +35,7 @@ export const CHANNEL_KEYS = CHANNELS.map(c => c.key)
 export const GSC_CHANNEL = { key: 'gsc' as const, label: 'Search Console' }
 
 export const ARCHETYPES: { value: Archetype; label: string; templateKey: string; channels: ChannelKey[] }[] = [
-  { value: 'ecommerce', label: 'E-commerce', templateKey: 'ecommerce-shopify', channels: ['gtm', 'ga4', 'meta_pixel', 'klaviyo'] },
+  { value: 'ecommerce', label: 'E-commerce', templateKey: 'ecommerce-shopify', channels: ['gtm', 'ga4', 'meta_pixel'] },
   { value: 'leadgen-b2b', label: 'Lead gen B2B', templateKey: 'leadgen-b2b', channels: ['gtm', 'ga4', 'meta_pixel'] },
   { value: 'hospitality', label: 'Hospitality', templateKey: 'hospitality', channels: ['gtm', 'ga4', 'meta_pixel'] },
 ]
@@ -52,19 +48,6 @@ const BASE_CHANNELS: ChannelKey[] = ['gtm', 'ga4', 'meta_pixel']
 export function channelsFor(archetype: string | null | undefined): ChannelKey[] {
   return archetypeByValue(archetype)?.channels ?? BASE_CHANNELS
 }
-
-/**
- * Slot di chiave per cliente. Per Meta il token è condiviso: qui va l'Ad
- * Account ID del cliente. Vale lo stesso per Google Ads con il Customer ID.
- */
-export const PLATFORMS: { key: PlatformKey; label: string; hint: string }[] = [
-  { key: 'ga4', label: 'GA4', hint: 'Measurement ID / API secret' },
-  { key: 'google_ads', label: 'Google Ads', hint: 'Customer ID, es. 123-456-7890' },
-  { key: 'meta', label: 'Meta — Ad Account ID', hint: 'Ad Account ID, es. act_1234567890' },
-  { key: 'klaviyo', label: 'Klaviyo', hint: 'Private API key' },
-]
-export const PLATFORM_KEYS = PLATFORMS.map(p => p.key)
-export const isPlatformKey = (v: string): v is PlatformKey => PLATFORM_KEYS.includes(v as PlatformKey)
 
 /** Menu per gli accessi, raggruppato come lo si cerca. Il campo accetta anche testo libero. */
 export const ACCOUNT_SERVICES: { key: string; label: string; group: string }[] = [
@@ -99,41 +82,11 @@ export const ACCOUNT_SERVICES: { key: string; label: string; group: string }[] =
 export const ACCOUNT_SERVICE_GROUPS = Array.from(new Set(ACCOUNT_SERVICES.map(s => s.group)))
 export const accountServiceLabel = (key: string) => ACCOUNT_SERVICES.find(s => s.key === key)?.label ?? key
 
-/**
- * Segreti condivisi per il reporting. `implemented: false` = connettore da
- * scrivere: la UI lo mostra come non attivo invece di fingere che funzioni.
- */
-export const SHARED_CREDENTIALS: {
-  key: AgencyPlatformKey; label: string; kind: 'json' | 'text'; hint: string
-  clientFieldLabel: string; clientFieldHint: string; implemented: boolean
-}[] = [
-  {
-    key: 'ga4', label: 'GA4 — Service Account', kind: 'json',
-    hint: 'Contenuto del file JSON della chiave del service account',
-    clientFieldLabel: 'Property ID (tab Report del cliente)', clientFieldHint: 'Solo il numero, es. 123456789',
-    implemented: true,
-  },
-  {
-    key: 'meta', label: 'Meta — System User Token', kind: 'text',
-    hint: 'Token del system user con accesso agli ad account',
-    clientFieldLabel: 'Ad Account ID (tab Chiavi del cliente)', clientFieldHint: 'Es. act_1234567890',
-    implemented: true,
-  },
-  {
-    key: 'google_ads', label: 'Google Ads — Developer + refresh token', kind: 'json',
-    hint: 'JSON con developer_token, client_id, client_secret, refresh_token',
-    clientFieldLabel: 'Customer ID (tab Chiavi del cliente)', clientFieldHint: 'Es. 123-456-7890',
-    implemented: false,
-  },
-]
-export const AGENCY_CREDENTIAL_KEYS = SHARED_CREDENTIALS.map(c => c.key)
-export const isAgencyPlatformKey = (v: string): v is AgencyPlatformKey => AGENCY_CREDENTIAL_KEYS.includes(v as AgencyPlatformKey)
-
 export const CMS_SUGGESTIONS = ['Shopify', 'WooCommerce', 'WordPress', 'PrestaShop', 'Magento', 'Wix', 'Squarespace', 'Custom']
 
 export const QA_CHECKS: { key: QaCheckKey; label: string; needs: string }[] = [
   { key: 'gtm', label: 'GTM sul sito', needs: 'URL sito + ID container' },
-  { key: 'ga4', label: 'Dati GA4 recenti', needs: 'Property ID + service account' },
+  { key: 'ga4', label: 'GA4 sul sito', needs: 'URL sito' },
   { key: 'meta_pixel', label: 'Meta Pixel', needs: 'URL sito + Pixel ID' },
 ]
 
@@ -145,19 +98,12 @@ export const QA_STATUSES: { value: QaStatus; label: string; tone: Tone }[] = [
 ]
 export const qaStatusByValue = (v: string | null | undefined) => QA_STATUSES.find(s => s.value === v) ?? null
 
-export const REPORT_SOURCES: { key: ReportSource; label: string }[] = [
-  { key: 'ga4', label: 'GA4' },
-  { key: 'klaviyo', label: 'Klaviyo' },
-  { key: 'meta', label: 'Meta Ads' },
-]
-
 /** Il sottoinsieme di client_tracking che serve al badge. */
 export type TrackingStatusRow = {
   archetype: string | null
   status_gtm: TrackingStatus
   status_ga4: TrackingStatus
   status_meta_pixel: TrackingStatus
-  status_klaviyo: TrackingStatus
 }
 
 /**

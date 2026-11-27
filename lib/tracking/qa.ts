@@ -1,8 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { TrackingError, errorMessage } from './errors'
-import { ga4ContextFor, metaContextFor, type Ga4Prepared } from './contexts'
 import {
-  fetchQaSite, checkGtm, checkMetaPixel, checkMetaPixelViaApi, checkGa4, promotionsFor, countProblems, viewsFor, summarize,
+  fetchQaSite, checkGtm, checkMetaPixel, checkGa4, promotionsFor, countProblems, viewsFor, summarize,
   type CheckResult, type QaResults, type QaCheckView, type QaSummary,
 } from './qa-checks'
 import type { QaCheckKey } from './vocab'
@@ -14,34 +13,21 @@ export { summarize } from './qa-checks'
 /**
  * §316 — QA giornaliero sul CRM: carica i clienti da Supabase, esegue i tre
  * controlli di `qa-checks.ts` e salva gli esiti. Una sola richiesta HTTP per
- * cliente; il service account GA4 si prepara una volta per tutta la tornata.
+ * cliente, e nessuna API esterna: i tre controlli leggono l'HTML del sito.
  */
 
 type Admin = SupabaseClient
 export type QaClient = { id: string; name: string; website: string | null; tracking: ClientTracking }
 
 /** Esegue i tre controlli su un cliente e salva l'esito. */
-export async function checkClient(admin: Admin, c: QaClient, ga4: Ga4Prepared): Promise<QaResults> {
+export async function checkClient(admin: Admin, c: QaClient): Promise<QaResults> {
   const target = { website: c.website, ...c.tracking }
   const site = await fetchQaSite(c.website)
 
-  // Meta: se il connettore è configurato vince l'API, che dice se il pixel
-  // riceve dati davvero; altrimenti si ricade sulla lettura dell'HTML.
-  let metaResult: CheckResult | null = null
-  const meta = await metaContextFor(admin, c.id)
-  if (meta.context !== null) {
-    try {
-      metaResult = await checkMetaPixelViaApi(meta.adAccountId, meta.context)
-    } catch (e) {
-      console.error(`[qa] ${c.name} · pixel via API Meta: ${errorMessage(e)}`)
-      metaResult = { status: 'problema', detail: `Meta non interrogabile: ${errorMessage(e)}` }
-    }
-  }
-
   const results: QaResults = {
     gtm: checkGtm(target, site),
-    ga4: await checkGa4(target, ga4.context, ga4.error ?? undefined),
-    meta_pixel: metaResult ?? checkMetaPixel(target, site),
+    ga4: checkGa4(target, site),
+    meta_pixel: checkMetaPixel(target, site),
   }
 
   const now = new Date().toISOString()
@@ -94,7 +80,7 @@ export async function runQaForClient(admin: Admin, clientId: string): Promise<{ 
   const [c] = await loadQaClients(admin, clientId)
   if (!c) throw new TrackingError(409, 'Configura prima il tracking del cliente (archetipo, sito, identificativi)')
   const startedAt = Date.now()
-  const results = await checkClient(admin, c, await ga4ContextFor(admin))
+  const results = await checkClient(admin, c)
   const problems = countProblems(results)
   console.log(`[qa] ricontrollo di ${c.name}: ${problems} problemi, ${Date.now() - startedAt} ms`)
   return { checks: await resultsFor(admin, clientId), problems }
@@ -102,8 +88,8 @@ export async function runQaForClient(admin: Admin, clientId: string): Promise<{ 
 
 /**
  * Tutto il portafoglio, in sequenza. Un run già aperto da meno di 30 minuti
- * blocca il successivo: due giri insieme raddoppierebbero le chiamate a GA4 e
- * Meta senza dire niente di più.
+ * blocca il successivo: due giri insieme scaricherebbero due volte gli stessi
+ * siti senza dire niente di più.
  */
 export async function runQa(admin: Admin, origin: TrackingQaRun['origin']): Promise<QaRunSummary> {
   const since = new Date(Date.now() - 30 * 60 * 1000).toISOString()
@@ -121,8 +107,7 @@ export async function runQa(admin: Admin, origin: TrackingQaRun['origin']): Prom
   try {
     const clients = await loadQaClients(admin)
     clientsCount = clients.length
-    const ga4 = await ga4ContextFor(admin)
-    for (const c of clients) problems += countProblems(await checkClient(admin, c, ga4))
+    for (const c of clients) problems += countProblems(await checkClient(admin, c))
   } catch (e) {
     await admin.from('tracking_qa_runs').update({
       finished_at: new Date().toISOString(), clients: clientsCount, problems, duration_ms: Date.now() - startedAt, error: errorMessage(e),

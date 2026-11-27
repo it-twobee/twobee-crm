@@ -1,7 +1,5 @@
 import { fetchSite, detectTags, type FoundTags } from './site-check'
 import { normalizeUrl } from './validate'
-import { runReport, type Ga4Context } from './ga4'
-import { accountPixels, type MetaContext, type MetaPixel } from './meta'
 import { errorMessage } from './errors'
 import { QA_CHECKS, type QaCheckKey, type QaStatus, type TrackingStatus } from './vocab'
 
@@ -18,6 +16,8 @@ import { QA_CHECKS, type QaCheckKey, type QaStatus, type TrackingStatus } from '
  *                  dimostra niente. Giallo, non rosso.
  *  'problema'      assenza reale, o errore
  *  'ok'            verificato
+ *
+ * Tutti e tre leggono solo l'HTML della homepage: nessuna API esterna.
  */
 
 export type CheckResult = { status: QaStatus; detail: string }
@@ -27,23 +27,21 @@ export type QaTarget = {
   website: string | null
   gtm_container_id: string
   meta_pixel_id: string
-  ga4_property_id: string
 }
 
-export type QaSite = { ok: boolean; error: string | null; tags: Pick<FoundTags, 'gtmIds' | 'metaIds'> }
-export const NO_SITE: QaSite = { ok: false, error: 'Sito non interrogato', tags: { gtmIds: [], metaIds: [] } }
+type QaTags = Pick<FoundTags, 'gtmIds' | 'metaIds' | 'ga4Ids' | 'gtagLoaded'>
+export type QaSite = { ok: boolean; error: string | null; tags: QaTags }
+const NO_TAGS: QaTags = { gtmIds: [], metaIds: [], ga4Ids: [], gtagLoaded: false }
+export const NO_SITE: QaSite = { ok: false, error: 'Sito non interrogato', tags: NO_TAGS }
 
-/** Ieri e l'altroieri, più oggi (incompleto). */
-export const GA4_WINDOW = { startDate: '2daysAgo', endDate: 'today' }
-
-/** Una sola richiesta al sito, usata sia per GTM sia per il Pixel. */
+/** Una sola richiesta al sito, usata da tutti e tre i controlli. */
 export async function fetchQaSite(website: string | null): Promise<QaSite> {
   if (!website) return NO_SITE
   try {
     const fetched = await fetchSite(normalizeUrl(website))
-    return { ok: fetched.ok, error: fetched.error, tags: fetched.ok ? detectTags(fetched.html) : { gtmIds: [], metaIds: [] } }
+    return { ok: fetched.ok, error: fetched.error, tags: fetched.ok ? detectTags(fetched.html) : NO_TAGS }
   } catch (e) {
-    return { ok: false, error: errorMessage(e), tags: { gtmIds: [], metaIds: [] } }
+    return { ok: false, error: errorMessage(e), tags: NO_TAGS }
   }
 }
 
@@ -76,61 +74,26 @@ export function checkMetaPixel(t: QaTarget, site: QaSite): CheckResult {
     return {
       status: 'indeterminato',
       detail: "Non deducibile dall'HTML: il sito carica GTM, e un Pixel configurato lì dentro non compare nel sorgente. " +
-        'La verifica certa arriva dal connettore Meta (token in Impostazioni + Ad Account ID nel tab Chiavi).',
+        "Va verificato con l'anteprima di GTM o con Meta Pixel Helper.",
     }
   }
   return { status: 'problema', detail: 'Meta Pixel non trovato sul sito' }
 }
 
-const fmtWhen = (iso: string) => new Date(iso).toLocaleString('it-IT', { timeZone: 'Europe/Rome' })
-
-/**
- * Fonte di verità quando il connettore Meta è configurato: il pixel ha
- * ricevuto eventi nelle ultime 48 ore? Non se il codice compare nell'HTML.
- */
-export function evaluatePixels(pixels: MetaPixel[], now: number = Date.now()): CheckResult {
-  if (pixels.length === 0) return { status: 'problema', detail: 'Nessun pixel collegato a questo ad account Meta' }
-  const limit = now - 48 * 3600 * 1000
-  const active = pixels.filter(p => p.lastFiredTime && Date.parse(p.lastFiredTime) >= limit)
-  if (active.length) {
-    const p = active[0]
-    return { status: 'ok', detail: `Pixel "${p.name}" ha ricevuto eventi il ${fmtWhen(p.lastFiredTime!)}` }
+/** GA4 dall'HTML, con la stessa cautela del Pixel quando c'è GTM di mezzo. */
+export function checkGa4(t: QaTarget, site: QaSite): CheckResult {
+  if (!t.website) return { status: 'na', detail: 'URL del sito non inserito' }
+  if (!site.ok) return { status: 'problema', detail: site.error ?? 'Sito non raggiungibile' }
+  if (site.tags.ga4Ids.length) return { status: 'ok', detail: `Measurement ID ${site.tags.ga4Ids.join(', ')} presente sul sito` }
+  if (site.tags.gtagLoaded) return { status: 'ok', detail: 'gtag.js caricato direttamente sul sito' }
+  if (site.tags.gtmIds.length) {
+    return {
+      status: 'indeterminato',
+      detail: "Non deducibile dall'HTML: il sito carica GTM, e un tag GA4 configurato lì dentro non compare nel sorgente. " +
+        "Va verificato con l'anteprima di GTM.",
+    }
   }
-  const last = pixels.filter(p => p.lastFiredTime).sort((a, b) => Date.parse(b.lastFiredTime!) - Date.parse(a.lastFiredTime!))[0]
-  return {
-    status: 'problema',
-    detail: last ? `Nessun evento pixel nelle ultime 48h · ultimo: ${fmtWhen(last.lastFiredTime!)}` : 'Il pixel non ha mai ricevuto eventi',
-  }
-}
-
-export async function checkMetaPixelViaApi(adAccountId: string, ctx: MetaContext): Promise<CheckResult> {
-  return evaluatePixels(await accountPixels(adAccountId, ctx))
-}
-
-/** Sessioni o eventi nelle ultime 48 ore sulla property. */
-export function evaluateGa4(rows: { metrics: Record<string, number> }[], propertyId: string): CheckResult {
-  const sessions = rows[0]?.metrics.sessions ?? 0
-  const events = rows[0]?.metrics.eventCount ?? 0
-  if (sessions > 0 || events > 0) {
-    return { status: 'ok', detail: `${sessions.toLocaleString('it-IT')} sessioni e ${events.toLocaleString('it-IT')} eventi nelle ultime 48h` }
-  }
-  return { status: 'problema', detail: `Nessun dato GA4 nelle ultime 48h (property ${propertyId})` }
-}
-
-/** `ctx` null = service account non disponibile, con `ctxError` che dice perché. */
-export async function checkGa4(t: QaTarget, ctx: Ga4Context | null, ctxError?: string): Promise<CheckResult> {
-  const property = t.ga4_property_id
-  if (!property) return { status: 'na', detail: 'Property ID GA4 non inserito' }
-  if (!ctx) return { status: 'na', detail: ctxError ?? 'Service account GA4 non configurato' }
-  try {
-    const result = await runReport({ propertyId: property, ...GA4_WINDOW, metrics: ['sessions', 'eventCount'], limit: 1 }, ctx)
-    return evaluateGa4(result.rows, property)
-  } catch (e) {
-    // il messaggio di Google è specifico: si riporta intero, non riassunto
-    const msg = errorMessage(e)
-    console.error(`[qa] GA4 property ${property}: ${msg}`)
-    return { status: 'problema', detail: `GA4 non interrogabile: ${msg}` }
-  }
+  return { status: 'problema', detail: 'Né GA4 né GTM trovati sul sito' }
 }
 
 export type QaResults = Record<QaCheckKey, CheckResult>

@@ -119,8 +119,8 @@ export function vedeTitoliColleghi(appRole: string | null | undefined, email?: s
 }
 
 /**
- * §316 — Chi vede in chiaro chiavi API e password degli account dei clienti
- * (tab Chiavi e Accessi, azioni `reveal*`). Staff interno: admin e dipendenti.
+ * §316 — Chi vede in chiaro le password degli account dei clienti (tab
+ * Accessi, azione `revealLoginSecret`). Staff interno: admin e dipendenti.
  * Freelance e partner sono fuori, e `viewer` è sola lettura per definizione.
  * Unica fonte per UI (tab montati) e guard server (`requireInternalStaff`).
  */
@@ -131,23 +131,12 @@ export function canSeeTrackingSecrets(appRole: string | null | undefined): boole
 }
 
 /**
- * Chiavi condivise del tracking (service account GA4, token Meta): valgono per
- * tutto il portafoglio, quindi le tocca chi risponde del portafoglio — admin e
- * manager. Senior, junior e stage generano i report ma non le sostituiscono.
- */
-export const TRACKING_SHARED_ROLES: AppRole[] = [...ADMIN_ROLES, 'manager']
-
-/**
  * Chi apre l'area file dei clienti. È la stessa lista di `portal_is_staff()`
  * (244) e di `portal_assert_staff_actor()` (251), che decidono davvero: il
  * database passa le righe solo a loro. Freelance, partner e viewer ne restano
  * fuori, e la pagina deve dirlo invece di mostrare uno spazio vuoto.
  */
 export const PORTAL_STAFF_ROLES: AppRole[] = [...ADMIN_ROLES, 'manager', 'senior', 'junior', 'stage']
-
-export function canManageAgencyKeys(appRole: string | null | undefined): boolean {
-  return TRACKING_SHARED_ROLES.includes(appRole as AppRole)
-}
 
 /**
  * §317 — chi apre una nuova anagrafica cliente. Era riservata all'admin, ma il

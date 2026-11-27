@@ -35,28 +35,10 @@ export function parseGtmContainerId(value: unknown): string {
   return v.toUpperCase()
 }
 
-/** Nome di un evento GA4: senza spazi, altrimenti il filtro non trova mai nulla. */
-export function parseLeadEvent(value: unknown): string {
-  const v = String(value ?? '').trim()
-  if (v && !/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(v)) {
-    throw new TrackingError(400, 'Nome evento non valido: lettere, numeri e underscore, senza spazi (es. generate_lead)')
-  }
-  return v
-}
-
 /** Il Pixel ID è numerico: un valore sbagliato farebbe fallire il QA ogni giorno. */
 export function parseMetaPixelId(value: unknown): string {
   const v = String(value ?? '').replace(/\s+/g, '')
   if (v && !/^\d{8,20}$/.test(v)) throw new TrackingError(400, 'Pixel ID Meta non valido: sono solo cifre (es. 1234567890123456)')
-  return v
-}
-
-/** Si copia spesso come "properties/123" o come Measurement ID G-XXXX, che non è la property. */
-export function parseGa4PropertyId(value: unknown): string {
-  const v = String(value ?? '').trim().replace(/^properties\//, '').trim()
-  if (v && !/^\d{6,}$/.test(v)) {
-    throw new TrackingError(400, 'Property ID GA4 non valido: serve il numero della property (es. 123456789), non il Measurement ID G-XXXX')
-  }
   return v
 }
 

@@ -1,5 +1,5 @@
 /* Verifica della validazione dei campi tracking. Esegui: npx tsx lib/tracking/validate.check.ts */
-import { parseGa4MeasurementId, parseGa4PropertyId, parseGtmContainerId, parseMetaPixelId } from '@/lib/tracking/validate'
+import { parseGa4MeasurementId, parseGtmContainerId, parseMetaPixelId } from '@/lib/tracking/validate'
 import { isTrackingError } from '@/lib/tracking/errors'
 
 let fail = 0
@@ -27,8 +27,6 @@ rejects('Universal Analytics UA- → formato', () => parseGa4MeasurementId('UA-1
 rejects('troppo corto → formato', () => parseGa4MeasurementId('G-AB1'), 'G-XXXXXXXXXX')
 
 // --- gli altri identificativi restano come prima
-is('Property ID da properties/…', parseGa4PropertyId('properties/123456789'), '123456789')
-rejects('Property ID con G- → rimanda al Measurement ID', () => parseGa4PropertyId('G-ABC123DEF4'), 'Measurement ID')
 is('GTM in maiuscolo', parseGtmContainerId('gtm-abc1234'), 'GTM-ABC1234')
 is('Pixel senza spazi', parseMetaPixelId('1234 5678 9012 3456'), '1234567890123456')
 

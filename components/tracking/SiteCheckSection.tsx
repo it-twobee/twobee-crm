@@ -72,7 +72,6 @@ export function SiteCheckSection({ clientId, website, onChanged }: { clientId: s
               <Found label="GTM" ids={outcome.found.gtmIds} />
               <Found label="GA4" ids={outcome.found.ga4Ids} extra={outcome.found.gtagLoaded ? 'gtag.js' : null} />
               <Found label="Meta Pixel" ids={outcome.found.metaIds} extra={outcome.found.fbevents ? 'fbevents.js' : null} />
-              <Found label="Klaviyo" ids={outcome.found.klaviyo ? ['script'] : []} />
             </div>
           )}
           {outcome.changes.length > 0 && (
@@ -108,7 +107,7 @@ export function SiteCheckSection({ clientId, website, onChanged }: { clientId: s
                 <thead><tr className="text-text-tertiary text-left">
                   <th className="py-1 pr-3 font-semibold">Quando</th><th className="py-1 pr-3 font-semibold">Esito</th>
                   <th className="py-1 pr-3 font-semibold">GTM</th><th className="py-1 pr-3 font-semibold">GA4</th>
-                  <th className="py-1 pr-3 font-semibold">Meta</th><th className="py-1 pr-3 font-semibold">Klaviyo</th><th className="py-1 font-semibold">Modifiche</th>
+                  <th className="py-1 pr-3 font-semibold">Meta</th><th className="py-1 font-semibold">Modifiche</th>
                 </tr></thead>
                 <tbody>
                   {history.map(h => (
@@ -118,7 +117,6 @@ export function SiteCheckSection({ clientId, website, onChanged }: { clientId: s
                       <td className="py-1 pr-3 font-mono">{h.gtm_ids.join(', ') || '—'}</td>
                       <td className="py-1 pr-3 font-mono">{h.ga4_ids.join(', ') || '—'}</td>
                       <td className="py-1 pr-3 font-mono">{h.meta_ids.join(', ') || '—'}</td>
-                      <td className="py-1 pr-3">{h.klaviyo ? 'sì' : '—'}</td>
                       <td className="py-1">{h.changes.length || '—'}</td>
                     </tr>
                   ))}

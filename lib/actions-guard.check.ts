@@ -38,7 +38,7 @@ const is = (label: string, got: unknown, want: unknown) => {
  * fanno. Le guard condivise stanno qui sotto perché il loro corpo è altrove.
  */
 const GUARD_CONDIVISE = [
-  'requireEconomicsAdmin', 'requireInternalStaff', 'requireAgencyKeyManager',
+  'requireEconomicsAdmin', 'requireInternalStaff',
   'requireStaff', 'requireAdmin', 'requireSalesAccess',
   /* §425 — configurare l'area commerciale non è usarla: `requireSalesConfig`
      (lib/sales-guard.ts) legge la sessione e guarda `app_role`, e ammette solo
