@@ -1,5 +1,5 @@
-/* §512 — che cosa è lavoro social. Esegui: npx tsx lib/social-lavori.check.ts */
-import { perimetroSocial, progettiDi, taskSocial, puoCreareIn, puoLavorareTask, puoVedereTask } from './social-lavori'
+/* §512, §514 — che cosa è lavoro social, e chi lo tocca. Esegui: npx tsx lib/social-lavori.check.ts */
+import { diSocial, passa, progettiSocial, puoAssegnareTask, puoCreareIn, puoLavorareTask, puoVedereTask, senzaSocial } from './social-lavori'
 import { SOCIAL_SERVICE_TYPE } from './social'
 
 let fail = 0
@@ -9,25 +9,26 @@ const is = (label: string, got: unknown, want: unknown) => {
   console.log(`${ok ? 'OK ' : 'NO '} ${label.padEnd(60)} ${JSON.stringify(got)}${ok ? '' : `  atteso ${JSON.stringify(want)}`}`)
 }
 const progetti = [{ id: 's', service_type: SOCIAL_SERVICE_TYPE }, { id: 'l', service_type: 'lead_generation' }]
-const profili = [{ id: 'a', app_role: 'smm' }, { id: 'm', app_role: 'manager' }]
-const p = perimetroSocial(progetti, profili, [{ task_id: 't5', profile_id: 'a' }, { task_id: 't6', profile_id: 'm' }])
-is('nello spazio social solo i progetti social', progettiDi(progetti, 'social').map(x => x.id), ['s'])
-is('negli elenchi generali tutti gli altri', progettiDi(progetti, 'lavoro').map(x => x.id), ['l'])
-is('task di progetto social, di chiunque', taskSocial({ id: 't1', project_id: 's', assignee_id: 'm' }, p), true)
-is('task non social di una SMM', taskSocial({ id: 't2', project_id: 'l', assignee_id: 'a' }, p), true)
-is('task senza progetto di una SMM', taskSocial({ id: 't3', assignee_id: 'a' }, p), true)
-is('task di altri, non social', taskSocial({ id: 't4', project_id: 'l', assignee_id: 'm' }, p), false)
-is('SMM fra gli assegnatari', taskSocial({ id: 't5', project_id: 'l', assignee_id: 'm' }, p), true)
-is('senza assegnatario e senza progetto resta in Task', taskSocial({ id: 't7' }, p), false)
-const chi = { io: 'a', progettiVisibili: new Set(['s']) }
+const social = progettiSocial(progetti)
+is('negli elenchi generali niente social', senzaSocial(progetti).map(p => p.id), ['l'])
+is('solo la task di un progetto social è social', [diSocial({ project_id: 's' }, social), diSocial({ project_id: 'l' }, social), diSocial({}, social)], [true, false, false])
+
+const smm = { io: 'a', progettiVisibili: new Set(['s']), gestione: false, solaLettura: false }
+const capo = { ...smm, io: 'c', gestione: true }
 const mia = { project_id: 'l', assignee_id: 'm', assegnatari: ['a'] }
 const altrui = { project_id: 's', assignee_id: 'm', assegnatari: [] }
 const fuori = { project_id: 'x', assignee_id: 'm', assegnatari: [] }
-is('la mia si vede e si lavora anche fuori dal social', [puoVedereTask(mia, chi), puoLavorareTask(mia, chi)], [true, true])
-is('di un collega su un mio progetto: si vede, non si tocca', [puoVedereTask(altrui, chi), puoLavorareTask(altrui, chi)], [true, false])
-is('di un progetto non assegnato: niente', [puoVedereTask(fuori, chi), puoLavorareTask(fuori, chi)], [false, false])
-is('senza progetto e non mia: niente', puoVedereTask({ assignee_id: 'm', assegnatari: [] }, chi), false)
-is('creo solo nei progetti dei miei clienti', [puoCreareIn('s', chi), puoCreareIn('x', chi), puoCreareIn(null, chi)], [true, false, false])
+is('la mia si vede e si lavora anche fuori dal social', [puoVedereTask(mia, smm), puoLavorareTask(mia, smm)], [true, true])
+is('di un collega su un mio progetto: si vede, non si tocca', [puoVedereTask(altrui, smm), puoLavorareTask(altrui, smm)], [true, false])
+is('di un progetto non assegnato: niente', [puoVedereTask(fuori, smm), puoLavorareTask(fuori, smm)], [false, false])
+is('chi governa lavora quelle dei suoi progetti', [puoLavorareTask(altrui, capo), puoLavorareTask(fuori, capo)], [true, false])
+is('assegna solo chi governa, sui progetti social', [puoAssegnareTask(altrui, capo), puoAssegnareTask(altrui, smm), puoAssegnareTask(mia, capo)], [true, false, false])
+is('sola lettura non scrive', [puoLavorareTask(mia, { ...smm, solaLettura: true }), puoCreareIn('s', { ...smm, solaLettura: true })], [false, false])
+is('creo solo nei progetti del mio perimetro', [puoCreareIn('s', smm), puoCreareIn('x', smm), puoCreareIn(null, smm)], [true, false, false])
 
+const t = (due_date: string | null, status = 'da_fare', assignee_id: string | null = null) => ({ due_date, status, assignee_id, assegnatari: [] })
+is('in ritardo', [passa(t('2026-11-29'), 'ritardo', '2026-11-30'), passa(t('2026-11-29', 'completato'), 'ritardo', '2026-11-30')], [true, false])
+is('sette giorni', [passa(t('2026-12-07'), 'settimana', '2026-11-30'), passa(t('2026-12-08'), 'settimana', '2026-11-30')], [true, false])
+is('senza assegnatario', [passa(t(null), 'senza', '2026-11-30'), passa(t(null, 'da_fare', 'm'), 'senza', '2026-11-30')], [true, false])
 console.log(fail ? `\n${fail} controlli falliti` : '\nTutti i controlli passano')
 if (fail) process.exit(1)

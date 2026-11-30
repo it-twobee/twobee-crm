@@ -1,9 +1,10 @@
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase/admin'
 import type { Lavori, MilestoneLavoro, TaskLavoro } from './social-ped-types'
+import { isSocialProject } from './social'
 
-/* §513 — il lavoro di un account «solo Social», letto dal server: il database a
-   quell'account resta chiuso. Entrano i progetti social dei clienti assegnati
+/* §513, §514 — i lavori di Social, letti dal server (agli account «solo Social»
+   il database resta chiuso). Entrano i progetti social dei clienti assegnati
    (passati già filtrati da `caricaSocial`) e le task in carico, ovunque siano.
    Si chiedono solo le colonne che si mostrano: niente economics. */
 
@@ -34,6 +35,11 @@ export async function caricaLavori(io: string, progetti: { id: string; client_id
     aBlocchi<{ id: string; project_id: string }>(idProgetti, (b, da) => db.from('project_workstreams').select('id, project_id').in('project_id', b).order('id').range(da, da + 999)),
   ])
   const task = Array.from(new Map([...diProgetto, ...assegnate, ...primarie].map(t => [t.id, t])).values())
+  // le proprie task fuori dal perimetro dicono se il loro progetto è social
+  const visti = new Set(idProgetti)
+  const altriProgetti = Array.from(new Set(task.map(t => t.project_id).filter((x): x is string => !!x && !visti.has(x))))
+  const nomiP = await aBlocchi<{ id: string; name: string; service_type: string }>(altriProgetti, (b, da) => db.from('projects').select('id, name, service_type').in('id', b).order('id').range(da, da + 999))
+  const social = new Set([...idProgetti, ...nomiP.filter(isSocialProject).map(p => p.id)])
   const legami = await aBlocchi<{ task_id: string; profile_id: string }>(task.map(t => t.id), (b, da) =>
     db.from('task_assignees').select('task_id, profile_id').in('task_id', b).order('task_id').range(da, da + 999))
   const persone = new Map<string, string[]>()
@@ -46,13 +52,8 @@ export async function caricaLavori(io: string, progetti: { id: string; client_id
     .sort((a, b) => (a.due_date ?? '9').localeCompare(b.due_date ?? '9'))
 
   // le proprie task fuori dai progetti assegnati dicono di chi sono, e nient'altro
-  const visti = new Set(idProgetti)
-  const altriProgetti = Array.from(new Set(task.map(t => t.project_id).filter((x): x is string => !!x && !visti.has(x))))
   const altriClienti = Array.from(new Set(task.map(t => t.client_id).filter((x): x is string => !!x && !nomeCliente.has(x))))
-  const [nomiP, nomiC] = await Promise.all([
-    aBlocchi<{ id: string; name: string }>(altriProgetti, (b, da) => db.from('projects').select('id, name').in('id', b).order('id').range(da, da + 999)),
-    aBlocchi<{ id: string; company_name: string; display_name: string | null }>(altriClienti, (b, da) => db.from('clients').select('id, company_name, display_name').in('id', b).order('id').range(da, da + 999)),
-  ])
+  const nomiC = await aBlocchi<{ id: string; company_name: string; display_name: string | null }>(altriClienti, (b, da) => db.from('clients').select('id, company_name, display_name').in('id', b).order('id').range(da, da + 999))
   const contesti = Object.fromEntries([
     ...nomiP.map(p => [p.id, p.name] as const),
     ...nomiC.map(c => [c.id, c.display_name || c.company_name] as const),
@@ -60,6 +61,6 @@ export async function caricaLavori(io: string, progetti: { id: string; client_id
   ])
   return {
     progetti: progetti.map(p => ({ id: p.id, client_id: p.client_id, nome: p.name, cliente: nomeCliente.get(p.client_id) ?? '' })),
-    milestone, task: task.map(t => ({ ...t, assegnatari: persone.get(t.id) ?? [] })), contesti,
+    milestone, task: task.map(t => ({ ...t, assegnatari: persone.get(t.id) ?? [], social: !!t.project_id && social.has(t.project_id) })), contesti,
   }
 }

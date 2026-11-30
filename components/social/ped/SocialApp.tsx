@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Archive, BookOpen, Briefcase, ListTodo, CalendarClock, Compass, LayoutDashboard, MessageSquare, Users, FileText } from 'lucide-react'
+import { Archive, BookOpen, ListTodo, CalendarClock, Compass, LayoutDashboard, MessageSquare, Users, FileText } from 'lucide-react'
 import { meseValido } from '@/lib/social-ped'
 import type { DatiSocial } from '@/lib/social-ped-types'
 import { ListaPed, Panoramica, Scadenze, VistaFeedback } from './VistePed'
@@ -36,7 +36,7 @@ export function SocialApp({ dati, base, iniziale }: { dati: DatiSocial; base: Ba
     for (const k of CHIAVI) if (stato[k]) q.set(k, stato[k])
     window.history.replaceState(window.history.state, '', `${window.location.pathname}?${q}`)
   }, [stato])
-  const viste = VISTE.filter(([k]) => (k !== 'lavori' || !!dati.lavori))
+  const viste = VISTE
   const vista = (viste.find(v => v[0] === stato.vista)?.[0] ?? 'panoramica') as Vista
   const nav: Navigazione = {
     ...stato,
@@ -58,18 +58,12 @@ export function SocialApp({ dati, base, iniziale }: { dati: DatiSocial; base: Ba
             <I className="h-4 w-4" aria-hidden />{nome}
           </button>
         ))}
-        {/* §512 — il lavoro social con le stesse pagine di Progetti e Task. Gli
-            account «solo Social» hanno la vista «Lavori» (§513): quelle pagine
-            leggono dal database, che per loro resta chiuso */}
-        {base !== '/smm' && ([['progetti', 'Progetti', Briefcase], ['task', 'Task', ListTodo]] as const).map(([k, nome, I]) => (
-          <Link key={k} href={`${base}/social/${k}`} className="flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-text-secondary hover:bg-surface-hover hover:text-text-primary"><I className="h-4 w-4" aria-hidden />{nome}</Link>
-        ))}
         {dati.archivio > 0 && <Link href={`${base}/social/archivio`} className="ml-auto flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-text-secondary hover:bg-surface-hover"><Archive className="h-4 w-4" aria-hidden />Archivio</Link>}
       </nav>
       <div className="space-y-4 p-3 sm:p-6">
         <h1 className="sr-only">Social</h1>
         {vista === 'panoramica' && <Panoramica dati={dati} nav={nav} />}
-        {vista === 'lavori' && <Lavori dati={dati} />}
+        {vista === 'lavori' && <Lavori dati={dati} base={base} />}
         {vista === 'ped' && <ListaPed dati={dati} nav={nav} />}
         {vista === 'clienti' && <Clienti dati={dati} nav={nav} />}
         {vista === 'scadenze' && <><Scadenze dati={dati} nav={nav} />{dati.capacita.gestione && <Calendario dati={dati} nav={nav} />}</>}

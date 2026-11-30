@@ -1,13 +1,4 @@
-import { TaskWorkspace } from '@/components/tasks/pagine/TaskWorkspace'
-import { BarraSocial } from '@/components/social/ped/BarraSocial'
+import { redirect } from 'next/navigation'
 
-export const revalidate = 0
-
-export default function Page() {
-  return (
-    <>
-      <BarraSocial base="/workspace" attiva="task" />
-      <TaskWorkspace ambito="social" />
-    </>
-  )
-}
+/* §514 — progetti e task social stanno in una vista sola */
+export default function Page() { redirect('/workspace/social?vista=lavori') }

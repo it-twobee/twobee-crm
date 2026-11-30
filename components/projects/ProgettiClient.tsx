@@ -99,7 +99,6 @@ function quietBadge(info: ReturnType<typeof quietInfo>) {
 
 export function ProgettiClient({
   clients, profiles, services, templates, nodes, projects, workstreams, milestones, calTasks, initialClientId, openWizard,
-  titolo = 'Progetti', soloClientiConProgetti = false,
   basePath = '/progetti', canCreate = true, voce, areaIniziale = '', milestoneMie = [], soloMieIniziale = false,
   taskInCalendario, taskInCalendarioMie = [],
 }: {
@@ -115,10 +114,6 @@ export function ProgettiClient({
   milestoneMie?: string[]
   /** §487 — se il calendario parte da «Le mie»: sì per chi non governa */
   soloMieIniziale?: boolean
-  /** §512 — dentro Social: il titolo, e in calendario solo i clienti che hanno
-      un progetto di quel gruppo. Il wizard li offre sempre tutti */
-  titolo?: string
-  soloClientiConProgetti?: boolean
   clients: { id: string; name: string; client_label?: ClientLabel | null; is_internal?: boolean | null; internal_kind?: InternalKind | null }[]
   profiles: { id: string; full_name: string; app_role: string | null; avatar_url?: string | null }[]
   services: ServiceCatalogEntry[]
@@ -259,9 +254,7 @@ export function ProgettiClient({
        quell'area hanno davvero qualcosa: una riga «nessun progetto in corso»
        sotto il filtro «growth» direbbe una cosa falsa — il cliente i progetti
        ce li ha, solo non di quell'area. */
-    const list = clients.filter(countsInDelivery)
-      .filter(c => !soloClientiConProgetti || projects.some(p => p.client_id === c.id))
-      .map(c => build(c.id, c.name))
+    const list = clients.filter(countsInDelivery).map(c => build(c.id, c.name))
       .filter(g => (!area && !soloMie) || g.projects.length > 0)
     // ordine da calendario: chi ha la prossima milestone aperta più vicina sta in cima
     return list.sort((a, b) => {
@@ -385,7 +378,7 @@ export function ProgettiClient({
       {/* header */}
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-text-primary font-heading">{titolo}</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-text-primary font-heading">Progetti</h1>
           {voce && <VoceSezione sezione={voce} />}
           <p className="text-sm text-text-secondary mt-1">
             <span className="tabular font-semibold text-text-primary">{projects.length}</span> totali ·{' '}

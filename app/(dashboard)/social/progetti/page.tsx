@@ -1,13 +1,4 @@
-import { ProgettiAdmin } from '@/components/projects/pagine/ProgettiAdmin'
-import { BarraSocial } from '@/components/social/ped/BarraSocial'
+import { redirect } from 'next/navigation'
 
-export const revalidate = 0
-
-export default function Page({ searchParams }: { searchParams: { client?: string; new?: string } }) {
-  return (
-    <>
-      <BarraSocial base="" attiva="progetti" />
-      <ProgettiAdmin searchParams={searchParams} ambito="social" />
-    </>
-  )
-}
+/* §514 — progetti e task social stanno in una vista sola */
+export default function Page() { redirect('/social?vista=lavori') }

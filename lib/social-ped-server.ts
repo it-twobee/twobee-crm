@@ -42,13 +42,6 @@ export async function requireSocialDirezione() {
   return chi
 }
 
-/** §513 — le azioni sui lavori di un account «solo Social» */
-export async function requireSmm() {
-  const chi = await requireSocial()
-  if (!chi.soloSocial) throw new Error('Riservato agli account «solo Social»')
-  return chi
-}
-
 /** l'SMM del cliente, letta adesso; `undefined` se la tabella non c'è */
 export async function smmDi(clientId: string): Promise<string | null> {
   const { data, error } = await createAdminClient().from('social_assignments').select('smm_id').eq('client_id', clientId).maybeSingle()
@@ -145,7 +138,7 @@ export async function caricaSocial(chi: ChiSocial, soloCliente?: string): Promis
       ped: miei.map(p => ({ ...p, period: p.period.slice(0, 7),
         versioni: versioni.filter(v => v.ped_id === p.id), eventi: eventi.filter(e => e.ped_id === p.id) })),
       brief, segnali,
-      lavori: chi.soloSocial ? await caricaLavori(chi.userId, mieiProgetti, nomeCliente) : null,
+      lavori: await caricaLavori(chi.userId, mieiProgetti, nomeCliente),
       passaggi: passaggi.map(p => ({ ...p, period: p.period.slice(0, 7) })),
       cambi,
       team, nomi, accessi, archivio: chi.soloSocial ? 0 : archivio.count ?? 0,

@@ -98,23 +98,28 @@ Si cambiano più righe (o si selezionano e si assegnano insieme) e si salva una
 volta, con il riepilogo. `assegnaClienti` chiama `social_assegna` riga per riga:
 una riga cambiata nel frattempo si ferma e si dice quale, le altre passano.
 
-## Il lavoro social dentro Social — §512
-`/social/progetti` e `/social/task` (e in workspace): le pagine di Progetti e
-Task, ristrette al social (`lib/social-lavori.ts`, con il suo check). Entrano i
-progetti social con milestone e task, e le task in carico a un account «solo
-Social», anche senza progetto. **Escono dagli elenchi Progetti e Task per
-tutti**; restano in dashboard, calendario, «Le mie attività» e scheda cliente.
+## Lavori: i progetti social in una vista — §512, §514
+**Social → Lavori** (`components/social/ped/Lavori.tsx`), uguale per team e
+account «solo Social». Solo **progetti social**: numeri che filtrano (aperte, in
+ritardo, entro 7 giorni, senza responsabile, completate), filtri per cliente,
+persona e testo, vista per progetto (avanzamento, milestone, task) o per
+scadenza. Le task non social in carico a chi guarda stanno in fondo, «Altre mie
+task».
 
-## I lavori degli account «solo Social» — §513
-Vista **Lavori** in `/smm`: «Le mie task» per scadenza e i progetti dei clienti
-assegnati. **Nessuna migration e nessun accesso al database**: legge
-`lib/social-lavori-server.ts` e scrive `app/actions/social-lavori.ts`, che
-rileggono assegnazione e incarico a ogni chiamata (regole pure in
-`lib/social-lavori.ts`).
-- Vede: progetti social dei clienti assegnati con milestone e task; le task in
-  carico anche fuori dal social (solo titolo del progetto e nome del cliente).
-- Fa: crea task in una milestone (nasce in carico a sé), cambia stato, scadenza,
-  note e checklist delle proprie; commenta quelle che vede (solo commenti
-  interni); stato e data della milestone in carico, salvo approvazione.
-- Non fa: struttura, titoli, eliminazioni, assegnazioni.
-- Sui progetti social, nelle pagine di dettaglio, le SMM sono assegnabili.
+I progetti social **escono dagli elenchi Progetti e Task** (con le loro task e
+milestone); tutto il resto, anche le task di una SMM fuori dal social, resta lì.
+Dashboard, calendario, «Le mie attività» e scheda cliente non cambiano.
+`/social/progetti` e `/social/task` rimandano a Lavori.
+
+| | admin e manager | altri, SMM comprese |
+|---|---|---|
+| vede | tutti i progetti social | quelli dei clienti assegnati, più le proprie task |
+| crea task | sì, assegnandole | sì, in carico a sé |
+| stato, scadenza, note, checklist | tutte quelle social | le proprie |
+| assegna | sì (una persona; con più assegnatari si fa dal progetto) | no |
+| milestone, stato e data | sì | quella in carico (non se passa da approvazione) |
+
+Struttura, titoli, ricorrenze ed eliminazioni stanno nella pagina del progetto.
+Letture e scritture passano dal server (`lib/social-lavori-server.ts`,
+`app/actions/social-lavori.ts`): nessuna migration. Sui progetti social, nelle
+pagine di dettaglio, le SMM sono assegnabili.

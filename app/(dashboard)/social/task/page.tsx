@@ -1,13 +1,4 @@
-import { TaskAdmin } from '@/components/tasks/pagine/TaskAdmin'
-import { BarraSocial } from '@/components/social/ped/BarraSocial'
+import { redirect } from 'next/navigation'
 
-export const revalidate = 0
-
-export default function Page() {
-  return (
-    <>
-      <BarraSocial base="" attiva="task" />
-      <TaskAdmin ambito="social" />
-    </>
-  )
-}
+/* §514 — progetti e task social stanno in una vista sola */
+export default function Page() { redirect('/social?vista=lavori') }
