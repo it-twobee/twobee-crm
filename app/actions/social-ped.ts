@@ -37,13 +37,26 @@ const testo = (v: unknown, max: number, nome: string) => {
   return t
 }
 
-export async function assegnaCliente(clientId: string, smmId: string | null, attuale: string | null) {
-  return prova(async () => {
-    const chi = await requireSocialGestione()
-    return createActorClient(chi.userId).rpc('social_assegna', {
-      p_actor: chi.userId, p_client: uuid(clientId), p_smm: smmId ? uuid(smmId) : null, p_attuale: attuale ? uuid(attuale) : null,
-    })
-  })
+export type CambioAssegnazione = { clientId: string; smmId: string | null; attuale: string | null }
+
+/**
+ * §511 — più assegnazioni in un salvataggio. Ognuna è atomica per conto suo e
+ * confronta chi c'era prima: una riga cambiata nel frattempo si ferma e si
+ * dice quale, le altre si salvano.
+ */
+export async function assegnaClienti(cambi: CambioAssegnazione[]): Promise<{ salvati: string[]; falliti: { clientId: string; errore: string }[] }> {
+  const chi = await requireSocialGestione()
+  if (!Array.isArray(cambi) || !cambi.length || cambi.length > 200) return { salvati: [], falliti: [] }
+  const db = createActorClient(chi.userId)
+  const salvati: string[] = []
+  const falliti: { clientId: string; errore: string }[] = []
+  for (const c of cambi) {
+    const r = await prova(async () => db.rpc('social_assegna', {
+      p_actor: chi.userId, p_client: uuid(c?.clientId), p_smm: c.smmId ? uuid(c.smmId) : null, p_attuale: c.attuale ? uuid(c.attuale) : null,
+    }))
+    if (r.ok) salvati.push(c.clientId); else falliti.push({ clientId: String(c?.clientId ?? ''), errore: r.errore })
+  }
+  return { salvati, falliti }
 }
 
 export async function decidiPed(pedId: string, azione: Azione, versioneAttesa: number, nota?: string) {

@@ -92,3 +92,8 @@ compilate una alla volta; la bozza resta in `sessionStorage` finché non si salv
 una versione, e se nel frattempo il brief è cambiato lo dice. Chi governa può
 «portare nel brief» un contributo: si accoda alla scheda come bozza, e diventa
 brief solo salvando. Regole e permessi non cambiano.
+
+## Assegnazioni in blocco — §511
+Si cambiano più righe (o si selezionano e si assegnano insieme) e si salva una
+volta, con il riepilogo. `assegnaClienti` chiama `social_assegna` riga per riga:
+una riga cambiata nel frattempo si ferma e si dice quale, le altre passano.
