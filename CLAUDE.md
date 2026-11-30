@@ -79,7 +79,7 @@ database vero, e riscoprirle costa più che leggerle.
   va a controllare.** Quando una fonte manca, dichiaralo («n/d», «stimato»,
   «senza contratto»): mai uno zero.
 - **Gate del repo**: `npx tsc --noEmit` (ESLint non configurato) + gli
-  **centododici** `lib/**/*.check.ts` — anche in sottocartella (`lib/ai/**`,
+  **centocinquantuno** `lib/**/*.check.ts` — anche in sottocartella (`lib/ai/**`,
   `lib/tracking/**`) — con `npx tsx lib/<percorso>.check.ts`: devono dire «Tutti
   i controlli passano».
 - **Il numero del paragrafo si prende alla fine** (§406). I `§NNN` sono etichette
@@ -320,6 +320,7 @@ Etichette da `paymentLabel()` in `lib/clients.ts`, mai inline.
 - **Admin** (`/dashboard`, tutto): `super_admin`, `founder`, `admin`.
 - **Workspace** (`/workspace/**`): `manager`, `senior`, `junior`, `stage`, `freelance`, `partner`. I manager possono anche consultare l'anteprima cliente.
 - **Cliente** (`/portale/**`): `client`, `guest` non-risorsa.
+- **Vendite** (`/vendite/**`, §505): `commerciale` (solo qui), admin e chi del team ha `can_view_deals`.
 - **Risorsa esterna** (`/risorsa/**`): `guest` con `resource_profiles.can_access_resource_portal`.
 
 Il gate è in `middleware.ts` **e** nei layout: nascondere una voce di menu non è

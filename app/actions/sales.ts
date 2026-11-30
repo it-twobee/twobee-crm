@@ -6,7 +6,7 @@ import { giroFoglio } from '@/lib/sales-foglio-google'
 import { statoSchede } from '@/lib/sales-sync'
 import { governaLead, requireDealAccess, requireSalesAccess, requireSalesConfig, vedeTutto } from '@/lib/sales-guard'
 import { OUTCOMES, canReadDeal, salesAccess, uuid, validDate, validateDeal, type DealInput, type Delivery, type SalesData, type SalesDeal, type SalesOutcome, type SalesActivity } from '@/lib/sales'
-import { isWorkspaceRole } from '@/lib/permissions'
+import { isSalesEligible } from '@/lib/permissions'
 import { validaCella, CAMPI_SCRIVIBILI } from '@/lib/sales-table'
 import { stessoValore } from '@/lib/sales-foglio'
 import { chiaveIngresso, faseDi } from '@/lib/sales-stages'
@@ -22,6 +22,7 @@ const DEAL_FIELDS = 'id,title,company_name,client_id,contact_id,assigned_to,stag
 function refreshSales() {
   revalidatePath('/commerciale')
   revalidatePath('/workspace/commerciale')
+  revalidatePath('/vendite', 'layout')
 }
 function dbError(error: { code?: string; message: string }): never {
   if (['PGRST202', 'PGRST204', '42703', '42P01'].includes(error.code ?? '')) throw new Error('Area commerciale da attivare: manca la migration 223 sul database.')
@@ -38,7 +39,7 @@ export async function setSalesPermission(profileId: string, enabled: boolean) {
   if (typeof enabled !== 'boolean') throw new Error('Permesso non valido')
   const db = createActorClient(actor)
   const { data: target, error } = await db.from('profiles').select('app_role,is_active').eq('id', profileId).single()
-  if (error || !target || !isWorkspaceRole(target.app_role) || target.is_active === false) throw new Error('Scegli una persona attiva del workspace')
+  if (error || !target || !isSalesEligible(target.app_role) || target.is_active === false) throw new Error('Scegli una persona attiva del workspace')
   const result = await db.from('profile_permissions').upsert({
     profile_id: profileId, permission: 'can_view_deals', granted: enabled, granted_by: actor,
   }, { onConflict: 'profile_id,permission' })
@@ -60,7 +61,7 @@ export async function setSalesAllPermission(profileId: string, enabled: boolean)
     db.from('profiles').select('app_role,is_active').eq('id', profileId).single(),
     db.from('profile_permissions').select('granted').eq('profile_id', profileId).eq('permission', 'can_view_deals').maybeSingle(),
   ])
-  if (error || !target || !isWorkspaceRole(target.app_role) || target.is_active === false) throw new Error('Scegli una persona attiva del workspace')
+  if (error || !target || !isSalesEligible(target.app_role) || target.is_active === false) throw new Error('Scegli una persona attiva del workspace')
   if (enabled && base?.granted !== true) throw new Error('Abilita prima l’area commerciale')
   const result = await db.from('profile_permissions').upsert({
     profile_id: profileId, permission: 'can_view_all_deals', granted: enabled, granted_by: actor,

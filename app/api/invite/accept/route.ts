@@ -1,5 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin'
-import { coarseRole } from '@/lib/permissions'
+import { coarseRole, isSalesOnly } from '@/lib/permissions'
 import { NextResponse } from 'next/server'
 
 export async function POST(request: Request) {
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
   const role = coarseRole(invite.app_role)
 
   // Aggiorna profilo (il trigger handle_new_user dovrebbe già averlo creato)
-  await supabase.from('profiles').upsert({
+  const { error: erroreProfilo } = await supabase.from('profiles').upsert({
     id: authData.user.id,
     email: invite.email,
     full_name: fullName,
@@ -72,6 +72,25 @@ export async function POST(request: Request) {
     job_title: invite.job_title,
     is_active: true,
   }, { onConflict: 'id' })
+  if (erroreProfilo) {
+    // senza profilo l'account resterebbe un guest che occupa l'email
+    await supabase.auth.admin.deleteUser(authData.user.id)
+    return NextResponse.json({ error: 'Account non creato. Chiedi un nuovo invito.' }, { status: 500 })
+  }
+
+  /* §505 — l'invito commerciale porta con sé cosa si vede. Senza permesso
+     l'account esisterebbe e non aprirebbe niente: l'invito resta non usato e
+     l'errore si dice. */
+  if (isSalesOnly(invite.app_role)) {
+    const { error: permessi } = await supabase.from('profile_permissions').upsert([
+      { profile_id: authData.user.id, permission: 'can_view_deals', granted: true, granted_by: invite.invited_by },
+      { profile_id: authData.user.id, permission: 'can_view_all_deals', granted: invite.vede_tutti_lead === true, granted_by: invite.invited_by },
+    ], { onConflict: 'profile_id,permission' })
+    if (permessi) {
+      console.error('Invito commerciale', permessi.code, permessi.message)
+      return NextResponse.json({ error: 'Account creato ma non abilitato: chiedi a un amministratore di abilitarlo dal commerciale.' }, { status: 500 })
+    }
+  }
 
   // Segna invito come accettato
   await supabase.from('invitations').update({

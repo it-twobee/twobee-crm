@@ -3,7 +3,7 @@ import { getSalesAccess, governaLead, leadDi, vedeTutto } from '@/lib/sales-guar
 import { createAdminClient } from '@/lib/supabase/admin'
 import { CAMPI_RIGA } from '@/lib/sales-table'
 import { CrmTable, type RigaCrm, type PersonaCrm } from './CrmTable'
-import { ADMIN_ROLES, SUPER_ADMIN_EMAILS } from '@/lib/permissions'
+import { ADMIN_ROLES, SUPER_ADMIN_EMAILS, canCreateClients } from '@/lib/permissions'
 import { leggiUltime } from '@/lib/sales-ultima'
 import { puoEsportare } from '@/lib/sales-export'
 import { FasiProvider } from './FasiContext'
@@ -28,7 +28,8 @@ import { leggiCampi, leggiFasi, leggiMotiviPerso, leggiScelte } from '@/lib/sale
  */
 export async function SalesPage({ base }: { base: string }) {
   const contesto = await getSalesAccess()
-  if (!contesto) redirect(base ? '/workspace' : '/dashboard')
+  /* `/vendite` non rimanda a sé stesso: chi non è abilitato lo dice il suo layout */
+  if (!contesto) redirect(base === '/workspace' ? '/workspace' : '/dashboard')
 
   const { data, error } = await createAdminClient()
     .from('deals').select(CAMPI_RIGA.join(',')).order('created_at', { ascending: false })
@@ -115,6 +116,7 @@ export async function SalesPage({ base }: { base: string }) {
         persone={persone}
         puoiAssegnare={governaLead(contesto.access)}
         puoiEliminare={contesto.access === 'admin' || contesto.access === 'manager'}
+        puoiConvertire={canCreateClients(io?.app_role)}
       />
     </FasiProvider>
   )

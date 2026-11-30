@@ -89,7 +89,7 @@ function quando(v: unknown): string {
 const MEMORIA = 'twobee-crm-elenco'
 const GRUPPI_AMMESSI = ['tutti', ...GRUPPI]
 
-export function CrmTable({ righe: iniziali, puoiEliminare = false, persone = [], puoiAssegnare = false, io, puoiEsportare = false }: {
+export function CrmTable({ righe: iniziali, puoiEliminare = false, persone = [], puoiAssegnare = false, io, puoiEsportare = false, puoiConvertire = false }: {
   righe: RigaCrm[]
   /** §441 — super admin, founder e admin */
   puoiEsportare?: boolean
@@ -100,6 +100,8 @@ export function CrmTable({ righe: iniziali, puoiEliminare = false, persone = [],
   puoiAssegnare?: boolean
   /** §378 — admin e manager. Chi non può non vede le caselle, non le vede spente */
   puoiEliminare?: boolean
+  /** §317 — admin e manager: «Lead convertito» apre un'anagrafica */
+  puoiConvertire?: boolean
   /** §461 — fasi da segnare con la campanella (solo super admin): chi è lì aspetta un richiamo */
 }) {
   const { TUTTE, FASI, etichettaFase, faseConRuolo, etichettaScelta, ORDINI } = useFasi()
@@ -541,12 +543,12 @@ export function CrmTable({ righe: iniziali, puoiEliminare = false, persone = [],
             <span className="hidden sm:contents"><EsportaLead selezionati={selezione} mostrati={viste.map(r => r.id)} tutti={righe.map(r => r.id)}
               filtri={descrivi(stato, etichettaValore, g => g === 'tutti' ? 'Tutti' : ETICHETTA_GRUPPO[g as Gruppo])} /></span>
           )}
-          <button onClick={aggiorna} disabled={aggiorno} aria-label="Aggiorna dal foglio"
+          {puoiEliminare && <button onClick={aggiorna} disabled={aggiorno} aria-label="Aggiorna dal foglio"
             title="Rilegge il foglio dei lead: inserisce solo le righe nuove, non tocca quelle che ci sono"
             className="flex items-center gap-1.5 text-xs font-semibold text-text-secondary border border-border px-3 py-2 rounded-xl hover:text-text-primary hover:bg-surface-hover transition-colors disabled:opacity-40">
             <RefreshCw className={`w-3.5 h-3.5 ${aggiorno ? 'animate-spin' : ''}`} />
             <span className="hidden xl:inline">{aggiorno ? 'Leggo il foglio…' : 'Aggiorna dal foglio'}</span>
-          </button>
+          </button>}
     </>
   )
 
@@ -752,7 +754,7 @@ export function CrmTable({ righe: iniziali, puoiEliminare = false, persone = [],
                 persone={persone}
                 onOwner={puoiAssegnare ? ids => salvaOwner(aperta, ids) : undefined}
                 onSalvaExtra={(chiave, v) => salvaExtra(aperta, chiave, v)}
-                onConverti={() => setConverto(aperta)}
+                onConverti={puoiConvertire ? () => setConverto(aperta) : undefined}
                 onElimina={puoiEliminare ? () => setDaEliminare([aperta.id]) : undefined}
                 onDerivati={d => setRighe(rs => rs.map(r => r.id === aperta.id ? { ...r, ...d } : r))}
               />
@@ -803,7 +805,7 @@ export function CrmTable({ righe: iniziali, puoiEliminare = false, persone = [],
       )}
 
       {nuovo && (
-        <NuovoLead onChiudi={() => setNuovo(false)} onFatto={() => { setNuovo(false); location.reload() }} />
+        <NuovoLead puoImportare={puoiEliminare} onChiudi={() => setNuovo(false)} onFatto={() => { setNuovo(false); location.reload() }} />
       )}
 
       {/* §368 — non un form ridotto: **il** modale di anagrafica, precompilato

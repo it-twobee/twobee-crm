@@ -28,12 +28,15 @@ import { CAMPI_DERIVATI, type Derivati } from '@/lib/sales-timeline'
  */
 
 export type StatoGoogle = 'collegato' | 'non_collegato' | 'non_configurato' | 'non_raggiungibile'
+  /** §505 — account fuori dal dominio: il collegamento non gli spetta, e non si propone */
+  | 'non_previsto'
 
 const MAX_GIORNI = 31
 
 function refresh() {
   revalidatePath('/commerciale')
   revalidatePath('/workspace/commerciale')
+  revalidatePath('/vendite', 'layout')
 }
 
 export async function leggiAgenda(dal: string, al: string): Promise<{ impegni: Impegno[]; google: StatoGoogle }> {
@@ -46,8 +49,9 @@ export async function leggiAgenda(dal: string, al: string): Promise<{ impegni: I
   const impegni: Impegno[] = []
 
   // 1. Google
-  let google: StatoGoogle = 'collegato'
-  try {
+  const { data: chi } = await admin.from('profiles').select('email').eq('id', actor).single()
+  let google: StatoGoogle = chi?.email?.toLowerCase().endsWith('@twobee.it') ? 'collegato' : 'non_previsto'
+  if (google === 'collegato') try {
     const cal = await personalGoogleCalendar(admin, actor)
     const { data } = await cal.events.list({ calendarId: 'primary', timeMin, timeMax, singleEvents: true, orderBy: 'startTime', maxResults: 250 })
     for (const e of data.items ?? []) {

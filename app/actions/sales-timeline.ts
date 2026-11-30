@@ -25,6 +25,7 @@ const COLONNE_VOCE = 'id,type,outcome,direction,stato,occurred_at,has_time,durat
 function refresh() {
   revalidatePath('/commerciale')
   revalidatePath('/workspace/commerciale')
+  revalidatePath('/vendite', 'layout')
 }
 
 function errore(e: { code?: string; message: string }): never {

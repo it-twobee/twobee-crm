@@ -11,6 +11,9 @@ import { CampiPersonalizzatiClient } from '@/components/impostazioni/CampiPerson
 import { AccessoCommercialeClient, type PersonaAccesso } from '@/components/impostazioni/AccessoCommercialeClient'
 import { WORKSPACE_ROLES } from '@/lib/permissions'
 import type { AppRole } from '@/lib/types/database'
+import { InvitiCommercialeClient, type InvitoAperto } from '@/components/impostazioni/InvitiCommercialeClient'
+import { MessaggiFlussoClient } from '@/components/impostazioni/MessaggiFlussoClient'
+import { leggiModelli } from '@/lib/sales-modelli'
 
 export const revalidate = 0
 
@@ -29,7 +32,7 @@ export default async function ConfigCommercialePage() {
     db.from('deals').select('stage, motivo_perso, priority, membership'),
     /* Le stesse persone che `setSalesPermission` accetta: attive e del workspace. */
     db.from('profiles').select('id, full_name, app_role, is_active')
-      .in('app_role', WORKSPACE_ROLES).or('is_active.is.null,is_active.eq.true').order('full_name'),
+      .in('app_role', [...WORKSPACE_ROLES, 'commerciale']).or('is_active.is.null,is_active.eq.true').order('full_name'),
     db.from('profile_permissions').select('profile_id, permission').in('permission', ['can_view_deals', 'can_view_all_deals']).eq('granted', true),
     /* tutti, anche i ritirati: l'editor li mostra spenti invece di farli sparire */
     db.from('sales_motivi_perso').select('chiave, etichetta, ordine, attivo').order('ordine'),
@@ -46,6 +49,9 @@ export default async function ConfigCommercialePage() {
     piu(perPriorita, r.priority)
     piu(perMembership, r.membership)
   }
+  const { data: inviti } = await db.from('invitations')
+    .select('id, email, token, expires_at, vede_tutti_lead')
+    .eq('app_role', 'commerciale').is('accepted_at', null).order('created_at', { ascending: false })
   const [scelte, campi, { data: extra }] = await Promise.all([
     leggiScelte(),
     leggiCampi(),
@@ -79,7 +85,9 @@ export default async function ConfigCommercialePage() {
         segnaposto="Nome della membership" voci={scelte.membership} conta={perMembership}
         spiega="Le voci della colonna Membership. Una voce usata si ritira, non si elimina." />
       <CampiPersonalizzatiClient campi={campi} conta={perCampo} />
+      <InvitiCommercialeClient inviti={(inviti ?? []) as InvitoAperto[]} />
       <AccessoCommercialeClient persone={persone} />
+      <MessaggiFlussoClient messaggi={await leggiModelli()} />
     </div>
   )
 }

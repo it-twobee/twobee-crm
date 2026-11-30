@@ -45,7 +45,8 @@ function timeAgo(date: string) {
 
 export function HeaderActions({ profile, portal = 'admin' }: {
   profile: Profile | null
-  portal?: 'admin' | 'workspace'
+  /** §505 — `vendite`: niente profilo né impostazioni, sono pagine di altri portali */
+  portal?: 'admin' | 'workspace' | 'vendite'
 }) {
   const router = useRouter()
   const [dropdownOpen, setDropdownOpen] = useState(false)
@@ -124,8 +125,6 @@ export function HeaderActions({ profile, portal = 'admin' }: {
     router.push('/login')
     router.refresh()
   }
-
-  const profileHref = portal === 'workspace' ? '/workspace/profilo' : '/impostazioni/profilo'
 
   return (
     <div className="flex items-center gap-1.5 lg:gap-3 ml-auto">
@@ -213,11 +212,11 @@ export function HeaderActions({ profile, portal = 'admin' }: {
                 )}
               </div>
               <div className="p-1">
-                <Link href="/impostazioni/profilo" onClick={() => setDropdownOpen(false)}
+                {portal !== 'vendite' && <Link href="/impostazioni/profilo" onClick={() => setDropdownOpen(false)}
                   className="flex items-center gap-2 px-3 py-2 text-sm text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-xl transition-colors">
                   <User className="w-4 h-4" /> Il mio profilo
-                </Link>
-                {(isGod || profile?.app_role === 'admin') && (
+                </Link>}
+                {portal !== 'vendite' && (isGod || profile?.app_role === 'admin') && (
                   <Link href="/impostazioni" onClick={() => setDropdownOpen(false)}
                     className="flex items-center gap-2 px-3 py-2 text-sm text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-xl transition-colors">
                     <Settings className="w-4 h-4" /> Impostazioni

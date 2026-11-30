@@ -98,7 +98,7 @@ export function CrmControllo({ righe, onApri, onFatto, conFoglio = false }: {
               {ril.chiave === 'doppioni'
                 ? ril.gruppi.slice(0, 20).map((g, i) => (
                     <Affiancate key={`d-${i}`} ids={g.ids} perche={g.perche}
-                      righe={righe as unknown as RigaConfronto[]} onApri={onApri} onFatto={onFatto} />
+                      righe={righe as unknown as RigaConfronto[]} onApri={onApri} onFatto={onFatto} puoUnire={conFoglio} />
                   ))
                 : ril.gruppi.slice(0, 40).map((g, i) => (
                 <div key={`${ril.chiave}-${i}`} className="px-4 py-2.5">
@@ -244,7 +244,9 @@ function IlFoglio() {
  * è marcata, e sotto c'è l'unica cosa che rende sicuro eliminare l'altra —
  * l'elenco di quello che c'è di là e qui no.
  */
-function Affiancate({ ids, perche, righe, onApri, onFatto }: {
+function Affiancate({ ids, perche, righe, onApri, onFatto, puoUnire }: {
+  /** §387 — unire elimina delle righe: admin e manager */
+  puoUnire: boolean
   ids: string[]
   perche: string
   righe: RigaConfronto[]
@@ -362,7 +364,7 @@ function Affiancate({ ids, perche, righe, onApri, onFatto }: {
           succede — compreso quello che non si vede: la storia che si sposta e
           la riga del foglio, che senza un provvedimento farebbe tornare il
           doppione alle tre del mattino (§378). */}
-      {conferma ? (
+      {!puoUnire ? null : conferma ? (
         <div className="mt-2 bg-surface-active border border-border-strong rounded-xl p-3">
           <p className="text-2xs font-bold text-text-primary">
             Unisci {perdenti.length === 1 ? 'la riga' : `le ${perdenti.length} righe`} in «{nome(tieni)}»

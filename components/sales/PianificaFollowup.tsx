@@ -251,7 +251,7 @@ export function PianificaFollowup({ dealId, company, email, sposta, onFatto, onC
                   <input type="checkbox" checked={invita} disabled={!email} onChange={e => setInvita(e.target.checked)} className="mt-0.5 accent-gold" />
                   <span>Invita il contatto{email ? <span className="block text-text-tertiary break-all">{email}</span> : <span className="block text-text-tertiary">Serve l’email nella scheda.</span>}</span>
                 </label>
-              ) : google && google !== 'collegato' ? (
+              ) : google && google !== 'collegato' && google !== 'non_previsto' ? (
                 <p className="text-2xs text-text-tertiary">
                   Google Calendar {google === 'non_collegato' ? 'non è collegato' : google === 'non_configurato' ? 'non è ancora attivo sul tool' : 'non risponde'}:
                   il follow-up resta qui e la campanella te lo ricorda 15 minuti prima.

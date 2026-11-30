@@ -1,6 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
-import { isWorkspaceRole, isAdminRole, isSuperAdminRaw, canPreviewClientPortal } from '@/lib/permissions'
+import { isWorkspaceRole, isAdminRole, isSuperAdminRaw, canPreviewClientPortal, isSalesOnly } from '@/lib/permissions'
 import { isPortalRole } from '@/lib/portal/model'
 
 /**
@@ -38,7 +38,13 @@ function writeRole(userId: string, row: Omit<CachedRole, 'at'>) {
   roleCache.set(userId, { ...row, at: Date.now() })
 }
 
+/* §505 — le sole rotte API di un account «commerciale». Le altre si chiudono qui
+   perché ognuna si autentica per conto suo, e più di una si accontenta di
+   «c'è una sessione» pensando che chi ce l'ha sia di casa. */
+const API_COMMERCIALE = ['/api/sales/', '/api/google/auth', '/api/google/callback', '/api/invite/', '/api/public/', '/api/version', '/api/auth/']
+
 const PROTECTED_PATHS = [
+  '/vendite',
   '/dashboard',
   '/clienti',
   '/commerciale',
@@ -79,7 +85,8 @@ export async function middleware(request: NextRequest) {
   // /workspace anche quando chiama /api/google/* (collegamento ed eventi).
   // Il controllo sta **prima** di getUser: una chiamata API non deve pagare la
   // verifica del token due volte, una qui e una nella rotta.
-  if (pathname.startsWith('/api/')) return forward()
+  const isApi = pathname.startsWith('/api/')
+  if (isApi && API_COMMERCIALE.some((p) => pathname.startsWith(p))) return forward()
 
   const isProtected = PROTECTED_PATHS.some((p) => pathname.startsWith(p))
   const isEntryPoint = pathname === '/login' || pathname === '/'
@@ -126,11 +133,11 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
-  if (!user) return isProtected ? redirectTo('/login') : supabaseResponse
+  if (!user) return isProtected && !isApi ? redirectTo('/login') : supabaseResponse
 
   // Il ruolo serve solo dove c'è una decisione da prendere: rotte protette e
   // porte d'ingresso. Su tutto il resto la query non cambierebbe la risposta.
-  if (!isProtected && !isEntryPoint) return supabaseResponse
+  if (!isProtected && !isEntryPoint && !isApi) return supabaseResponse
 
   // Routing per ruolo; i layout e i lettori rivalidano senza cache del ruolo.
   let profile = readRole(user.id)
@@ -143,7 +150,16 @@ export async function middleware(request: NextRequest) {
 
   const role = profile?.role
   const appRole = profile?.app_role
+  // §505 — chi è «solo commerciale» vive in /vendite e da nessun'altra parte
+  if (isApi) {
+    return isSalesOnly(appRole) ? NextResponse.json({ error: 'Non autorizzato' }, { status: 403 }) : supabaseResponse
+  }
   if (profile?.is_active === false) return pathname === '/login' ? supabaseResponse : redirectTo('/login')
+
+  if (isSalesOnly(appRole)) {
+    const dentro = pathname === '/vendite' || pathname.startsWith('/vendite/')
+    return dentro ? supabaseResponse : redirectTo('/vendite')
+  }
 
   const isSuper = isSuperAdminRaw(profile?.email, appRole)
   const isAdminLevel = isSuper || role === 'admin' || isAdminRole(appRole)
@@ -158,6 +174,7 @@ export async function middleware(request: NextRequest) {
     const allowedForWorkspace =
       pathname === '/workspace' ||
       pathname.startsWith('/workspace/') ||
+      pathname === '/vendite' || pathname.startsWith('/vendite/') ||
       pathname.startsWith('/onboarding') ||
       pathname === '/impostazioni/profilo'
     if (!allowedForWorkspace) return redirectTo('/workspace')

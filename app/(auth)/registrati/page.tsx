@@ -93,7 +93,7 @@ function RegistratiForm() {
     setStep('done')
     toast.success('Account creato!')
     setTimeout(() => {
-      router.push('/dashboard')
+      router.push(invite.app_role === 'commerciale' ? '/vendite' : '/dashboard')
       router.refresh()
     }, 1500)
   }

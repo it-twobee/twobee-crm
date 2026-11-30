@@ -1188,3 +1188,37 @@ clienti.
 - Si accende da `/impostazioni/commerciale`, colonna «Vede tutti i lead»
   (`setSalesAllPermission`, stesso gate di `setSalesPermission`).
 - Gate: `npx tsx lib/sales.check.ts`.
+
+## La sezione Vendite e il primo contatto — §505
+
+**`/vendite`** è un portale a sé per chi fa solo commerciale: «Oggi» (le code) e
+«Pipeline» (lo stesso `SalesPage` degli altri due portali: una funzione nuova
+del CRM arriva in tutti e tre). Ci entrano gli account `commerciale`, gli admin
+e chi del team ha già `can_view_deals`.
+
+**L'account `commerciale`** (`app_role`; `role = 'guest'`) nasce solo da invito,
+da `/impostazioni/commerciale`, con qualunque email. L'invito dice cosa vede
+(solo i suoi, o tutta la pipeline) e l'accettazione lo scrive in
+`profile_permissions`. Non assegna owner, non importa, non elimina né unisce,
+non esporta, non apre anagrafiche. Si spegne dall'elenco «Chi lavora i lead».
+Google Calendar resta degli account `@twobee.it`: gli altri pianificano i
+follow-up nel tool, con il promemoria in campanella.
+
+Quattro barriere, e servono tutte: il middleware lo tiene in `/vendite` e gli
+chiude le API fuori da `API_COMMERCIALE`; i layout degli altri portali lo
+rimandano; le azioni passano da `salesAccess`; la RLS ha una policy restrittiva
+`commerciale_fuori` su ogni tabella non commerciale. **Una tabella nuova non ce
+l'ha**: si rilancia la migration.
+
+**Il primo contatto** (`lib/sales-flusso.ts`): chiamata → email di
+presentazione → WhatsApp Business. Discende dal diario, senza tabelle sue. La
+chiamata conta anche a vuoto; email e messaggio solo se inviati da noi. Vale
+per i lead nella fase d'ingresso e per quelli arrivati dal 2026-11-30 ancora in
+lavorazione. È guidato: il tool apre `tel:`, `mailto:` e `wa.me` col testo
+pronto (`sales_messaggi`, modificabile dagli admin), la persona invia e segna.
+Il flusso non muove la fase (§472).
+
+Le code di «Oggi» (`lib/sales-oggi.ts`): un lead sta in una sola — follow-up di
+oggi o scaduto, poi il passo che manca, poi fermo da più di 7 giorni.
+
+Gate: `npx tsx lib/sales-flusso.check.ts`.

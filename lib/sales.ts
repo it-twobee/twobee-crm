@@ -1,4 +1,4 @@
-import { isAdminRole, isWorkspaceRole } from './permissions'
+import { isAdminRole, isSalesEligible } from './permissions'
 
 export const SALES_STAGES = [
   ['lead', 'Da contattare', 'Nessun contatto avviato', 10],
@@ -30,7 +30,7 @@ export type SalesAccess = 'admin' | 'manager' | 'tutti' | 'owner' | null
 export function salesAccess(role: string | null | undefined, enabled: boolean, active = true, all = false): SalesAccess {
   if (!active) return null
   if (isAdminRole(role)) return 'admin'
-  if (!enabled || !isWorkspaceRole(role)) return null
+  if (!enabled || !isSalesEligible(role)) return null
   if (role === 'manager') return 'manager'
   return all ? 'tutti' : 'owner'
 }

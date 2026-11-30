@@ -32,6 +32,9 @@ import { QrContatto } from './QrContatto'
 import { CrmTimeline, TimelineProvider, UltimoContatto } from './CrmTimeline'
 import type { Derivati } from '@/lib/sales-timeline'
 import { VOCI_ORIGINE } from '@/lib/sales-import'
+import { FlussoLead } from './FlussoLead'
+import { inFlusso } from '@/lib/sales-flusso'
+import { ruoloDi } from '@/lib/sales-stages'
 
 
 function Riquadro({ titolo, children }: { titolo: string; children: React.ReactNode }) {
@@ -147,7 +150,8 @@ export function CrmScheda({ riga, onChiudi, onSalva, onConverti, onElimina, pend
   onOwner?: (ids: string[]) => Promise<void>
   onChiudi: () => void
   onSalva: (campo: string, valore: unknown) => Promise<void>
-  onConverti: () => void
+  /** assente per chi non apre anagrafiche cliente (§317) */
+  onConverti?: () => void
   /** assente per chi non può eliminare: il bottone non c'è, non è spento */
   onElimina?: () => void
   pending: boolean
@@ -165,6 +169,9 @@ export function CrmScheda({ riga, onChiudi, onSalva, onConverti, onElimina, pend
   const mancanti = campiCheServono(TUTTE, riga as never)
     .map(colonnaDi).filter((c): c is Colonna => !!c)
   const proposte = suggerimenti(riga as never, riga as Record<string, unknown>)
+  /* §505 — finché il primo contatto non è completo, la cosa da fare la dice il
+     flusso: due riquadri che dicono «chiama» sono uno di troppo */
+  const flussoAperto = inFlusso(ruoloDi(TUTTE, riga.stage as string), riga.created_at as string | null)
 
   return (
     <aside
@@ -212,7 +219,7 @@ export function CrmScheda({ riga, onChiudi, onSalva, onConverti, onElimina, pend
             Scrivi
           </a>
         )}
-        {!riga.client_id && (
+        {!riga.client_id && onConverti && (
           <button onClick={onConverti} disabled={pending}
             className="flex items-center gap-1.5 text-xs font-semibold bg-gold text-on-gold px-3 py-1.5 rounded-xl shadow-soft press disabled:opacity-40 ml-auto">
             {pending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserPlus className="w-3.5 h-3.5" />}
@@ -246,7 +253,9 @@ export function CrmScheda({ riga, onChiudi, onSalva, onConverti, onElimina, pend
             consiglio che non si può seguire. */}
         <QrContatto riga={riga} />
 
-        {azione && (
+        <FlussoLead riga={riga} />
+
+        {azione && !flussoAperto && (
           <div className={`flex items-start gap-2 px-3 py-2.5 rounded-xl border text-xs ${
             azione.urgente
               ? 'bg-warning-dim border-[color:color-mix(in_srgb,var(--color-warning)_30%,transparent)] text-warning'

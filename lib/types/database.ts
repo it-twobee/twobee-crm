@@ -6,7 +6,7 @@ export type Role = 'admin' | 'team' | 'client' | 'guest'
 export type AppRole =
   | 'super_admin' | 'founder' | 'admin' | 'manager'
   | 'senior' | 'junior' | 'stage' | 'freelance'
-  | 'partner' | 'viewer' | 'client' | 'guest'
+  | 'partner' | 'viewer' | 'client' | 'guest' | 'commerciale'
 
 export type ResourceTypePrimary =
   | 'dipendente' | 'piva' | 'freelance_continuativo'

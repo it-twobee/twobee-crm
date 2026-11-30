@@ -32,7 +32,11 @@ const label = 'block text-2xs text-text-tertiary mb-1'
 
 type Doppione = { id: string; testo: string; certo: boolean }
 
-export function NuovoLead({ onChiudi, onFatto }: { onChiudi: () => void; onFatto: () => void }) {
+export function NuovoLead({ onChiudi, onFatto, puoImportare = false }: {
+  onChiudi: () => void; onFatto: () => void
+  /** §377 — admin e manager: la porta vera è `importaLeadCsv` */
+  puoImportare?: boolean
+}) {
   const { FASI, fasiDelGruppo, faseConRuolo, vociPer } = useFasi()
   const [scheda, setScheda] = useState<'mano' | 'csv'>('mano')
 
@@ -141,7 +145,7 @@ export function NuovoLead({ onChiudi, onFatto }: { onChiudi: () => void; onFatto
         </header>
 
         <div className="flex border-b border-border px-2 shrink-0">
-          {([['mano', 'Uno a mano'], ['csv', 'Da un CSV']] as const).map(([k, t]) => (
+          {([['mano', 'Uno a mano'], ['csv', 'Da un CSV']] as const).filter(([k]) => k === 'mano' || puoImportare).map(([k, t]) => (
             <button key={k} onClick={() => setScheda(k)}
               className={`px-4 py-3 text-xs font-semibold border-b-2 transition-colors ${
                 scheda === k ? 'text-gold-text border-gold' : 'text-text-secondary border-transparent hover:text-text-primary'}`}>

@@ -15,6 +15,7 @@ export const ROLE_LABELS: Record<AppRole, string> = {
   viewer:      'Viewer',
   client:      'Cliente',
   guest:       'Ospite',
+  commerciale: 'Commerciale',
 }
 
 export const ROLE_COLORS: Record<AppRole, string> = {
@@ -30,6 +31,7 @@ export const ROLE_COLORS: Record<AppRole, string> = {
   viewer:      'bg-purple-500/20 text-purple-400 border border-purple-500/30',
   client:      'bg-gray-500/20 text-gray-400 border border-gray-500/30',
   guest:       'bg-teal-500/20 text-teal-400 border border-teal-500/30',
+  commerciale: 'bg-gold-dim text-gold-text border border-border',
 }
 
 export const SECTIONS: PermissionSection[] = ['clienti', 'fatturazione', 'task', 'chat', 'report', 'customer_care', 'impostazioni', 'mrr', 'anagrafica_fiscale']
@@ -91,6 +93,22 @@ export function isPortalAccount(p: {
   if (!p) return false
   return p.role === 'client' || p.role === 'guest'
     || p.app_role === 'client' || p.app_role === 'guest'
+}
+
+/**
+ * §505 — chi entra **solo** nella sezione commerciale (`/vendite`), con
+ * un'email del dominio o di fuori. `role` resta `guest`: non è staff, quindi
+ * per la RLS non è `team`, e la migration gli chiude con una policy restrittiva
+ * tutto quello che non è commerciale. Cosa vede lo decidono i permessi
+ * `can_view_deals` / `can_view_all_deals`, mai il ruolo.
+ */
+export function isSalesOnly(appRole: string | null | undefined): boolean {
+  return appRole === 'commerciale'
+}
+
+/** a chi si può concedere l'area commerciale: il workspace e chi vive solo lì */
+export function isSalesEligible(appRole: string | null | undefined): boolean {
+  return isWorkspaceRole(appRole) || isSalesOnly(appRole)
 }
 
 /**
