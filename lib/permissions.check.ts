@@ -84,10 +84,10 @@ is('la definizione di «uno di noi» è quella della RLS', [...INTERNAL_COARSE_R
    dimentichi — quello non si vede a macchina — ma se qualcuno toglie il filtro
    da una di queste sei, qui si accorge. */
 const SORGENTI_ASSEGNATARI = [
-  'app/(dashboard)/progetti/page.tsx',
+  'components/projects/pagine/ProgettiAdmin.tsx',
   'app/(dashboard)/progetti/[projectId]/page.tsx',
   'app/(dashboard)/progetti/[projectId]/workstream/[wsId]/page.tsx',
-  'app/(workspace)/workspace/progetti/page.tsx',
+  'components/projects/pagine/ProgettiWorkspace.tsx',
   'app/(workspace)/workspace/progetti/[projectId]/page.tsx',
   'app/(workspace)/workspace/progetti/[projectId]/workstream/[wsId]/page.tsx',
 ]

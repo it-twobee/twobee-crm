@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Archive, BookOpen, CalendarClock, Compass, Gauge, LayoutDashboard, MessageSquare, Users, FileText } from 'lucide-react'
+import { Archive, BookOpen, Briefcase, ListTodo, CalendarClock, Compass, Gauge, LayoutDashboard, MessageSquare, Users, FileText } from 'lucide-react'
 import { meseValido } from '@/lib/social-ped'
 import type { DatiSocial } from '@/lib/social-ped-types'
 import { ListaPed, Panoramica, Scadenze, VistaFeedback } from './VistePed'
@@ -56,6 +56,12 @@ export function SocialApp({ dati, base, iniziale }: { dati: DatiSocial; base: Ba
             className={`flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold ${vista === k ? 'bg-gold text-on-gold' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}>
             <I className="h-4 w-4" aria-hidden />{nome}
           </button>
+        ))}
+        {/* §512 — il lavoro social con le stesse pagine di Progetti e Task. Gli
+            account «solo Social» non le hanno ancora: leggono dal database, che
+            per loro è chiuso */}
+        {base !== '/smm' && ([['progetti', 'Progetti', Briefcase], ['task', 'Task', ListTodo]] as const).map(([k, nome, I]) => (
+          <Link key={k} href={`${base}/social/${k}`} className="flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-text-secondary hover:bg-surface-hover hover:text-text-primary"><I className="h-4 w-4" aria-hidden />{nome}</Link>
         ))}
         {dati.archivio > 0 && <Link href={`${base}/social/archivio`} className="ml-auto flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-text-secondary hover:bg-surface-hover"><Archive className="h-4 w-4" aria-hidden />Archivio</Link>}
       </nav>

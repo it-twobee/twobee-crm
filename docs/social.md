@@ -97,3 +97,12 @@ brief solo salvando. Regole e permessi non cambiano.
 Si cambiano più righe (o si selezionano e si assegnano insieme) e si salva una
 volta, con il riepilogo. `assegnaClienti` chiama `social_assegna` riga per riga:
 una riga cambiata nel frattempo si ferma e si dice quale, le altre passano.
+
+## Il lavoro social dentro Social — §512
+`/social/progetti` e `/social/task` (e in workspace): le pagine di Progetti e
+Task, ristrette al social (`lib/social-lavori.ts`, con il suo check). Entrano i
+progetti social con milestone e task, e le task in carico a un account «solo
+Social», anche senza progetto. **Escono dagli elenchi Progetti e Task per
+tutti**; restano in dashboard, calendario, «Le mie attività» e scheda cliente.
+**Gli account «solo Social» non hanno ancora questo spazio**: richiede di aprire
+loro il database sui clienti assegnati (RLS e azioni), da decidere a parte.
