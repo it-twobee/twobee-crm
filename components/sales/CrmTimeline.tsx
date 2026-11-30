@@ -34,6 +34,8 @@ import {
 import { MiniCalendario } from '@/components/shared/MiniCalendario'
 import { PianificaFollowup, type FollowupDaSpostare } from './PianificaFollowup'
 import { annullaFollowup } from '@/app/actions/sales-agenda'
+import { RegistraRapido } from './RegistraRapido'
+import type { RigaCrm } from './CrmTable'
 
 const ICONA: Record<TipoVoce, typeof Phone> = {
   chiamata: Phone, email: Mail, whatsapp: MessageCircle, meeting: Users, nota: StickyNote, followup: CalendarClock, contatto: History,
@@ -64,7 +66,7 @@ type Ctx = {
   annulla: (v: Voce) => Promise<void>
 }
 const TimelineCtx = createContext<Ctx | null>(null)
-const useTimeline = () => {
+export const useTimeline = () => {
   const c = useContext(TimelineCtx)
   if (!c) throw new Error('TimelineProvider mancante')
   return c
@@ -505,15 +507,14 @@ function VoceRiga({ v }: { v: Voce }) {
   )
 }
 
-const PRIMA = 8
+const PRIMA = 5
 
 /**
- * Il riquadro: in cima quello che deve ancora succedere (e quello che è
- * passato senza che nessuno dicesse com'è andato), poi il diario dal più
- * recente. Otto voci e poi «mostra tutte»: la scheda serve a lavorare il
- * lead, non a scorrere sei mesi di chiamate.
+ * Il riquadro dei contatti, il primo della scheda (§506): sopra si registra
+ * (`RegistraRapido`), sotto quello che deve ancora succedere e il diario dal
+ * più recente. Cinque voci e poi «mostra tutte».
  */
-export function CrmTimeline() {
+export function CrmTimeline({ riga }: { riga: RigaCrm }) {
   const { voci, errore, derivati, registra, ricarica, pianifica } = useTimeline()
   const [modulo, setModulo] = useState(false)
   const [tutte, setTutte] = useState(false)
@@ -525,46 +526,47 @@ export function CrmTimeline() {
   const prossimo = quandoContatto(derivati.next_followup_at, true, Date.now())
 
   return (
-    <section className="border border-border rounded-xl overflow-hidden" aria-label="Timeline dei contatti">
-      <div className="flex items-center gap-2 px-3 py-2 border-b border-border">
-        <h3 className="text-2xs font-semibold text-text-tertiary uppercase tracking-wide mr-auto">Contatti</h3>
-        <button type="button" onClick={() => pianifica()}
-          className="inline-flex items-center gap-1 text-2xs font-semibold bg-gold text-on-gold px-2 py-0.5 rounded-lg">
-          <CalendarClock className="w-3 h-3" />Pianifica follow-up
-        </button>
-        <button type="button" onClick={() => setModulo(v => !v)} aria-expanded={modulo}
-          className="inline-flex items-center gap-1 text-2xs font-semibold text-gold-text border border-[color:color-mix(in_srgb,var(--color-gold)_40%,transparent)] px-2 py-0.5 rounded-lg hover:bg-[color:color-mix(in_srgb,var(--color-gold)_10%,transparent)]">
-          <Plus className="w-3 h-3" />Registra
-        </button>
-      </div>
-      <div className="px-3 py-2 space-y-2">
-        <p className="text-2xs text-text-secondary">
+    <section className="border-2 border-[color:color-mix(in_srgb,var(--color-gold)_55%,transparent)] rounded-2xl overflow-hidden" aria-label="Contatti">
+      <div className="px-3 pt-3 space-y-0.5">
+        <h3 className="text-base font-bold text-text-primary font-heading">Contatti</h3>
+        <p className="text-xs text-text-secondary">
           {derivati.last_interaction_at
             ? <>Ultimo contatto <span className="text-text-primary font-semibold">{quandoContatto(derivati.last_interaction_at, derivati.last_interaction_has_time, Date.now())}</span></>
             : 'Non l’ha ancora sentito nessuno'}
           {derivati.tentativi > 0 && <span className="text-warning"> · {derivati.tentativi} {derivati.tentativi === 1 ? 'tentativo' : 'tentativi'} senza risposta</span>}
           {prossimo && <> · prossimo follow-up <span className="text-text-primary">{prossimo}</span></>}
         </p>
+      </div>
+      <div className="p-3 space-y-3">
+        <RegistraRapido riga={riga} />
+
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => pianifica()}
+            className="inline-flex items-center justify-center gap-1.5 text-sm font-semibold border border-[color:color-mix(in_srgb,var(--color-gold)_50%,transparent)] bg-gold-dim text-gold-text px-3 py-2 rounded-xl">
+            <CalendarClock className="w-4 h-4" aria-hidden />Pianifica follow-up
+          </button>
+          <button type="button" onClick={() => setModulo(v => !v)} aria-expanded={modulo}
+            className="inline-flex items-center justify-center gap-1.5 text-sm font-semibold border border-border text-text-secondary hover:text-text-primary hover:bg-surface-hover px-3 py-2 rounded-xl">
+            <Plus className="w-4 h-4" aria-hidden />Meeting, nota, altra data
+          </button>
+        </div>
         {modulo && <ModuloVoce titolo="Registra un’interazione" onSalva={registra} onChiudi={() => setModulo(false)} />}
 
         {errore && (
-          <p role="alert" className="text-2xs text-warning">
+          <p role="alert" className="text-xs text-warning">
             {errore} <button type="button" onClick={ricarica} className="underline">Riprova</button>
           </p>
         )}
-        {!voci && !errore && <p className="text-2xs text-text-tertiary flex items-center gap-1.5"><Loader2 className="w-3 h-3 animate-spin" />Carico la timeline…</p>}
+        {!voci && !errore && <p className="text-xs text-text-tertiary flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" />Carico la timeline…</p>}
 
-        {aperti.length > 0 && <ul className="divide-y divide-border">{aperti.map(v => <VoceRiga key={v.id} v={v} />)}</ul>}
-        {voci && diario.length === 0 && aperti.length === 0 && (
-          <p className="text-2xs text-text-tertiary">Ancora nessuna interazione. «Oggi» qui sopra registra una chiamata in un clic.</p>
-        )}
+        {aperti.length > 0 && <ul className="divide-y divide-border border-t border-border">{aperti.map(v => <VoceRiga key={v.id} v={v} />)}</ul>}
         {mostrate.length > 0 && (
-          <ul className={`divide-y divide-border ${aperti.length ? 'border-t border-border' : ''}`}>
+          <ul className="divide-y divide-border border-t border-border">
             {mostrate.map(v => <VoceRiga key={v.id} v={v} />)}
           </ul>
         )}
         {diario.length > PRIMA && (
-          <button type="button" onClick={() => setTutte(v => !v)} className="text-2xs text-gold-text underline">
+          <button type="button" onClick={() => setTutte(v => !v)} className="text-xs text-gold-text underline">
             {tutte ? 'Mostra le ultime' : `Mostra tutte (${diario.length})`}
           </button>
         )}
@@ -572,5 +574,3 @@ export function CrmTimeline() {
     </section>
   )
 }
-
-export { useTimeline }

@@ -2,7 +2,7 @@ import {
   LayoutDashboard, Users, FolderOpen, Settings, CalendarDays, Headphones,
   Ticket, UserCircle2, History, Lightbulb, FolderKanban, Briefcase, ListChecks, ListTodo,
   Wallet, Target, Handshake, Landmark, Users2, Banknote, FileText, Share2, Table2, Radar, KeyRound, Activity, GitBranch, Upload,
-  Megaphone, FlaskConical, Trophy, Sticker,
+  Megaphone, FlaskConical, Trophy, Sticker, PhoneCall,
 } from 'lucide-react'
 
 export interface NavItem {
@@ -36,6 +36,8 @@ export const navSections: NavSection[] = [
          l'icona è la prima cosa che si cerca quando si sa dove si vuole
          andare ma non come si chiama la voce. */
       { href: '/commerciale', icon: Handshake, label: 'Commerciale', adminOnly: true },
+      // §506 — la sezione di chi vende: dashboard e pipeline
+      { href: '/vendite', icon: PhoneCall, label: 'Vendite', adminOnly: true },
       { href: '/progetti', icon: Briefcase, label: 'Progetti' },
       // §467 — il calendario dei contenuti di tutti i progetti social
       { href: '/social', icon: Megaphone, label: 'Social' },

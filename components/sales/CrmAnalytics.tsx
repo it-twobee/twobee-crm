@@ -95,7 +95,9 @@ function Tabella({ titolo, spiega, righe, nome = v => v }: {
   )
 }
 
-export function CrmAnalytics({ righe: filtrate, totale, nomeDi }: {
+export function CrmAnalytics({ righe: filtrate, totale, nomeDi, periodo: imposto }: {
+  /** §506 — la dashboard ha il suo selettore: se arriva, qui non se ne mostra un secondo */
+  periodo?: Periodo
   /** già cercate e filtrate come l'elenco (§431) */
   righe: RigaAnalisi[]
   /** quante righe ci sono in tutto, per dire su quante si sta contando */
@@ -103,7 +105,8 @@ export function CrmAnalytics({ righe: filtrate, totale, nomeDi }: {
   nomeDi: Map<string, string>
 }) {
   const { TUTTE, classiFase } = useFasi()
-  const [periodo, setPeriodo] = useState<Periodo>('tutto')
+  const [scelto, setPeriodo] = useState<Periodo>('tutto')
+  const periodo = imposto ?? scelto
   const righe = useMemo(() => nelPeriodo(filtrate, periodo, Date.now()), [filtrate, periodo])
   const perOwner = useMemo(() => perDimensione(TUTTE, righe, r => r.owners, 'Nessuno'), [TUTTE, righe])
   const perQualifica = useMemo(() => perDimensione(TUTTE, righe, r => r.qualifica), [TUTTE, righe])
@@ -125,13 +128,13 @@ export function CrmAnalytics({ righe: filtrate, totale, nomeDi }: {
       {/* Su cosa si sta contando, detto prima dei numeri: un tasso letto sotto
           un filtro dimenticato è un tasso sbagliato che sembra giusto. */}
       <div className="flex items-center gap-2 flex-wrap">
-        <label className="flex items-center gap-1.5 text-xs text-text-secondary">
+        {!imposto && <label className="flex items-center gap-1.5 text-xs text-text-secondary">
           Arrivati
           <select value={periodo} onChange={e => setPeriodo(e.target.value as Periodo)} aria-label="Periodo di arrivo dei lead"
             className="bg-surface border border-border-interactive rounded-xl px-2 py-2 text-xs text-text-primary">
             {PERIODI.map(p => <option key={p.chiave} value={p.chiave}>{p.etichetta}</option>)}
           </select>
-        </label>
+        </label>}
         <p className="text-2xs text-text-tertiary">
           {righe.length === totale
             ? `Calcolati su tutti i ${totale} lead`

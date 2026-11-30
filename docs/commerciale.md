@@ -1222,3 +1222,21 @@ Le code di «Oggi» (`lib/sales-oggi.ts`): un lead sta in una sola — follow-up
 oggi o scaduto, poi il passo che manca, poi fermo da più di 7 giorni.
 
 Gate: `npx tsx lib/sales-flusso.check.ts`.
+
+## Contatti in cima, Dashboard al posto di «Oggi» — §506
+
+**La scheda del lead** (in tutti e tre i portali) si apre sul blocco
+**Contatti**: canale (Chiamata · Email · WhatsApp), un bottone che apre il
+canale, nota facoltativa, esito in un clic; sotto follow-up, «Meeting, nota,
+altra data» e il diario. Il primo contatto del §505 non è più un riquadro a
+parte (`FlussoLead` non c'è più): sono le spunte sui tre canali, in
+`RegistraRapido`. QR, «Elimina» e «Lead convertito» stanno in testata; i campi
+sono chiusi in «Tutti i dati del lead».
+
+**`/vendite` è la Dashboard**: «Da fare adesso» (le code del §505, chiuse a
+numero), poi periodo, lead arrivati, primo contatto, tempo alla prima chiamata
+(solo lead dal 25 settembre 2026, quando nasce il diario), contatti per canale e
+per persona, conversione (`CrmAnalytics`, stesso periodo), ultimi movimenti.
+Conti in `lib/sales-dashboard.ts`, gate in `lib/sales-flusso.check.ts`.
+
+«Vendite» è nel menu laterale: agli admin e, nel workspace, a chi ha l'area.

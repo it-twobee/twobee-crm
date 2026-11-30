@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
-const VOCI = [['/vendite', 'Oggi'], ['/vendite/pipeline', 'Pipeline']] as const
+const VOCI = [['/vendite', 'Dashboard'], ['/vendite/pipeline', 'Pipeline']] as const
 
 export function VenditeNav() {
   const qui = usePathname()

@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import {
   LayoutDashboard, CheckSquare, FolderKanban, Calendar, MessageSquare,
-  FileText, Heart, User, UserCircle2, Users, BarChart3, Bot, TrendingUp,
+  FileText, Heart, User, UserCircle2, Users, BarChart3, Bot, TrendingUp, PhoneCall,
   ListChecks, ListTodo, Headset, Briefcase, Headphones, Ticket, Receipt, History,
   Lightbulb, Gauge, ChevronLeft, ChevronRight, ChevronDown, LogOut, Trash2, Radar, Handshake, Megaphone, Trophy, Sticker} from 'lucide-react'
 import { useState, useCallback, useEffect } from 'react'
@@ -27,7 +27,7 @@ export const ICON_MAP: Record<string, React.ComponentType<{ className?: string }
   Users,
   BarChart3,
   Bot,
-  TrendingUp,
+  TrendingUp, PhoneCall,
   ListChecks,
   ListTodo,
   Headset,

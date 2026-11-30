@@ -3,6 +3,7 @@
 import { FLUSSO_DAL, inFlusso, statoFlusso } from './sales-flusso'
 import { compila, linkEmail, MODELLI_BASE, numeroWhatsapp, problemiModelli } from './sales-messaggi'
 import { codeOggi, type LeadOggi } from './sales-oggi'
+import { arriviPerSettimana, attivita, durata, primoContatto, type VoceDash } from './sales-dashboard'
 import { salesAccess } from './sales'
 import { coarseRole, isPortalAccount, isSalesOnly } from './permissions'
 import { FASI_SEME } from './sales-stages'
@@ -62,6 +63,19 @@ is('sentito ieri non è fermo', code.fermi.length, 0)
 const dopo = codeOggi(FASI_SEME, [L('x', { last_interaction_at: '2026-12-01T09:00:00Z' })],
   new Map([['x', [v('chiamata'), v('email', 'uscita'), v('whatsapp', 'uscita')]]]), new Date('2026-12-20T10:00:00Z'))
 is('dopo sette giorni è fermo', dopo.fermi.map(l => l.id), ['x'])
+
+const D = (deal_id: string, type: string, occurred_at: string, direction: string | null = null): VoceDash =>
+  ({ deal_id, type, occurred_at, direction, stato: 'fatta', created_by: 'io' })
+const diario = [D('a', 'chiamata', '2026-12-01T10:00:00Z'), D('a', 'email', '2026-12-01T11:00:00Z', 'uscita'), D('a', 'email', '2026-12-02T11:00:00Z', 'entrata')]
+const primo = primoContatto([{ id: 'a', created_at: '2026-12-01T08:00:00Z' }, { id: 'b', created_at: '2026-12-01T08:00:00Z' }], diario)
+is('passi fatti', primo.passi, { chiamata: 1, email: 1, whatsapp: 0 })
+is('ore alla prima chiamata', [primo.oreMediane, primo.campione], [2, 1])
+is('prima del diario il tempo non si calcola', primoContatto([{ id: 'a', created_at: '2026-09-01T08:00:00Z' }], diario).oreMediane, null)
+is('le risposte ricevute non sono lavoro nostro', attivita(diario, null).tutte.totale, 2)
+is('periodo', attivita(diario, '2026-12-02').tutte.totale, 0)
+const sett = arriviPerSettimana([{ id: 'a', created_at: '2026-11-30T08:00:00Z' }, { id: 'b', created_at: '2026-11-29T08:00:00Z' }], new Date('2026-12-02T10:00:00Z'), 2)
+is('settimane da lunedì', sett, [{ dal: '2026-11-23', quanti: 1 }, { dal: '2026-11-30', quanti: 1 }])
+is('durate', [durata(null), durata(0.5), durata(5), durata(72)], ['n/d', '30 min', '5 h', '3 gg'])
 
 console.log(fail ? `\n${fail} controlli falliti` : '\nTutti i controlli passano')
 if (fail) process.exit(1)

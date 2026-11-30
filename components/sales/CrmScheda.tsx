@@ -20,7 +20,7 @@
  */
 
 import { useState } from 'react'
-import { Check, X, UserPlus, Loader2, ExternalLink, Trash2, Sparkles, Target, TriangleAlert } from 'lucide-react'
+import { Check, X, UserPlus, Loader2, ExternalLink, Trash2, Sparkles, Target, TriangleAlert, QrCode, ChevronRight } from 'lucide-react'
 import { COLONNE, GRUPPI_SCHEDA, TITOLO_GRUPPO, colonnaDi, type Colonna } from '@/lib/sales-table'
 import { CrmCella } from './CrmCella'
 import { campiDaMostrare, comeColonna, type Campo as CampoPersonalizzato } from '@/lib/sales-campi'
@@ -32,7 +32,6 @@ import { QrContatto } from './QrContatto'
 import { CrmTimeline, TimelineProvider, UltimoContatto } from './CrmTimeline'
 import type { Derivati } from '@/lib/sales-timeline'
 import { VOCI_ORIGINE } from '@/lib/sales-import'
-import { FlussoLead } from './FlussoLead'
 import { inFlusso } from '@/lib/sales-flusso'
 import { ruoloDi } from '@/lib/sales-stages'
 
@@ -157,6 +156,7 @@ export function CrmScheda({ riga, onChiudi, onSalva, onConverti, onElimina, pend
   pending: boolean
 }) {
   const { TUTTE, CAMPI } = useFasi()
+  const [rubrica, setRubrica] = useState(false)
   const origine = (riga.lead_origine ?? {}) as Record<string, string>
   const extra = (riga.campi_extra ?? {}) as Record<string, unknown>
   const nostri = campiDaMostrare(CAMPI, extra)
@@ -168,6 +168,8 @@ export function CrmScheda({ riga, onChiudi, onSalva, onConverti, onElimina, pend
   const azione = prossimaAzione(TUTTE, riga as never, Date.now())
   const mancanti = campiCheServono(TUTTE, riga as never)
     .map(colonnaDi).filter((c): c is Colonna => !!c)
+    /* §506 — l'ultimo contatto si registra nel blocco Contatti, qui sopra */
+    .filter(c => c.campo !== 'last_interaction_at')
   const proposte = suggerimenti(riga as never, riga as Record<string, unknown>)
   /* §505 — finché il primo contatto non è completo, la cosa da fare la dice il
      flusso: due riquadri che dicono «chiama» sono uno di troppo */
@@ -178,11 +180,14 @@ export function CrmScheda({ riga, onChiudi, onSalva, onConverti, onElimina, pend
       aria-label={`Scheda di ${riga.company_name ?? 'lead'}`}
       className="flex flex-col h-full bg-surface border border-border rounded-xl overflow-hidden"
     >
-      <header className="flex items-start gap-3 px-4 py-3 border-b border-border shrink-0">
+      <header className="flex items-start gap-2 px-4 py-3 border-b border-border shrink-0">
         <div className="flex-1 min-w-0">
           <h2 className="text-lg font-bold text-text-primary font-heading truncate">
             {riga.company_name || 'Senza nome'}
           </h2>
+          {typeof riga.contact_name === 'string' && riga.contact_name && riga.contact_name !== riga.company_name && (
+            <p className="text-xs text-text-secondary truncate">{riga.contact_name}</p>
+          )}
           <div className="flex items-center gap-2 mt-1 flex-wrap">
             {/* §426 — la fase si cambia da qui senza cercare la cella in
                 tabella: è il primo dato che si guarda aprendo una scheda, e
@@ -196,47 +201,34 @@ export function CrmScheda({ riga, onChiudi, onSalva, onConverti, onElimina, pend
               <span className="text-2xs text-text-secondary">{riga.priority}</span>
             )}
             {riga.client_id ? <span className="text-2xs text-success">in anagrafica</span> : null}
+            {!riga.client_id && onConverti && (
+              <button onClick={onConverti} disabled={pending}
+                className="flex items-center gap-1 text-2xs font-semibold text-gold-text border border-[color:color-mix(in_srgb,var(--color-gold)_40%,transparent)] px-2 py-1 rounded-lg hover:bg-gold-dim disabled:opacity-40">
+                {pending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserPlus className="w-3.5 h-3.5" />}
+                Lead convertito
+              </button>
+            )}
           </div>
         </div>
+        {/* §506 — le azioni di contorno sono icone: quello che si fa ogni
+            giorno sta nel blocco Contatti, non in una riga di bottoni */}
+        <button type="button" onClick={() => setRubrica(v => !v)} aria-expanded={rubrica} aria-label="Salva in rubrica" title="Salva in rubrica"
+          className="text-text-tertiary hover:text-text-primary shrink-0 p-1.5">
+          <QrCode className="w-4 h-4" />
+        </button>
+        {/* §378 — resta lontana dalle azioni di tutti i giorni, e chiede conferma */}
+        {onElimina && (
+          <button type="button" onClick={onElimina} disabled={pending}
+            aria-label={`Elimina il lead ${riga.company_name ?? ''}`.trim()} title="Elimina il lead"
+            className="text-text-tertiary hover:text-error shrink-0 p-1.5 disabled:opacity-40">
+            <Trash2 className="w-4 h-4" />
+          </button>
+        )}
         <button onClick={onChiudi} aria-label="Chiudi la scheda"
-          className="text-text-tertiary hover:text-text-primary shrink-0 -mr-1 p-1">
+          className="text-text-tertiary hover:text-text-primary shrink-0 -mr-1 p-1.5">
           <X className="w-4 h-4" />
         </button>
       </header>
-
-      {/* Le azioni che si fanno dal telefono in mano stanno in alto, non in
-          fondo a una scheda da scorrere. */}
-      <div className="flex items-center gap-2 px-4 py-2.5 border-b border-border shrink-0 flex-wrap">
-        {typeof riga.contact_phone === 'string' && riga.contact_phone && (
-          <a href={`tel:${riga.contact_phone.replace(/\s/g, '')}`}
-            className="text-xs font-semibold text-gold-text border border-[color:color-mix(in_srgb,var(--color-gold)_30%,transparent)] px-3 py-1.5 rounded-xl hover:bg-[color:color-mix(in_srgb,var(--color-gold)_10%,transparent)] transition-colors">
-            Chiama
-          </a>
-        )}
-        {typeof riga.contact_email === 'string' && riga.contact_email && (
-          <a href={`mailto:${riga.contact_email}`}
-            className="text-xs font-semibold text-text-secondary border border-border px-3 py-1.5 rounded-xl hover:text-text-primary transition-colors">
-            Scrivi
-          </a>
-        )}
-        {!riga.client_id && onConverti && (
-          <button onClick={onConverti} disabled={pending}
-            className="flex items-center gap-1.5 text-xs font-semibold bg-gold text-on-gold px-3 py-1.5 rounded-xl shadow-soft press disabled:opacity-40 ml-auto">
-            {pending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserPlus className="w-3.5 h-3.5" />}
-            Lead convertito
-          </button>
-        )}
-        {/* §378 — in fondo alla riga e in rosso soltanto di bordo: eliminare
-            è la sola azione qui dentro che nessun'altra rimette a posto, ma
-            un bottone pieno accanto a «Chiama» si preme per sbaglio. */}
-        {onElimina && (
-          <button onClick={onElimina} disabled={pending}
-            aria-label={`Elimina il lead ${riga.company_name ?? ''}`.trim()}
-            className={`flex items-center gap-1.5 text-xs font-semibold text-error border border-[color:color-mix(in_srgb,var(--color-error)_30%,transparent)] px-3 py-1.5 rounded-xl hover:bg-error-dim transition-colors disabled:opacity-40 ${riga.client_id ? 'ml-auto' : ''}`}>
-            <Trash2 className="w-3.5 h-3.5" />Elimina
-          </button>
-        )}
-      </div>
 
       <TimelineProvider dealId={riga.id} company={riga.company_name || 'Lead'}
         email={typeof riga.contact_email === 'string' ? riga.contact_email : null}
@@ -247,14 +239,14 @@ export function CrmScheda({ riga, onChiudi, onSalva, onConverti, onElimina, pend
         next_followup_at: (riga.next_followup_at as string | null) ?? null,
       }}>
       <div className="flex-1 overflow-y-auto p-3 space-y-3">
+        {rubrica && <QrContatto riga={riga} />}
+
+        <CrmTimeline riga={riga} />
+
         {/* Una cosa sola, la più urgente: un elenco di sei cose da fare è un
             elenco che non si fa. L'ordine è quello del danno — un lead senza
             recapito non si lavora, e dirgli «qualificalo» prima sarebbe un
             consiglio che non si può seguire. */}
-        <QrContatto riga={riga} />
-
-        <FlussoLead riga={riga} />
-
         {azione && !flussoAperto && (
           <div className={`flex items-start gap-2 px-3 py-2.5 rounded-xl border text-xs ${
             azione.urgente
@@ -296,11 +288,13 @@ export function CrmScheda({ riga, onChiudi, onSalva, onConverti, onElimina, pend
           </section>
         )}
 
-        {/* §438 — il diario prima dei campi: è quello che si guarda aprendo
-            una scheda per richiamare qualcuno, e i campi si leggono dopo.
-            §439 — i follow-up stanno qui dentro: si fissano, si spostano e si
-            chiudono dal diario, non da un secondo riquadro che li ripeteva. */}
-        <CrmTimeline />
+        {/* §506 — i campi si leggono ogni tanto: chiusi finché non servono */}
+        <details className="group/dati">
+          <summary className="flex items-center gap-2 px-3 py-2.5 border border-border rounded-xl cursor-pointer select-none text-sm font-semibold text-text-secondary hover:text-text-primary">
+            <ChevronRight className="w-4 h-4 transition-transform group-open/dati:rotate-90" aria-hidden />
+            Tutti i dati del lead
+          </summary>
+          <div className="space-y-3 pt-3">
         {GRUPPI_SCHEDA.filter(g => g !== 'provenienza').map(g => (
           <Riquadro key={g} titolo={TITOLO_GRUPPO[g]}>
             {COLONNE.filter(c => c.gruppo === g).map(c => (
@@ -335,6 +329,8 @@ export function CrmScheda({ riga, onChiudi, onSalva, onConverti, onElimina, pend
             </a>
           )}
         </Riquadro>
+          </div>
+        </details>
       </div>
       </TimelineProvider>
     </aside>

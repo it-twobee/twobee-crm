@@ -114,6 +114,9 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   if (venditeAccesso) visibleSections.push({
     id: 'commerciale', key: 'commerciale', label: 'Commerciale', route: '/workspace/commerciale',
     icon: 'TrendingUp', sort_order: 25, group_key: 'clienti', group_order: 2,
+  }, {
+    id: 'vendite', key: 'vendite', label: 'Vendite', route: '/vendite',
+    icon: 'PhoneCall', sort_order: 26, group_key: 'clienti', group_order: 2,
   })
 
   return (
