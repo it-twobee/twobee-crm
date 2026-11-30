@@ -37,3 +37,28 @@ export function perimetroSocial(
 
 export const taskSocial = (t: { id: string; project_id?: string | null; assignee_id?: string | null }, p: Perimetro) =>
   (!!t.project_id && p.progetti.has(t.project_id)) || (!!t.assignee_id && p.persone.has(t.assignee_id)) || p.taskDiSmm.has(t.id)
+
+/* ── §513 · che cosa può fare un account «solo Social» ──────────────────────
+   Vede i progetti social dei clienti che gli sono assegnati; lavora ciò che ha
+   in carico. Struttura ed eliminazioni restano ad admin e manager. */
+export const STATI_TASK = ['da_fare', 'in_corso', 'in_review', 'richiesta_supporto', 'completato'] as const
+export const STATI_MILESTONE = ['da_fare', 'in_corso', 'completata'] as const
+
+export type ChiTask = { io: string; progettiVisibili: Set<string> }
+export type TaskPermesso = { project_id?: string | null; assignee_id?: string | null; assegnatari: string[] }
+
+/** è in carico a me: primario o fra gli assegnatari */
+export const inCarico = (t: TaskPermesso, io: string) => t.assignee_id === io || t.assegnatari.includes(io)
+export const puoVedereTask = (t: TaskPermesso, c: ChiTask) => inCarico(t, c.io) || (!!t.project_id && c.progettiVisibili.has(t.project_id))
+export const puoLavorareTask = (t: TaskPermesso, c: ChiTask) => inCarico(t, c.io)
+export const puoCreareIn = (projectId: string | null | undefined, c: ChiTask) => !!projectId && c.progettiVisibili.has(projectId)
+
+/** le SMM «solo Social» si assegnano sui progetti social, e solo lì */
+export async function conSmm<T>(
+  db: { from: (t: string) => any }, profili: T[] | null, progetto: { service_type?: string | null } | null,
+): Promise<T[]> {
+  const base = profili ?? []
+  if (!progetto || !isSocialProject(progetto)) return base
+  const { data } = await db.from('profiles').select('id, full_name, avatar_url, avatar_color').eq('is_active', true).eq('app_role', 'smm')
+  return [...base, ...((data ?? []) as T[])]
+}

@@ -104,5 +104,17 @@ Task, ristrette al social (`lib/social-lavori.ts`, con il suo check). Entrano i
 progetti social con milestone e task, e le task in carico a un account «solo
 Social», anche senza progetto. **Escono dagli elenchi Progetti e Task per
 tutti**; restano in dashboard, calendario, «Le mie attività» e scheda cliente.
-**Gli account «solo Social» non hanno ancora questo spazio**: richiede di aprire
-loro il database sui clienti assegnati (RLS e azioni), da decidere a parte.
+
+## I lavori degli account «solo Social» — §513
+Vista **Lavori** in `/smm`: «Le mie task» per scadenza e i progetti dei clienti
+assegnati. **Nessuna migration e nessun accesso al database**: legge
+`lib/social-lavori-server.ts` e scrive `app/actions/social-lavori.ts`, che
+rileggono assegnazione e incarico a ogni chiamata (regole pure in
+`lib/social-lavori.ts`).
+- Vede: progetti social dei clienti assegnati con milestone e task; le task in
+  carico anche fuori dal social (solo titolo del progetto e nome del cliente).
+- Fa: crea task in una milestone (nasce in carico a sé), cambia stato, scadenza,
+  note e checklist delle proprie; commenta quelle che vede (solo commenti
+  interni); stato e data della milestone in carico, salvo approvazione.
+- Non fa: struttura, titoli, eliminazioni, assegnazioni.
+- Sui progetti social, nelle pagine di dettaglio, le SMM sono assegnabili.

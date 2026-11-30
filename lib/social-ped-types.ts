@@ -13,6 +13,19 @@ export type BriefVersione = { project_id: string; version: number; fields: Brief
 export type Segnale = { id: string; project_id: string; text: string; source: string; author_id: string | null; created_at: string; verified_by: string | null; verified_at: string | null }
 export type Passaggio = { id: string; period: string; day: string; title: string; detail: string; owner: string }
 export type CambioSmm = { id: string; client_id: string; from_id: string | null; to_id: string | null; changed_by: string | null; changed_at: string }
+export type TaskLavoro = {
+  id: string; title: string; status: string; due_date: string | null; project_id: string | null; milestone_id: string | null
+  assignee_id: string | null; assegnatari: string[]; client_id: string | null
+}
+export type MilestoneLavoro = { id: string; project_id: string; title: string; status: string; due_date: string | null; owner_id: string | null; approval_required: boolean }
+export type Lavori = {
+  progetti: { id: string; client_id: string; nome: string; cliente: string }[]
+  milestone: MilestoneLavoro[]
+  task: TaskLavoro[]
+  /** nomi dei clienti e dei progetti delle proprie task fuori dai progetti assegnati */
+  contesti: Record<string, string>
+}
+
 export type DatiSocial = {
   io: Persona
   capacita: Capacita
@@ -30,6 +43,8 @@ export type DatiSocial = {
   /** id → nome, anche di chi non è più nel team: lo storico resta leggibile */
   nomi: Record<string, string>
   archivio: number
+  /** §513 — progetti, milestone e task di un account «solo Social»; `null` agli altri */
+  lavori: Lavori | null
   /** §509 — account «solo Social» e inviti aperti; `null` a chi non li governa */
   accessi: {
     persone: { id: string; nome: string; email: string; attiva: boolean }[]

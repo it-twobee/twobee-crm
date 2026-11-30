@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { conSmm } from '@/lib/social-lavori'
 import { SalesHandoff } from '@/components/sales/SalesHandoff'
 import { getSessionProfile } from '@/lib/auth'
 import { redirect, notFound } from 'next/navigation'
@@ -45,6 +46,9 @@ export default async function WorkspaceProjectDetailPage({ params, searchParams 
      pagina a ogni manager. La regola sta in `lib/permissions.ts`, una volta. */
   const canManageProject = canGovernProjects(profile)
 
+  // §513 — sui progetti social si assegnano anche le SMM «solo Social»
+  const persone = await conSmm(supabase, profiles, project)
+
   return (
     <><SalesHandoff projectId={params.projectId} />
     <ProjectDetailClient
@@ -55,7 +59,7 @@ export default async function WorkspaceProjectDetailPage({ params, searchParams 
       tasks={(tasks ?? []) as Task[]}
       recurring={(recurring ?? []) as RecurringTaskTemplate[]}
       memberIds={memberIds}
-      profiles={(profiles ?? []) as { id: string; full_name: string; avatar_url: string | null; avatar_color: string | null }[]}
+      profiles={(persone ?? []) as { id: string; full_name: string; avatar_url: string | null; avatar_color: string | null }[]}
       backHref="/workspace/progetti"
       canManageProject={canManageProject}
       canEditTasks

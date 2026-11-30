@@ -68,7 +68,7 @@ function Ore({ dati, nav, persona }: Props & { persona: string }) {
   const { esegui, inCorso } = useAzione()
   return (
     <form onSubmit={e => { e.preventDefault(); esegui(() => salvaOre(nav.mese, persona, numero(v)), 'Disponibilità salvata') }} className="flex items-center gap-2">
-      <input inputMode="decimal" value={v} disabled={dati.capacita.sola_lettura} onChange={e => setV(e.target.value)} placeholder="n/d" aria-label={`Ore disponibili di ${nomeDi(dati, persona)}`} className={`${campo} w-24`} />
+      <input inputMode="decimal" value={v} disabled={dati.capacita.sola_lettura} onChange={e => setV(e.target.value)} placeholder="n/d" aria-label={`Ore disponibili di ${nomeDi(dati, persona)}`} className={`${campo} !w-24`} />
       <button type="submit" disabled={inCorso || v === (salvate?.toString() ?? '') || dati.capacita.sola_lettura} className={bottone}>Salva</button>
     </form>
   )
@@ -83,7 +83,7 @@ export function Capacita({ dati, nav }: Props) {
     <div className="space-y-4">
       <Titolo occhiello="Pianificazione" titolo="Capacità del team" spiega="Disponibilità contro stima di carico. Il budget è l’80% delle ore disponibili."
         azione={<div className="flex flex-wrap items-center gap-2">
-          <input type="month" value={nav.mese} aria-label="Mese" onChange={e => { if (e.target.value) nav.imposta({ mese: e.target.value }) }} className={`${campo} w-auto`} />
+          <input type="month" value={nav.mese} aria-label="Mese" onChange={e => { if (e.target.value) nav.imposta({ mese: e.target.value }) }} className={`${campo} !w-auto`} />
           <div role="radiogroup" aria-label="Scenario ads" className="flex gap-1">
             {SCENARI_ADS.map(s => <button key={s} type="button" role="radio" aria-checked={scenario === s} onClick={() => setScenario(s)} className={`${bottone} ${scenario === s ? 'border-gold bg-gold-dim text-gold-text' : ''}`}>{s} ads</button>)}
           </div>

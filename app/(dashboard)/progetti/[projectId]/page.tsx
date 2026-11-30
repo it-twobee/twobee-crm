@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { conSmm } from '@/lib/social-lavori'
 import { SalesHandoff } from '@/components/sales/SalesHandoff'
 import { getSessionUser, getSessionProfile } from '@/lib/auth'
 import { redirect, notFound } from 'next/navigation'
@@ -93,6 +94,9 @@ export default async function ProjectDetailPage({ params, searchParams }: { para
     }
   })
 
+  // §513 — sui progetti social si assegnano anche le SMM «solo Social»
+  const persone = await conSmm(supabase, profiles, project)
+
   return (
     <><SalesHandoff projectId={params.projectId} />
     <ProjectDetailClient
@@ -103,7 +107,7 @@ export default async function ProjectDetailPage({ params, searchParams }: { para
       tasks={(tasks ?? []) as Task[]}
       recurring={(recurring ?? []) as RecurringTaskTemplate[]}
       memberIds={memberIds}
-      profiles={(profiles ?? []) as { id: string; full_name: string; avatar_url: string | null; avatar_color: string | null }[]}
+      profiles={(persone ?? []) as { id: string; full_name: string; avatar_url: string | null; avatar_color: string | null }[]}
       /* §342 — `panoramica` ora è una scelta esplicita: il default è passato
          alle workstream, quindi un link che la voleva deve poterla chiedere. */
       initialTab={searchParams.tab === 'workstream' ? 'workstream'
@@ -128,7 +132,7 @@ export default async function ProjectDetailPage({ params, searchParams }: { para
           streams={(streams ?? []) as RevenueStream[]}
           installments={(installments ?? []) as Installment[]}
           services={(services ?? []) as never}
-          profiles={(profiles ?? []) as { id: string; full_name: string }[]}
+          profiles={(persone ?? []) as { id: string; full_name: string }[]}
           canEdit
           siblings={siblings}
           costItems={(costItems ?? []) as CostItem[]}

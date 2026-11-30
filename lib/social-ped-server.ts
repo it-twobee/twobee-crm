@@ -5,6 +5,7 @@ import { INTERNAL_COARSE_ROLES, isSocialOnly } from '@/lib/permissions'
 import { SOCIAL_SERVICE_TYPE } from '@/lib/social'
 import { oggiLocale } from '@/lib/calendario-lavorativo'
 import { capacitaDi, nomeBrand, puoVedere, type Capacita } from './social-ped'
+import { caricaLavori } from './social-lavori-server'
 import type { DatiSocial, Evento, Ped, Versione } from './social-ped-types'
 
 /* §508 — la porta di Social. Le tabelle sono chiuse al browser: si legge col
@@ -38,6 +39,13 @@ export async function requireSocialGestione() {
 export async function requireSocialDirezione() {
   const chi = await requireSocial()
   if (!chi.capacita.direzione) throw new Error('Gli accessi li gestiscono gli admin')
+  return chi
+}
+
+/** §513 — le azioni sui lavori di un account «solo Social» */
+export async function requireSmm() {
+  const chi = await requireSocial()
+  if (!chi.soloSocial) throw new Error('Riservato agli account «solo Social»')
   return chi
 }
 
@@ -141,6 +149,7 @@ export async function caricaSocial(chi: ChiSocial, soloCliente?: string): Promis
       ped: miei.map(p => ({ ...p, period: p.period.slice(0, 7),
         versioni: versioni.filter(v => v.ped_id === p.id), eventi: eventi.filter(e => e.ped_id === p.id) })),
       brief, segnali,
+      lavori: chi.soloSocial ? await caricaLavori(chi.userId, mieiProgetti, nomeCliente) : null,
       passaggi: passaggi.map(p => ({ ...p, period: p.period.slice(0, 7) })),
       cambi, ore: oreMie.map(o => ({ ...o, period: o.period.slice(0, 7), hours: Number(o.hours) })),
       ipotesi: ipotesi.map(i => ({ period: i.period.slice(0, 7), ore_organico: i.ore_organico === null ? null : Number(i.ore_organico),

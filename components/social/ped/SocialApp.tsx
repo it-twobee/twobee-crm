@@ -9,10 +9,11 @@ import { ListaPed, Panoramica, Scadenze, VistaFeedback } from './VistePed'
 import { Clienti } from './VisteClienti'
 import { Direzione } from './Direzione'
 import { Calendario, Capacita, Metodo } from './VisteGestione'
+import { Lavori } from './Lavori'
 import { PedScheda } from './PedScheda'
 
 const VISTE = [
-  ['panoramica', 'Panoramica', LayoutDashboard], ['ped', 'PED', FileText], ['clienti', 'Clienti', Users], ['scadenze', 'Scadenze', CalendarClock],
+  ['panoramica', 'Panoramica', LayoutDashboard], ['lavori', 'Lavori', ListTodo], ['ped', 'PED', FileText], ['clienti', 'Clienti', Users], ['scadenze', 'Scadenze', CalendarClock],
   ['feedback', 'Feedback', MessageSquare], ['direzione', 'Direzione', Compass], ['capacita', 'Capacità', Gauge], ['metodo', 'Metodo', BookOpen],
 ] as const
 type Vista = typeof VISTE[number][0]
@@ -35,7 +36,7 @@ export function SocialApp({ dati, base, iniziale }: { dati: DatiSocial; base: Ba
     for (const k of CHIAVI) if (stato[k]) q.set(k, stato[k])
     window.history.replaceState(window.history.state, '', `${window.location.pathname}?${q}`)
   }, [stato])
-  const viste = VISTE.filter(([k]) => k !== 'capacita' || dati.capacita.gestione)
+  const viste = VISTE.filter(([k]) => (k !== 'capacita' || dati.capacita.gestione) && (k !== 'lavori' || !!dati.lavori))
   const vista = (viste.find(v => v[0] === stato.vista)?.[0] ?? 'panoramica') as Vista
   const nav: Navigazione = {
     ...stato,
@@ -58,8 +59,8 @@ export function SocialApp({ dati, base, iniziale }: { dati: DatiSocial; base: Ba
           </button>
         ))}
         {/* §512 — il lavoro social con le stesse pagine di Progetti e Task. Gli
-            account «solo Social» non le hanno ancora: leggono dal database, che
-            per loro è chiuso */}
+            account «solo Social» hanno la vista «Lavori» (§513): quelle pagine
+            leggono dal database, che per loro resta chiuso */}
         {base !== '/smm' && ([['progetti', 'Progetti', Briefcase], ['task', 'Task', ListTodo]] as const).map(([k, nome, I]) => (
           <Link key={k} href={`${base}/social/${k}`} className="flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-text-secondary hover:bg-surface-hover hover:text-text-primary"><I className="h-4 w-4" aria-hidden />{nome}</Link>
         ))}
@@ -68,6 +69,7 @@ export function SocialApp({ dati, base, iniziale }: { dati: DatiSocial; base: Ba
       <div className="space-y-4 p-3 sm:p-6">
         <h1 className="sr-only">Social</h1>
         {vista === 'panoramica' && <Panoramica dati={dati} nav={nav} />}
+        {vista === 'lavori' && <Lavori dati={dati} />}
         {vista === 'ped' && <ListaPed dati={dati} nav={nav} />}
         {vista === 'clienti' && <Clienti dati={dati} nav={nav} />}
         {vista === 'scadenze' && <><Scadenze dati={dati} nav={nav} />{dati.capacita.gestione && <Calendario dati={dati} nav={nav} />}</>}

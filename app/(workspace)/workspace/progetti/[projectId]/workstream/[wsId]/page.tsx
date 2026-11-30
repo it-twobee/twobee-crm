@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { conSmm } from '@/lib/social-lavori'
 import { getSessionProfile } from '@/lib/auth'
 import { redirect, notFound } from 'next/navigation'
 import { WorkstreamPageClient } from '@/components/projects/WorkstreamPageClient'
@@ -36,6 +37,9 @@ export default async function WorkspaceWorkstreamPage({
   // §339 — manager vuol dire manager: la regola sta in `lib/permissions.ts`
   const canEdit = canGovernProjects(profile)
 
+  // §513 — sui progetti social si assegnano anche le SMM «solo Social»
+  const persone = await conSmm(supabase, profiles, project)
+
   return (
     <WorkstreamPageClient
       project={project as Project}
@@ -44,7 +48,7 @@ export default async function WorkspaceWorkstreamPage({
       tasks={(tasks ?? []) as Task[]}
       recurring={(recurring ?? []) as RecurringTaskTemplate[]}
       recurringMs={(recurringMs ?? []) as RecurringMilestoneTemplate[]}
-      profiles={(profiles ?? []) as { id: string; full_name: string; avatar_url: string | null }[]}
+      profiles={(persone ?? []) as { id: string; full_name: string; avatar_url: string | null }[]}
       canEdit={canEdit}
       currentUserId={userId}
       backHref={`/workspace/progetti/${params.projectId}`}

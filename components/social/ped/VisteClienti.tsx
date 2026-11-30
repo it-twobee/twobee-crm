@@ -64,7 +64,7 @@ function Assegnazioni({ dati, nav }: Props) {
             </label>
             {selezione.length > 0 && (
               <select value="" onChange={e => { if (e.target.value) assegnaSelezionati(e.target.value === '-' ? '' : e.target.value) }}
-                aria-label="Assegna i clienti selezionati a" className={`${campo} w-auto`}>
+                aria-label="Assegna i clienti selezionati a" className={`${campo} !w-auto`}>
                 <option value="">Assegna i selezionati a…</option>
                 {dati.team.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
                 <option value="-">Non assegnato</option>

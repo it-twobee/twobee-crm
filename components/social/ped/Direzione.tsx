@@ -313,7 +313,7 @@ function Contributi({ dati, brand, onPorta }: { dati: DatiSocial; brand: string;
                   ? <button type="button" disabled={inCorso} onClick={() => esegui(() => verificaSegnale(s.id), 'Segnale verificato')} className={bottone}><Check className="h-4 w-4" aria-hidden />Verifica</button>
                   : <Chip tono="attesa">Da verificare</Chip>}
               {onPorta && (
-                <select value="" aria-label="Porta questo contributo nel brief" onChange={e => { if (e.target.value) onPorta(e.target.value as Chiave, s.text) }} className={`${campo} w-auto`}>
+                <select value="" aria-label="Porta questo contributo nel brief" onChange={e => { if (e.target.value) onPorta(e.target.value as Chiave, s.text) }} className={`${campo} !w-auto`}>
                   <option value="">Porta nel brief…</option>
                   {CAMPI_BRIEF.map(([k, nome]) => <option key={k} value={k}>{nome}</option>)}
                 </select>

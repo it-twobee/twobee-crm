@@ -78,7 +78,7 @@ function Feedback({ dati, nav, quanti }: Props & { quanti?: number }) {
 function SceltaMese({ nav }: { nav: Navigazione }) {
   return (
     <label className="flex items-center gap-2 text-sm font-semibold">Mese
-      <input type="month" value={nav.mese} onChange={e => { if (e.target.value) nav.imposta({ mese: e.target.value }) }} className={`${campo} w-auto`} />
+      <input type="month" value={nav.mese} onChange={e => { if (e.target.value) nav.imposta({ mese: e.target.value }) }} className={`${campo} !w-auto`} />
     </label>
   )
 }
