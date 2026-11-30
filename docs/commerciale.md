@@ -1240,3 +1240,13 @@ per persona, conversione (`CrmAnalytics`, stesso periodo), ultimi movimenti.
 Conti in `lib/sales-dashboard.ts`, gate in `lib/sales-flusso.check.ts`.
 
 «Vendite» è nel menu laterale: agli admin e, nel workspace, a chi ha l'area.
+
+## Vendite chiara, due porte grandi, filtri chiusi — §507
+
+`/vendite` **parte in tema chiaro** e ricorda la propria preferenza
+(`twobee-theme-vendite`, `lib/tema.ts`); il gestionale tiene la sua.
+«Dashboard» e «Pipeline» sono due pulsanti grandi in testata. I filtri del CRM
+(in tutti i portali) sul desktop stanno in una riga — cerca, «Filtri», le viste
+rapide, viste salvate, ordine — e gruppi, fasi e moduli in un pannello chiuso,
+ricordato per browser (`twobee-crm-filtri`). Da chiuso, quello che filtra resta
+scritto sotto, con la sua ×. Sul telefono non cambia (§496).

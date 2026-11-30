@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Inter, League_Spartan } from 'next/font/google'
 import { ThemeProvider } from '@/components/theme/ThemeProvider'
 import { ThemedToaster } from '@/components/theme/ThemedToaster'
+import { SCRIPT_TEMA } from '@/lib/tema'
 import { MemoriaPagine } from '@/components/shared/MemoriaPagine'
 import { RecuperoChunk } from '@/components/shared/RecuperoChunk'
 import './globals.css'
@@ -40,7 +41,7 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('twobee-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t)}}catch(e){}})();`,
+            __html: SCRIPT_TEMA,
           }}
         />
       </head>

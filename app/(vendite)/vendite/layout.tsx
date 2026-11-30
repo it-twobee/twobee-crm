@@ -27,15 +27,15 @@ export default async function VenditeLayout({ children }: { children: React.Reac
 
   return (
     <div className="flex flex-col h-screen bg-background overflow-hidden">
-      <header className="h-14 bg-surface border-b border-border flex items-center gap-3 lg:gap-6 px-4 lg:px-6 shrink-0 pt-safe">
-        <Link href="/vendite" aria-label="TwoBee — vendite" className="flex items-center gap-2">
+      <header className="h-16 bg-surface border-b border-border flex items-center gap-2 lg:gap-6 px-3 lg:px-6 shrink-0 pt-safe">
+        <Link href="/vendite" aria-label="TwoBee — vendite" className="hidden sm:flex items-center gap-2">
           <Logo variant="mark" className="w-6 h-6" priority />
-          <span className="hidden sm:block text-sm font-bold text-text-primary font-heading">Vendite</span>
+          <span className="hidden lg:block text-sm font-bold text-text-primary font-heading">Vendite</span>
         </Link>
         {accesso && <VenditeNav />}
         <div className="flex items-center gap-3 ml-auto">
           {!solo && (
-            <Link href={isWorkspace ? '/workspace' : '/dashboard'} className="text-xs text-text-secondary hover:text-text-primary whitespace-nowrap">
+            <Link href={isWorkspace ? '/workspace' : '/dashboard'} className="hidden md:block text-xs text-text-secondary hover:text-text-primary whitespace-nowrap">
               Gestionale
             </Link>
           )}

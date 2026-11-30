@@ -19,7 +19,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
   Search, Plus, X, ArrowUpDown, ArrowUp, ArrowDown, ChevronLeft, Bookmark, Check, Trash2, Share2, Users, PhoneCall, Hourglass, CalendarRange,
-  SlidersHorizontal,
+  SlidersHorizontal, ChevronDown,
 } from 'lucide-react'
 import { FILTRABILI, opzioni, type Riga, type Scelte } from '@/lib/sales-filtri'
 import {
@@ -425,6 +425,13 @@ export function BarraFiltri({ stato, setStato, righe, etichette, conteggio, grup
     return () => clearTimeout(t)
   }, [q, stato, setStato])
 
+  /* §507 — chiuso di partenza, e come lo si lascia in questo browser */
+  const [espanso, setEspanso] = useState(false)
+  useEffect(() => { try { setEspanso(localStorage.getItem('twobee-crm-filtri') === '1') } catch {} }, [])
+  const apriChiudi = () => setEspanso(v => {
+    try { localStorage.setItem('twobee-crm-filtri', v ? '0' : '1') } catch {}
+    return !v
+  })
   const [pannello, setPannello] = useState(false)
   useEffect(() => {
     if (!pannello) return
@@ -476,6 +483,7 @@ export function BarraFiltri({ stato, setStato, righe, etichette, conteggio, grup
       <AggiungiFiltro stato={stato} setStato={setStato} righe={righe} etichette={etichette} />
     </>
   )
+  const scelti = filtriScelta.length + filtriData.length + (gruppi && stato.gruppo !== 'tutti' ? 1 : 0)
   const filtrato = attivi > 0 || !!stato.q || stato.gruppo !== 'tutti'
   const azzera = filtrato && (
     <button type="button" onClick={() => { setQ(''); setStato({ ...VUOTO, ordine: stato.ordine }) }}
@@ -512,34 +520,48 @@ export function BarraFiltri({ stato, setStato, righe, etichette, conteggio, grup
         )}
       </div>
 
+      {/* §507 — sul desktop una riga sola: cerca, le tre domande del mattino e
+          «Filtri». Stati, fasi e moduli stanno nel pannello che si apre; da
+          chiuso, quello che sta filtrando resta scritto sotto. */}
       <div className="hidden lg:block space-y-2">
         <div className="flex items-center gap-2 flex-wrap">
           {cerca}
+          <button type="button" onClick={apriChiudi} aria-expanded={espanso} aria-controls="filtri-lead"
+            className={`inline-flex items-center gap-1.5 ${chip(espanso || scelti > 0)}`}>
+            <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden />Filtri
+            {scelti > 0 && <span className="min-w-5 px-1 rounded-full bg-gold text-on-gold text-2xs tabular text-center">{scelti}</span>}
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${espanso ? 'rotate-180' : ''}`} aria-hidden />
+          </button>
           {rapide}
           <Viste stato={stato} setStato={setStato} leggiQuery={leggiQuery} />
-          {/* l'ordine riguarda l'elenco intero: sta accanto al conteggio, e
-              la riga dei gruppi non va più a capo per lui */}
           <span className="ml-auto flex items-center gap-2">
             {conOrdine && <Ordina stato={stato} setStato={setStato} />}
             <span className="text-2xs text-text-tertiary tabular" aria-live="polite">{quanti}</span>
           </span>
         </div>
 
-        {fasi && righeChip('stage', fasi, 'Filtra per stato')}
+        {espanso && (
+          <div id="filtri-lead" className="bg-surface border border-border rounded-2xl p-3 space-y-2.5">
+            {gruppi && <RigaFiltri titolo="Mostra"><div className="flex items-center gap-1.5 flex-wrap">{chipGruppi}</div></RigaFiltri>}
+            {fasi && <RigaFiltri titolo="Fase">{righeChip('stage', fasi, 'Filtra per stato')}</RigaFiltri>}
+            {conModuli && <RigaFiltri titolo="Modulo">{righeChip('form', moduli!, 'Filtra per modulo')}</RigaFiltri>}
+            <RigaFiltri titolo="Altro"><div className="flex items-center gap-1.5 flex-wrap">{altriFiltri}{azzera}</div></RigaFiltri>
+          </div>
+        )}
 
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {chipGruppi}
-          {gruppi && <span className="w-px h-5 bg-border mx-1" aria-hidden />}
-          {/* §496 — i moduli sulla riga dei gruppi: una riga di chip in meno */}
-          {conModuli && (
-            <>
-              {righeChip('form', moduli!, 'Filtra per modulo')}
-              <span className="w-px h-5 bg-border mx-1" aria-hidden />
-            </>
-          )}
-          {altriFiltri}
-          {azzera}
-        </div>
+        {!espanso && (scelti > 0 || filtrato) && (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {gruppi && stato.gruppo !== 'tutti' && (
+              <button type="button" onClick={() => setStato({ ...stato, gruppo: 'tutti' })}
+                aria-label="Togli il filtro per gruppo" className={`inline-flex items-center gap-1 ${chip(true)}`}>
+                {gruppi.find(g => g.chiave === stato.gruppo)?.etichetta}<X className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {filtriData.map(c => <Filtro key={c} variabile={{ tipo: 'data', campo: c, etichetta: ETICHETTA_DATA[c] }} stato={stato} setStato={setStato} righe={righe} etichette={etichette} />)}
+            {filtriScelta.map(f => <Filtro key={f.campo} variabile={{ tipo: 'scelta', campo: f.campo, etichetta: f.etichetta }} stato={stato} setStato={setStato} righe={righe} etichette={etichette} />)}
+            {azzera}
+          </div>
+        )}
       </div>
 
       {pannello && (
@@ -567,6 +589,15 @@ export function BarraFiltri({ stato, setStato, righe, etichette, conteggio, grup
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+function RigaFiltri({ titolo, children }: { titolo: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-3">
+      <h3 className="w-16 shrink-0 pt-2 text-2xs font-semibold text-text-tertiary uppercase tracking-wide">{titolo}</h3>
+      <div className="flex-1 min-w-0">{children}</div>
     </div>
   )
 }
