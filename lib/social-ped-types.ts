@@ -1,4 +1,5 @@
 import type { Brief, Capacita, PedStato } from './social-ped'
+import type { PassoSalvato } from './social-ciclo'
 
 export type Persona = { id: string; nome: string }
 export type Brand = { id: string; nome: string; stato: string }
@@ -28,6 +29,19 @@ export type Lavori = {
   contesti: Record<string, string>
 }
 
+export type Reference = { id: string; project_id: string; url: string; title: string; note: string; author_id: string | null; created_at: string }
+export type RichiestaAdv = {
+  id: string; client_id: string; period: string; hook: string; promo: string; cta: string; note: string; due_date: string | null
+  status: 'richiesta' | 'in_lavorazione' | 'consegnata' | 'annullata'; requested_by: string | null; created_at: string
+}
+/** §515 — reference, ciclo del mese e ADV; `null` finché la migration non c'è */
+export type Ciclo = {
+  reference: Reference[]
+  periodi: { client_id: string; period: string; start_date: string | null; end_date: string | null }[]
+  passi: (PassoSalvato & { client_id: string; period: string })[]
+  adv: RichiestaAdv[]
+}
+
 export type DatiSocial = {
   io: Persona
   capacita: Capacita
@@ -45,6 +59,7 @@ export type DatiSocial = {
   archivio: number
   /** §514 — progetti social, milestone e task del proprio perimetro */
   lavori: Lavori
+  ciclo: Ciclo | null
   /** §509 — account «solo Social» e inviti aperti; `null` a chi non li governa */
   accessi: {
     persone: { id: string; nome: string; email: string; attiva: boolean }[]

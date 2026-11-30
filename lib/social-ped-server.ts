@@ -81,6 +81,23 @@ async function tutte<T>(tabella: string, colonne: string, ordine: string[], filt
   }
 }
 
+/** §515 — in disparte: finché manca la sua migration, il resto di Social vive */
+async function caricaCiclo(clienti: string[], brand: string[]): Promise<DatiSocial['ciclo']> {
+  try {
+    const [reference, periodi, passi, adv] = await Promise.all([
+      tutte<NonNullable<DatiSocial['ciclo']>['reference'][number]>('social_references', 'id, project_id, url, title, note, author_id, created_at', ['created_at', 'id'], { colonna: 'project_id', valori: brand }),
+      tutte<NonNullable<DatiSocial['ciclo']>['periodi'][number]>('social_cycles', 'client_id, period, start_date, end_date', ['client_id', 'period'], { colonna: 'client_id', valori: clienti }),
+      tutte<NonNullable<DatiSocial['ciclo']>['passi'][number]>('social_cycle_checks', 'client_id, period, step, status, day, note, waiting_since', ['client_id', 'period', 'step'], { colonna: 'client_id', valori: clienti }),
+      tutte<NonNullable<DatiSocial['ciclo']>['adv'][number]>('social_adv', 'id, client_id, period, hook, promo, cta, note, due_date, status, requested_by, created_at', ['created_at', 'id'], { colonna: 'client_id', valori: clienti }),
+    ])
+    const mese = <T extends { period: string }>(r: T[]) => r.map(x => ({ ...x, period: x.period.slice(0, 7) }))
+    return { reference, periodi: mese(periodi), passi: mese(passi), adv: mese(adv) }
+  } catch (e) {
+    if (SENZA_SCHEMA.includes((e as { code?: string }).code ?? '')) return null
+    throw e
+  }
+}
+
 export type EsitoSocial = { ok: true; dati: DatiSocial } | { ok: false; errore: string; daAttivare: boolean }
 
 export async function caricaSocial(chi: ChiSocial, soloCliente?: string): Promise<EsitoSocial> {
@@ -138,6 +155,7 @@ export async function caricaSocial(chi: ChiSocial, soloCliente?: string): Promis
       ped: miei.map(p => ({ ...p, period: p.period.slice(0, 7),
         versioni: versioni.filter(v => v.ped_id === p.id), eventi: eventi.filter(e => e.ped_id === p.id) })),
       brief, segnali,
+      ciclo: await caricaCiclo(ids, mieiProgetti.map(p => p.id)),
       lavori: await caricaLavori(chi.userId, mieiProgetti, nomeCliente),
       passaggi: passaggi.map(p => ({ ...p, period: p.period.slice(0, 7) })),
       cambi,

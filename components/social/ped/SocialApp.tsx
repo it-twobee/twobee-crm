@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Archive, BookOpen, ListTodo, CalendarClock, Compass, LayoutDashboard, MessageSquare, Users, FileText } from 'lucide-react'
+import { Archive, BookOpen, RefreshCw, ListTodo, CalendarClock, Compass, LayoutDashboard, MessageSquare, Users, FileText } from 'lucide-react'
 import { meseValido } from '@/lib/social-ped'
 import type { DatiSocial } from '@/lib/social-ped-types'
 import { ListaPed, Panoramica, Scadenze, VistaFeedback } from './VistePed'
@@ -10,10 +10,11 @@ import { Clienti } from './VisteClienti'
 import { Direzione } from './Direzione'
 import { Calendario, Metodo } from './VisteGestione'
 import { Lavori } from './Lavori'
+import { Ciclo } from './Ciclo'
 import { PedScheda } from './PedScheda'
 
 const VISTE = [
-  ['panoramica', 'Panoramica', LayoutDashboard], ['lavori', 'Lavori', ListTodo], ['ped', 'PED', FileText], ['clienti', 'Clienti', Users], ['scadenze', 'Scadenze', CalendarClock],
+  ['panoramica', 'Panoramica', LayoutDashboard], ['ciclo', 'Ciclo', RefreshCw], ['lavori', 'Lavori', ListTodo], ['ped', 'PED', FileText], ['clienti', 'Clienti', Users], ['scadenze', 'Scadenze', CalendarClock],
   ['feedback', 'Feedback', MessageSquare], ['direzione', 'Direzione', Compass], ['metodo', 'Metodo', BookOpen],
 ] as const
 type Vista = typeof VISTE[number][0]
@@ -63,6 +64,7 @@ export function SocialApp({ dati, base, iniziale }: { dati: DatiSocial; base: Ba
       <div className="space-y-4 p-3 sm:p-6">
         <h1 className="sr-only">Social</h1>
         {vista === 'panoramica' && <Panoramica dati={dati} nav={nav} />}
+        {vista === 'ciclo' && <Ciclo dati={dati} nav={nav} />}
         {vista === 'lavori' && <Lavori dati={dati} base={base} />}
         {vista === 'ped' && <ListaPed dati={dati} nav={nav} />}
         {vista === 'clienti' && <Clienti dati={dati} nav={nav} />}

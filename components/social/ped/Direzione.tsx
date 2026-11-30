@@ -17,6 +17,7 @@ import { CAMPI_BRIEF, briefMancante, type Brief } from '@/lib/social-ped'
 import type { DatiSocial } from '@/lib/social-ped-types'
 import { Chip, Pannello, Titolo, Vuoto, bottone, campo, collegamento, nomeDi, primario, quando, useAzione } from './parti'
 import type { Navigazione } from './SocialApp'
+import { Reference } from './Reference'
 
 type Chiave = typeof CAMPI_BRIEF[number][0]
 const GUIDA: Record<Chiave, { icona: typeof Target; domanda: string; esempio: string }> = {
@@ -225,7 +226,7 @@ function Tela({ dati, voce, aggiunta }: { dati: DatiSocial; voce: Voce; aggiunta
         </div>
       )}
 
-      <div className="grid items-start gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
         {CAMPI_BRIEF.map(([k, nome], i) => (
           <Scheda key={k} chiave={k} nome={nome} valore={campi[k] ?? ''} cambiata={diversa(k, campi)} aperta={aperta === k} scrive={scrive}
             obbligatoria={k !== 'tono' && k !== 'format'} ultima={i === CAMPI_BRIEF.length - 1 && n >= CAMPI_BRIEF.length - 1}
@@ -344,10 +345,13 @@ export function Direzione({ dati, nav }: { dati: DatiSocial; nav: Navigazione })
       {!scelta ? <Pannello><Vuoto>Nessun brand nel tuo perimetro.</Vuoto></Pannello> : (
         <>
           <SceltaBrand dati={dati} voci={voci} scelto={scelta.id} onScegli={id => { setAggiunta(null); nav.imposta({ brand: id }) }} />
-          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <Tela key={`${scelta.id}:${ultimoBrief(dati, scelta.id)?.version ?? 0}`} dati={dati} voce={scelta} aggiunta={aggiunta?.brand === scelta.id ? aggiunta : null} />
-            <Contributi key={scelta.id} dati={dati} brand={scelta.id}
-              onPorta={scrive ? (c, testo) => setAggiunta(a => ({ brand: scelta.id, campo: c, testo, n: (a?.n ?? 0) + 1 })) : null} />
+            <div className="space-y-4">
+              <Reference key={`r-${scelta.id}`} dati={dati} brand={scelta.id} />
+              <Contributi key={scelta.id} dati={dati} brand={scelta.id}
+                onPorta={scrive ? (c, testo) => setAggiunta(a => ({ brand: scelta.id, campo: c, testo, n: (a?.n ?? 0) + 1 })) : null} />
+            </div>
           </div>
         </>
       )}

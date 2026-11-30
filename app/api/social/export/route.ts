@@ -11,8 +11,8 @@ export async function GET() {
   if (!chi) return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 })
   const r = await caricaSocial(chi)
   if (!r.ok) return NextResponse.json({ error: r.errore }, { status: 503 })
-  const { lavori, clienti, ped, brief, segnali, passaggi, cambi, nomi, oggi, io } = r.dati
-  return new NextResponse(JSON.stringify({ esportato: oggi, da: io.nome, lavori, clienti, ped, brief, segnali, passaggi, cambi, persone: nomi }, null, 2), {
+  const { ciclo, lavori, clienti, ped, brief, segnali, passaggi, cambi, nomi, oggi, io } = r.dati
+  return new NextResponse(JSON.stringify({ esportato: oggi, da: io.nome, ciclo, lavori, clienti, ped, brief, segnali, passaggi, cambi, persone: nomi }, null, 2), {
     headers: {
       'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store',
       'Content-Disposition': `attachment; filename="social-twobee-${oggi}.json"`,

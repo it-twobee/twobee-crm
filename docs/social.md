@@ -123,3 +123,21 @@ Struttura, titoli, ricorrenze ed eliminazioni stanno nella pagina del progetto.
 Letture e scritture passano dal server (`lib/social-lavori-server.ts`,
 `app/actions/social-lavori.ts`): nessuna migration. Sui progetti social, nelle
 pagine di dettaglio, le SMM sono assegnabili.
+
+## Reference, ciclo del mese e richieste ADV — §515
+Nati da un riscontro del team. Migration `social_ciclo` (5 tabelle chiuse al
+browser); senza, il resto di Social funziona e queste parti dicono «da attivare».
+- **Reference** (Direzione): link per brand con titolo e nota. Solo http(s),
+  nessuna anteprima scaricata dal server. Le aggiunge chi vede il brand, le
+  toglie l'autore o chi coordina.
+- **Ciclo** (nuova vista): per cliente e mese, periodo «dal… al…» (vuoto finché
+  non si indica) e i passaggi Script → Shooting → PED → Pubblicazione, uguali
+  per tutti. Le conferme del cliente le registriamo noi (SMM assegnata, admin,
+  manager). **Il passaggio PED discende dal PED** e non si scrive. Un'attesa di
+  3 giorni o più è «ferma»; si conta da quando è cominciata.
+- **Video ADV**: richiesta con hook, idea promo e CTA obbligatori, note e data.
+  La aprono e la correggono admin e manager; la SMM del cliente la riceve in
+  campanella e ne cambia lo stato.
+- Il registro sta in `social_cycle_log`.
+- Le idee mensili generate dall'AI sono rimandate a quando brief e reference
+  sono compilati.
