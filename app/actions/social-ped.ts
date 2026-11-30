@@ -116,33 +116,6 @@ export async function verificaSegnale(id: string) {
   })
 }
 
-const ore = (v: unknown): number | null => {
-  if (v === null || v === '' || v === undefined) return null
-  const n = Number(v)
-  if (!Number.isFinite(n) || n < 0 || n > 744) throw new Error('Le ore vanno da 0 a 744')
-  return Math.round(n * 100) / 100
-}
-
-export async function salvaOre(periodo: string, profileId: string, valore: number | null) {
-  return prova(async () => {
-    const chi = await requireSocialGestione()
-    const db = createActorClient(chi.userId), period = mese(periodo), n = ore(valore), persona = uuid(profileId)
-    // senza il dato non si scrive zero: si toglie la riga
-    if (n === null) return db.from('social_capacity').delete().eq('period', period).eq('profile_id', persona)
-    return db.from('social_capacity').upsert({ period, profile_id: persona, hours: n, updated_by: chi.userId, updated_at: new Date().toISOString() })
-  })
-}
-
-export async function salvaIpotesi(periodo: string, v: { ore_organico: number | null; ore_ads_2: number | null; ore_ads_3: number | null }) {
-  return prova(async () => {
-    const chi = await requireSocialGestione()
-    return createActorClient(chi.userId).from('social_capacity_assumptions').upsert({
-      period: mese(periodo), ore_organico: ore(v?.ore_organico), ore_ads_2: ore(v?.ore_ads_2), ore_ads_3: ore(v?.ore_ads_3),
-      updated_by: chi.userId, updated_at: new Date().toISOString(),
-    })
-  })
-}
-
 export async function aggiungiPassaggio(periodo: string, v: { giorno: string; titolo: string; dettaglio: string; chi: string }) {
   return prova(async () => {
     const attore = await requireSocialGestione()

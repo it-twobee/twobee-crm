@@ -1,4 +1,4 @@
-import type { Brief, Capacita, Ipotesi, PedStato } from './social-ped'
+import type { Brief, Capacita, PedStato } from './social-ped'
 
 export type Persona = { id: string; nome: string }
 export type Brand = { id: string; nome: string; stato: string }
@@ -36,8 +36,6 @@ export type DatiSocial = {
   segnali: Segnale[]
   passaggi: Passaggio[]
   cambi: CambioSmm[]
-  ore: { period: string; profile_id: string; hours: number }[]
-  ipotesi: (Ipotesi & { period: string })[]
   /** chi si può assegnare */
   team: Persona[]
   /** id → nome, anche di chi non è più nel team: lo storico resta leggibile */

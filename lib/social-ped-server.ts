@@ -109,7 +109,7 @@ export async function caricaSocial(chi: ChiSocial, soloCliente?: string): Promis
     const idBrand = mieiProgetti.map(p => p.id)
     const db = createAdminClient()
 
-    const [anagrafiche, versioni, eventi, brief, segnali, passaggi, cambi, ore, ipotesi, profili, archivio] = await Promise.all([
+    const [anagrafiche, versioni, eventi, brief, segnali, passaggi, cambi, profili, archivio] = await Promise.all([
       // solo i nomi: niente economics nel payload (§211)
       tutte<{ id: string; company_name: string; display_name: string | null; is_internal: boolean | null }>(
         'clients', 'id, company_name, display_name, is_internal', ['company_name'], { colonna: 'id', valori: ids }),
@@ -119,8 +119,6 @@ export async function caricaSocial(chi: ChiSocial, soloCliente?: string): Promis
       tutte<DatiSocial['segnali'][number]>('social_signals', 'id, project_id, text, source, author_id, created_at, verified_by, verified_at', ['created_at'], { colonna: 'project_id', valori: idBrand }),
       tutte<DatiSocial['passaggi'][number]>('social_cycle_steps', 'id, period, day, title, detail, owner', ['day', 'id']),
       tutte<DatiSocial['cambi'][number]>('social_assignment_history', 'id, client_id, from_id, to_id, changed_by, changed_at', ['changed_at'], { colonna: 'client_id', valori: ids }),
-      tutte<DatiSocial['ore'][number]>('social_capacity', 'period, profile_id, hours', ['period', 'profile_id']),
-      tutte<DatiSocial['ipotesi'][number]>('social_capacity_assumptions', 'period, ore_organico, ore_ads_2, ore_ads_3', ['period']),
       db.from('profiles').select('id, full_name, email, role, app_role, is_active').or(`role.in.(${INTERNAL_COARSE_ROLES.join(',')}),app_role.eq.smm`).order('full_name'),
       idBrand.length ? db.from('social_contents').select('id', { count: 'exact', head: true }).in('project_id', idBrand) : Promise.resolve({ count: 0 }),
     ])
@@ -135,8 +133,6 @@ export async function caricaSocial(chi: ChiSocial, soloCliente?: string): Promis
         .order('created_at', { ascending: false })).data ?? []) as { id: string; email: string; token: string; expires_at: string }[],
     } : null
     const nomi = Object.fromEntries(persone.map(p => [p.id, p.full_name ?? 'Senza nome']))
-    // chi non governa vede le proprie ore, non quelle dei colleghi
-    const oreMie = chi.capacita.gestione ? ore : ore.filter(o => o.profile_id === chi.userId)
     const nomeCliente = new Map(anagrafiche.map(c => [c.id, c.display_name || c.company_name]))
 
     return { ok: true, dati: {
@@ -151,10 +147,7 @@ export async function caricaSocial(chi: ChiSocial, soloCliente?: string): Promis
       brief, segnali,
       lavori: chi.soloSocial ? await caricaLavori(chi.userId, mieiProgetti, nomeCliente) : null,
       passaggi: passaggi.map(p => ({ ...p, period: p.period.slice(0, 7) })),
-      cambi, ore: oreMie.map(o => ({ ...o, period: o.period.slice(0, 7), hours: Number(o.hours) })),
-      ipotesi: ipotesi.map(i => ({ period: i.period.slice(0, 7), ore_organico: i.ore_organico === null ? null : Number(i.ore_organico),
-        ore_ads_2: i.ore_ads_2 === null ? null : Number(i.ore_ads_2), ore_ads_3: i.ore_ads_3 === null ? null : Number(i.ore_ads_3) })),
-      // l'archivio del §467 si legge con la RLS dello staff: a un account esterno non risponderebbe
+      cambi,
       team, nomi, accessi, archivio: chi.soloSocial ? 0 : archivio.count ?? 0,
     } }
   } catch (e) {

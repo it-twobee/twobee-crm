@@ -2,19 +2,19 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Archive, BookOpen, Briefcase, ListTodo, CalendarClock, Compass, Gauge, LayoutDashboard, MessageSquare, Users, FileText } from 'lucide-react'
+import { Archive, BookOpen, Briefcase, ListTodo, CalendarClock, Compass, LayoutDashboard, MessageSquare, Users, FileText } from 'lucide-react'
 import { meseValido } from '@/lib/social-ped'
 import type { DatiSocial } from '@/lib/social-ped-types'
 import { ListaPed, Panoramica, Scadenze, VistaFeedback } from './VistePed'
 import { Clienti } from './VisteClienti'
 import { Direzione } from './Direzione'
-import { Calendario, Capacita, Metodo } from './VisteGestione'
+import { Calendario, Metodo } from './VisteGestione'
 import { Lavori } from './Lavori'
 import { PedScheda } from './PedScheda'
 
 const VISTE = [
   ['panoramica', 'Panoramica', LayoutDashboard], ['lavori', 'Lavori', ListTodo], ['ped', 'PED', FileText], ['clienti', 'Clienti', Users], ['scadenze', 'Scadenze', CalendarClock],
-  ['feedback', 'Feedback', MessageSquare], ['direzione', 'Direzione', Compass], ['capacita', 'Capacità', Gauge], ['metodo', 'Metodo', BookOpen],
+  ['feedback', 'Feedback', MessageSquare], ['direzione', 'Direzione', Compass], ['metodo', 'Metodo', BookOpen],
 ] as const
 type Vista = typeof VISTE[number][0]
 const CHIAVI = ['vista', 'mese', 'cliente', 'q', 'stato', 'scheda', 'brand', 'ped', 'carica'] as const
@@ -36,7 +36,7 @@ export function SocialApp({ dati, base, iniziale }: { dati: DatiSocial; base: Ba
     for (const k of CHIAVI) if (stato[k]) q.set(k, stato[k])
     window.history.replaceState(window.history.state, '', `${window.location.pathname}?${q}`)
   }, [stato])
-  const viste = VISTE.filter(([k]) => (k !== 'capacita' || dati.capacita.gestione) && (k !== 'lavori' || !!dati.lavori))
+  const viste = VISTE.filter(([k]) => (k !== 'lavori' || !!dati.lavori))
   const vista = (viste.find(v => v[0] === stato.vista)?.[0] ?? 'panoramica') as Vista
   const nav: Navigazione = {
     ...stato,
@@ -75,7 +75,6 @@ export function SocialApp({ dati, base, iniziale }: { dati: DatiSocial; base: Ba
         {vista === 'scadenze' && <><Scadenze dati={dati} nav={nav} />{dati.capacita.gestione && <Calendario dati={dati} nav={nav} />}</>}
         {vista === 'feedback' && <VistaFeedback dati={dati} nav={nav} />}
         {vista === 'direzione' && <Direzione dati={dati} nav={nav} />}
-        {vista === 'capacita' && <Capacita dati={dati} nav={nav} />}
         {vista === 'metodo' && <Metodo dati={dati} />}
       </div>
       {aperto && <PedScheda key={`${stato.ped}:${stato.carica}`} dati={dati} clienteId={clienteAperto} periodo={periodoAperto} carica={stato.carica === '1'}

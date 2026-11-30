@@ -27,7 +27,7 @@ approvato (pacchetto «TwoBee Social», commit sorgente `157e9d7`).
 |---|---|
 | vede cliente, brief, PED, feedback, file | la SMM assegnata; admin e manager tutti |
 | consegna versioni | SMM assegnata, admin, manager |
-| assegna, revisiona, registra il cliente, scadenze, brief, verifica segnali, capacità, calendario | admin e manager (`canGovernProjects`) |
+| assegna, revisiona, registra il cliente, scadenze, brief, verifica segnali, calendario | admin e manager (`canGovernProjects`) |
 | **approva il brief** | direzione: super admin, founder, admin |
 | niente | viewer (sola lettura), portale cliente, account commerciali |
 
@@ -55,9 +55,9 @@ non ce l'ha**: si rilancia la migration).
   anagrafica nuova. Il gruppo «Costruisci & Arreda» in OS è fatto di clienti e
   progetti separati: non è stato accorpato.
 - Ogni versione ricorda i brand coperti quando è stata consegnata.
-- Capacità: ore per persona e ipotesi per mese, scritte a mano; senza dato «n/d».
-  Budget = 80% delle disponibili. Non sono consuntivi né volumi venduti, e non
-  toccano Economics.
+- La vista **Capacità** è stata tolta il 30 novembre 2026 su richiesta del
+  committente (voci C01–C02 del riferimento). Le tabelle `social_capacity*`
+  restano nel database, non lette e non scritte.
 - La cronologia generale (`activity_log`) non copre queste tabelle: il registro
   è `social_ped_events` più lo storico delle assegnazioni.
 

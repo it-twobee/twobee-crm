@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { coarseRole, sezioneUnica, isPortalAccount } from './permissions'
 import { salesAccess } from './sales'
 import {
-  PED_STATI, PDF_MAX_BYTES, azioniDisponibili, briefMancante, capacitaDi, carico, giornoValido, linkCanva,
+  PED_STATI, PDF_MAX_BYTES, azioniDisponibili, briefMancante, capacitaDi, giornoValido, linkCanva,
   meseValido, nomeBrand, puoConsegnare, puoVedere, rifiutaPdf,
 } from './social-ped'
 
@@ -44,8 +44,6 @@ is('gestione in revisione', azioniDisponibili('in_revisione', manager, false), [
 is('invio solo dopo approvazione', azioniDisponibili('approvato', manager, false), ['invio_cliente', 'modifiche'])
 is('decisione cliente solo in attesa', azioniDisponibili('cliente', manager, false), ['approva_cliente', 'modifiche'])
 is('brief incompleto', briefMancante({ obiettivo: 'Aumentare le richieste' }).length, 4)
-is('carico senza ipotesi', carico({ ore_organico: null, ore_ads_2: 6, ore_ads_3: 9 }, 2, 0, 100), { stima: null, budget: 80, oltre: null })
-is('carico 3 ads', carico({ ore_organico: 16, ore_ads_2: 6, ore_ads_3: 9 }, 2, 3, 60), { stima: 50, budget: 48, oltre: true })
 is('brand da progetto', nomeBrand('Sartoria Condotti · Marketing · Social Media Management · Condotti & Co', 'Sartoria Condotti'), 'Condotti & Co')
 is('brand senza coda', nomeBrand('Visionark (Costruisci & Arreda) · Marketing · Social Media Management', 'Visionark'), 'Visionark')
 

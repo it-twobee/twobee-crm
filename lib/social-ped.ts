@@ -98,16 +98,6 @@ const OBBLIGATORI = ['obiettivo', 'pubblico', 'messaggio', 'prove', 'cta'] as co
 export const briefMancante = (b: Brief) => OBBLIGATORI.filter(k => (b[k] ?? '').trim().length <= 8)
   .map(k => CAMPI_BRIEF.find(c => c[0] === k)![1])
 
-export const SCENARI_ADS = [0, 2, 3] as const
-export type Ipotesi = { ore_organico: number | null; ore_ads_2: number | null; ore_ads_3: number | null }
-/** stima, non consuntivo. `null` quando manca un dato: mai uno zero inventato */
-export function carico(ipotesi: Ipotesi, brand: number, scenario: typeof SCENARI_ADS[number], disponibili: number | null) {
-  const extra = scenario === 0 ? 0 : scenario === 2 ? ipotesi.ore_ads_2 : ipotesi.ore_ads_3
-  const stima = ipotesi.ore_organico === null || extra === null ? null : brand * (ipotesi.ore_organico + extra)
-  const budget = disponibili === null ? null : Math.round(disponibili * 80) / 100
-  return { stima, budget, oltre: stima !== null && budget !== null ? stima > budget : null }
-}
-
 /** il brand di un progetto social: l'ultima parte del nome, quando ne dice una */
 export function nomeBrand(progetto: string, cliente: string): string {
   const coda = progetto.split('·').map(s => s.trim()).pop() ?? ''
