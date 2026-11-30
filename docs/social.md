@@ -84,3 +84,11 @@ Ritorno: `git revert` del commit; le tabelle nuove e i PDF restano. Non si fa
 
 Eliminare un cliente porta via a cascata le righe dei PED; i PDF restano sullo
 storage.
+
+## Brief e contributi — §510
+`components/social/ped/Direzione.tsx`. Brand a schede con anello di
+completamento e contributi da verificare. Il brief è una tela a sette schede,
+compilate una alla volta; la bozza resta in `sessionStorage` finché non si salva
+una versione, e se nel frattempo il brief è cambiato lo dice. Chi governa può
+«portare nel brief» un contributo: si accoda alla scheda come bozza, e diventa
+brief solo salvando. Regole e permessi non cambiano.

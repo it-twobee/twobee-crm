@@ -6,7 +6,8 @@ import { Archive, BookOpen, CalendarClock, Compass, Gauge, LayoutDashboard, Mess
 import { meseValido } from '@/lib/social-ped'
 import type { DatiSocial } from '@/lib/social-ped-types'
 import { ListaPed, Panoramica, Scadenze, VistaFeedback } from './VistePed'
-import { Clienti, Direzione } from './VisteClienti'
+import { Clienti } from './VisteClienti'
+import { Direzione } from './Direzione'
 import { Calendario, Capacita, Metodo } from './VisteGestione'
 import { PedScheda } from './PedScheda'
 

@@ -1,10 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { aggiungiSegnale, approvaBrief, assegnaCliente, salvaBrief, verificaSegnale } from '@/app/actions/social-ped'
-import { CAMPI_BRIEF, briefMancante, nomeMese, puoConsegnare, type Brief } from '@/lib/social-ped'
+import { assegnaCliente } from '@/app/actions/social-ped'
+import { nomeMese, puoConsegnare } from '@/lib/social-ped'
 import type { ClienteSocial, DatiSocial } from '@/lib/social-ped-types'
-import { Chip, ChipStato, Foglio, Pannello, Titolo, Vuoto, bottone, campo, collegamento, nomeDi, primario, quando, rigaDi, useAzione } from './parti'
+import { Chip, ChipStato, Foglio, Pannello, Titolo, Vuoto, bottone, campo, collegamento, nomeDi, primario, rigaDi, useAzione } from './parti'
 import type { Navigazione } from './SocialApp'
 import { AccessiSmm } from './AccessiSmm'
 
@@ -136,83 +136,6 @@ export function Clienti({ dati, nav }: Props) {
           </article>
         ))}
       </div>
-    </div>
-  )
-}
-
-function ModuloBrief({ dati, brand }: { dati: DatiSocial; brand: string }) {
-  const brief = ultimoBrief(dati, brand)
-  const [campi, setCampi] = useState<Brief>(brief?.fields ?? {})
-  const { esegui, inCorso } = useAzione()
-  const scrive = dati.capacita.gestione && !dati.capacita.sola_lettura
-  const cambiato = CAMPI_BRIEF.some(([k]) => (campi[k] ?? '').trim() !== (brief?.fields[k] ?? ''))
-  const mancano = briefMancante(brief?.fields ?? {})
-  return (
-    <Pannello titolo={brief ? `Brief · versione ${brief.version}` : 'Brief da scrivere'}
-      spiega={brief?.approved_at ? `Approvato da ${nomeDi(dati, brief.approved_by)} il ${quando(brief.approved_at)}` : brief ? `Scritto da ${nomeDi(dati, brief.author_id)}: da approvare` : undefined}
-      destra={<Chip tono={brief?.approved_at ? 'verde' : 'attesa'}>{brief?.approved_at ? 'Approvato' : 'Non approvato'}</Chip>}>
-      <form onSubmit={e => { e.preventDefault(); esegui(() => salvaBrief(brand, brief?.version ?? 0, campi), 'Brief salvato come nuova versione') }} className="space-y-3 p-4">
-        {CAMPI_BRIEF.map(([k, nome]) => (
-          <label key={k} className="block space-y-1 text-sm font-semibold">{nome}
-            {scrive ? <textarea rows={2} maxLength={4000} value={campi[k] ?? ''} onChange={e => setCampi(c => ({ ...c, [k]: e.target.value }))} className={campo} />
-              : <span className="block whitespace-pre-line font-normal text-text-secondary">{brief?.fields[k] || 'Non indicato'}</span>}
-          </label>
-        ))}
-        {scrive && (
-          <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={inCorso || !cambiato} className={bottone}>Salva nuova versione</button>
-            {dati.capacita.direzione && brief && !brief.approved_at && (
-              <button type="button" disabled={inCorso || cambiato || mancano.length > 0} onClick={() => esegui(() => approvaBrief(brand, brief.version), 'Brief approvato')} className={primario}>Approva la direzione</button>
-            )}
-          </div>
-        )}
-        {dati.capacita.direzione && brief && !brief.approved_at && mancano.length > 0 && <p className="text-2xs text-warning">Per approvare completa: {mancano.join(', ')}.</p>}
-      </form>
-    </Pannello>
-  )
-}
-
-export function Direzione({ dati, nav }: Props) {
-  const brand = dati.clienti.flatMap(c => c.brand.map(b => ({ ...b, cliente: c })))
-  const scelto = brand.find(b => b.id === nav.brand) ?? brand[0]
-  const [testo, setTesto] = useState('')
-  const [fonte, setFonte] = useState('')
-  const { esegui, inCorso } = useAzione()
-  const segnali = dati.segnali.filter(s => s.project_id === scelto?.id).reverse()
-  const brief = scelto ? ultimoBrief(dati, scelto.id) : null
-  return (
-    <div className="space-y-4">
-      <Titolo occhiello="Direzione strategica" titolo="Brief e contributi" spiega="Il brief indica la direzione; idee e segnali si raccolgono con la loro fonte."
-        azione={scelto && <select value={scelto.id} onChange={e => nav.imposta({ brand: e.target.value })} aria-label="Brand" className={`${campo} sm:w-72`}>
-          {brand.map(b => <option key={b.id} value={b.id}>{b.cliente.nome === b.nome ? b.nome : `${b.cliente.nome} · ${b.nome}`}</option>)}
-        </select>} />
-      {!scelto ? <Pannello><Vuoto>Nessun brand nel tuo perimetro.</Vuoto></Pannello> : (
-        <div className="grid items-start gap-4 xl:grid-cols-2">
-          <ModuloBrief key={`${scelto.id}:${brief?.version ?? 0}`} dati={dati} brand={scelto.id} />
-          <Pannello titolo="Idee e segnali" spiega="Chi lavora sul cliente contribuisce; la verifica è di admin e manager. Non cambiano il brief.">
-            {!dati.capacita.sola_lettura && (
-              <form onSubmit={e => { e.preventDefault(); esegui(() => aggiungiSegnale(scelto.id, testo, fonte), 'Contributo aggiunto', () => { setTesto(''); setFonte('') }) }} className="space-y-2 border-b border-border p-4">
-                <textarea required rows={2} maxLength={2000} value={testo} onChange={e => setTesto(e.target.value)} placeholder="L’idea o il segnale" aria-label="Contributo" className={campo} />
-                <input required maxLength={500} value={fonte} onChange={e => setFonte(e.target.value)} placeholder="Fonte: link, persona, dato" aria-label="Fonte" className={campo} />
-                <button type="submit" disabled={inCorso} className={bottone}>Aggiungi</button>
-              </form>
-            )}
-            <ul className="divide-y divide-border">
-              {segnali.map(s => (
-                <li key={s.id} className="space-y-1 px-4 py-3">
-                  <p className="whitespace-pre-line break-words text-sm">{s.text}</p>
-                  <p className="break-words text-2xs text-text-tertiary">Fonte: {s.source} · {nomeDi(dati, s.author_id)} · {quando(s.created_at)}</p>
-                  {s.verified_at ? <Chip tono="verde">Verificato da {nomeDi(dati, s.verified_by)}</Chip>
-                    : dati.capacita.gestione && !dati.capacita.sola_lettura
-                      ? <button type="button" disabled={inCorso} onClick={() => esegui(() => verificaSegnale(s.id), 'Segnale verificato')} className={collegamento}>Segna verificato</button>
-                      : <Chip tono="attesa">Da verificare</Chip>}
-                </li>
-              ))}
-              {!segnali.length && <li><Vuoto>Nessun contributo per questo brand.</Vuoto></li>}
-            </ul>
-          </Pannello>
-        </div>
-      )}
     </div>
   )
 }
