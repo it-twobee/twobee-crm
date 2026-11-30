@@ -1,5 +1,7 @@
 /* §508 — le regole del PED mensile. Esegui: npx tsx lib/social-ped.check.ts */
 import { readFileSync, readdirSync } from 'node:fs'
+import { coarseRole, sezioneUnica, isPortalAccount } from './permissions'
+import { salesAccess } from './sales'
 import {
   PED_STATI, PDF_MAX_BYTES, azioniDisponibili, briefMancante, capacitaDi, carico, giornoValido, linkCanva,
   meseValido, nomeBrand, puoConsegnare, puoVedere, rifiutaPdf,
@@ -46,6 +48,16 @@ is('carico senza ipotesi', carico({ ore_organico: null, ore_ads_2: 6, ore_ads_3:
 is('carico 3 ads', carico({ ore_organico: 16, ore_ads_2: 6, ore_ads_3: 9 }, 2, 3, 60), { stima: 50, budget: 48, oltre: true })
 is('brand da progetto', nomeBrand('Sartoria Condotti · Marketing · Social Media Management · Condotti & Co', 'Sartoria Condotti'), 'Condotti & Co')
 is('brand senza coda', nomeBrand('Visionark (Costruisci & Arreda) · Marketing · Social Media Management', 'Visionark'), 'Visionark')
+
+const esterna = { role: 'guest', app_role: 'smm' }
+is('solo Social: né staff né direzione', capacitaDi(esterna), { gestione: false, direzione: false, sola_lettura: false })
+is('solo Social: per la RLS è guest', coarseRole('smm'), 'guest')
+is('solo Social: la sua casa', [sezioneUnica('smm'), sezioneUnica('commerciale'), sezioneUnica('manager')], ['/smm', '/vendite', null])
+is('solo Social: niente commerciale', salesAccess('smm', true, true, true), null)
+is('solo Social: non riceve le task', isPortalAccount(esterna), true)
+const accesso = readdirSync('supabase/migrations').find(f => f.endsWith('_accesso_smm.sql'))
+const sqlSmm = accesso ? readFileSync(`supabase/migrations/${accesso}`, 'utf8') : ''
+is('la migration dell’accesso chiude le altre tabelle', ['smm_fuori', 'AS RESTRICTIVE', 'storage.objects', "'smm'"].filter(x => !sqlSmm.includes(x)), [])
 
 /* il database dice le stesse cose: stati uguali, tabelle chiuse al browser */
 const file = readdirSync('supabase/migrations').find(f => f.endsWith('_social_ped.sql'))

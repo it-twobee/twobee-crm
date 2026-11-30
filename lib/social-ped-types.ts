@@ -30,4 +30,9 @@ export type DatiSocial = {
   /** id → nome, anche di chi non è più nel team: lo storico resta leggibile */
   nomi: Record<string, string>
   archivio: number
+  /** §509 — account «solo Social» e inviti aperti; `null` a chi non li governa */
+  accessi: {
+    persone: { id: string; nome: string; email: string; attiva: boolean }[]
+    inviti: { id: string; email: string; token: string; expires_at: string }[]
+  } | null
 }

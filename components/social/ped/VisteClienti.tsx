@@ -6,6 +6,7 @@ import { CAMPI_BRIEF, briefMancante, nomeMese, puoConsegnare, type Brief } from 
 import type { ClienteSocial, DatiSocial } from '@/lib/social-ped-types'
 import { Chip, ChipStato, Foglio, Pannello, Titolo, Vuoto, bottone, campo, collegamento, nomeDi, primario, quando, rigaDi, useAzione } from './parti'
 import type { Navigazione } from './SocialApp'
+import { AccessiSmm } from './AccessiSmm'
 
 type Props = { dati: DatiSocial; nav: Navigazione }
 const ultimoBrief = (dati: DatiSocial, brand: string) => dati.brief.filter(b => b.project_id === brand).at(-1) ?? null
@@ -56,6 +57,7 @@ function Assegnazioni({ dati, nav }: Props) {
           })}
         </ul>
       </Pannello>
+      {dati.accessi && <AccessiSmm accessi={dati.accessi} />}
       <Pannello titolo="Cosa cambia quando assegni un cliente">
         <p className="p-4 text-sm text-text-secondary">La nuova persona trova cliente, brief, feedback e PED di tutti i mesi. Chi lo aveva prima non li vede più, subito. Autori e decisioni già registrati restano come sono.</p>
       </Pannello>

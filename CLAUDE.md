@@ -321,6 +321,7 @@ Etichette da `paymentLabel()` in `lib/clients.ts`, mai inline.
 - **Workspace** (`/workspace/**`): `manager`, `senior`, `junior`, `stage`, `freelance`, `partner`. I manager possono anche consultare l'anteprima cliente.
 - **Cliente** (`/portale/**`): `client`, `guest` non-risorsa.
 - **Vendite** (`/vendite/**`, §505): `commerciale` (solo qui), admin e chi del team ha `can_view_deals`.
+- **Solo Social** (`/smm`, §509): `smm`, e nient'altro.
 - **Risorsa esterna** (`/risorsa/**`): `guest` con `resource_profiles.can_access_resource_portal`.
 
 Il gate è in `middleware.ts` **e** nei layout: nascondere una voce di menu non è

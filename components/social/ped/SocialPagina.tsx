@@ -1,11 +1,12 @@
 import { redirect } from 'next/navigation'
 import { caricaSocial, chiSocial } from '@/lib/social-ped-server'
-import { SocialApp, type Stato } from './SocialApp'
+import { SocialApp, type BaseSocial, type Stato } from './SocialApp'
 
 /* §508 — la pagina, uguale nei due portali: cambia solo dove si torna. */
-export async function SocialPagina({ base, searchParams }: { base: '' | '/workspace'; searchParams: Record<string, string | string[] | undefined> }) {
+export async function SocialPagina({ base, searchParams }: { base: BaseSocial; searchParams: Record<string, string | string[] | undefined> }) {
   const chi = await chiSocial()
-  if (!chi) redirect(base || '/dashboard')
+  // `/smm` non rimanda a sé stesso: l'accesso negato lo dice il suo layout
+  if (!chi) redirect(base === '/workspace' ? '/workspace' : '/dashboard')
   const r = await caricaSocial(chi)
   if (!r.ok) {
     return (

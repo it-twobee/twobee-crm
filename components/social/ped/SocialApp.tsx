@@ -16,13 +16,15 @@ const VISTE = [
 ] as const
 type Vista = typeof VISTE[number][0]
 const CHIAVI = ['vista', 'mese', 'cliente', 'q', 'stato', 'scheda', 'brand', 'ped', 'carica'] as const
+/** da quale portale si guarda: admin, workspace, o l'accesso «solo Social» */
+export type BaseSocial = '' | '/workspace' | '/smm'
 export type Stato = Record<typeof CHIAVI[number], string>
 export type Navigazione = Stato & { imposta: (s: Partial<Stato>) => void; apri: (cliente: string, periodo: string, carica?: boolean) => void }
 
 /* §508 — la sezione Social: una barra di viste dentro la pagina di TwoBee OS
    (menu, tema e sessione restano quelli). Quello che si guarda sta
    nell'indirizzo: «indietro» e un ricarico tornano allo stesso punto. */
-export function SocialApp({ dati, base, iniziale }: { dati: DatiSocial; base: '' | '/workspace'; iniziale: Partial<Stato> }) {
+export function SocialApp({ dati, base, iniziale }: { dati: DatiSocial; base: BaseSocial; iniziale: Partial<Stato> }) {
   const [stato, setStato] = useState<Stato>(() => ({
     ...(Object.fromEntries(CHIAVI.map(k => [k, iniziale[k] ?? ''])) as Stato),
     mese: meseValido(iniziale.mese) ? iniziale.mese : dati.oggi.slice(0, 7),

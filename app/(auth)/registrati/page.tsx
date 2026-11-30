@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { toast } from 'sonner'
 import { Loader2, CheckCircle2, AlertCircle } from 'lucide-react'
 import { Logo } from '@/components/shared/Logo'
+import { sezioneUnica } from '@/lib/permissions'
 
 interface InviteData {
   email: string
@@ -93,7 +94,7 @@ function RegistratiForm() {
     setStep('done')
     toast.success('Account creato!')
     setTimeout(() => {
-      router.push(invite.app_role === 'commerciale' ? '/vendite' : '/dashboard')
+      router.push(sezioneUnica(invite.app_role) ?? '/dashboard')
       router.refresh()
     }, 1500)
   }

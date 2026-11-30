@@ -1,6 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
-import { isWorkspaceRole, isAdminRole, isSuperAdminRaw, canPreviewClientPortal, isSalesOnly } from '@/lib/permissions'
+import { isWorkspaceRole, isAdminRole, isSuperAdminRaw, canPreviewClientPortal, sezioneUnica } from '@/lib/permissions'
 import { isPortalRole } from '@/lib/portal/model'
 
 /**
@@ -41,10 +41,12 @@ function writeRole(userId: string, row: Omit<CachedRole, 'at'>) {
 /* §505 — le sole rotte API di un account «commerciale». Le altre si chiudono qui
    perché ognuna si autentica per conto suo, e più di una si accontenta di
    «c'è una sessione» pensando che chi ce l'ha sia di casa. */
-const API_COMMERCIALE = ['/api/sales/', '/api/google/auth', '/api/google/callback', '/api/invite/', '/api/public/', '/api/version', '/api/auth/']
+const API_COMUNI = ['/api/invite/', '/api/public/', '/api/version', '/api/auth/']
+const API_SEZIONE = { '/vendite': ['/api/sales/', '/api/google/auth', '/api/google/callback'], '/smm': ['/api/social/'] }
 
 const PROTECTED_PATHS = [
   '/vendite',
+  '/smm',
   '/dashboard',
   '/clienti',
   '/commerciale',
@@ -86,7 +88,7 @@ export async function middleware(request: NextRequest) {
   // Il controllo sta **prima** di getUser: una chiamata API non deve pagare la
   // verifica del token due volte, una qui e una nella rotta.
   const isApi = pathname.startsWith('/api/')
-  if (isApi && API_COMMERCIALE.some((p) => pathname.startsWith(p))) return forward()
+  if (isApi && API_COMUNI.some((p) => pathname.startsWith(p))) return forward()
 
   const isProtected = PROTECTED_PATHS.some((p) => pathname.startsWith(p))
   const isEntryPoint = pathname === '/login' || pathname === '/'
@@ -150,15 +152,17 @@ export async function middleware(request: NextRequest) {
 
   const role = profile?.role
   const appRole = profile?.app_role
-  // §505 — chi è «solo commerciale» vive in /vendite e da nessun'altra parte
+  // §505, §509 — chi ha una sezione sola vive lì e da nessun'altra parte
+  const casa = sezioneUnica(appRole)
   if (isApi) {
-    return isSalesOnly(appRole) ? NextResponse.json({ error: 'Non autorizzato' }, { status: 403 }) : supabaseResponse
+    return casa && !API_SEZIONE[casa].some((p) => pathname.startsWith(p))
+      ? NextResponse.json({ error: 'Non autorizzato' }, { status: 403 }) : supabaseResponse
   }
   if (profile?.is_active === false) return pathname === '/login' ? supabaseResponse : redirectTo('/login')
 
-  if (isSalesOnly(appRole)) {
-    const dentro = pathname === '/vendite' || pathname.startsWith('/vendite/')
-    return dentro ? supabaseResponse : redirectTo('/vendite')
+  if (casa) {
+    const dentro = pathname === casa || pathname.startsWith(`${casa}/`)
+    return dentro ? supabaseResponse : redirectTo(casa)
   }
 
   const isSuper = isSuperAdminRaw(profile?.email, appRole)

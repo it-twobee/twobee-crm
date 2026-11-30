@@ -10,7 +10,7 @@ import { HeaderActions } from '@/components/shared/HeaderActions'
 import Link from 'next/link'
 import { GlobalSearch } from '@/components/shared/GlobalSearch'
 import { workspaceSearch } from '@/app/actions/global-search'
-import { isAdminRole, isWorkspaceRole, canPreviewClientPortal, isSalesOnly } from '@/lib/permissions'
+import { isAdminRole, isWorkspaceRole, canPreviewClientPortal, sezioneUnica } from '@/lib/permissions'
 import { Suspense } from 'react'
 import { NavMemory } from '@/components/shared/BackLink'
 import { PresenceBeat } from '@/components/shared/PresenceBeat'
@@ -35,7 +35,8 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   const { user, profile, isSuperAdmin } = await getViewer()
   if (!user) redirect('/login')
   if (isPortalRole(profile)) redirect('/portale')
-  if (isSalesOnly(profile?.app_role)) redirect('/vendite')
+  const casa = sezioneUnica(profile?.app_role)
+  if (casa) redirect(casa)
 
   const isAdminLevel = isSuperAdmin || isAdminRole(profile?.app_role)
   const isWorkspaceUser = isWorkspaceRole(profile?.app_role)

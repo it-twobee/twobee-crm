@@ -4,7 +4,7 @@ import { Suspense } from 'react'
 import { getViewer } from '@/lib/auth'
 import { getSalesAccess } from '@/lib/sales-guard'
 import { isPortalRole } from '@/lib/portal/model'
-import { isSalesOnly } from '@/lib/permissions'
+import { isSalesOnly, isSocialOnly } from '@/lib/permissions'
 import { Logo } from '@/components/shared/Logo'
 import { HeaderActions } from '@/components/shared/HeaderActions'
 import { NavMemory } from '@/components/shared/BackLink'
@@ -20,6 +20,7 @@ export default async function VenditeLayout({ children }: { children: React.Reac
   const { user, profile, isWorkspace } = await getViewer()
   if (!user) redirect('/login')
   if (isPortalRole(profile)) redirect('/portale')
+  if (isSocialOnly(profile?.app_role)) redirect('/smm')
   const solo = isSalesOnly(profile?.app_role)
   const accesso = await getSalesAccess()
   // chi ha un altro portale ci torna; chi ha solo questo non può essere rimandato altrove

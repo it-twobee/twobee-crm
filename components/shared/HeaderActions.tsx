@@ -45,8 +45,8 @@ function timeAgo(date: string) {
 
 export function HeaderActions({ profile, portal = 'admin' }: {
   profile: Profile | null
-  /** §505 — `vendite`: niente profilo né impostazioni, sono pagine di altri portali */
-  portal?: 'admin' | 'workspace' | 'vendite'
+  /** §505 — `vendite` e `smm`: niente profilo né impostazioni, sono pagine di altri portali */
+  portal?: 'admin' | 'workspace' | 'vendite' | 'smm'
 }) {
   const router = useRouter()
   const [dropdownOpen, setDropdownOpen] = useState(false)
@@ -212,11 +212,11 @@ export function HeaderActions({ profile, portal = 'admin' }: {
                 )}
               </div>
               <div className="p-1">
-                {portal !== 'vendite' && <Link href="/impostazioni/profilo" onClick={() => setDropdownOpen(false)}
+                {portal !== 'vendite' && portal !== 'smm' && <Link href="/impostazioni/profilo" onClick={() => setDropdownOpen(false)}
                   className="flex items-center gap-2 px-3 py-2 text-sm text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-xl transition-colors">
                   <User className="w-4 h-4" /> Il mio profilo
                 </Link>}
-                {portal !== 'vendite' && (isGod || profile?.app_role === 'admin') && (
+                {portal !== 'vendite' && portal !== 'smm' && (isGod || profile?.app_role === 'admin') && (
                   <Link href="/impostazioni" onClick={() => setDropdownOpen(false)}
                     className="flex items-center gap-2 px-3 py-2 text-sm text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-xl transition-colors">
                     <Settings className="w-4 h-4" /> Impostazioni

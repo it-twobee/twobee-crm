@@ -1,7 +1,7 @@
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
-import { INTERNAL_COARSE_ROLES } from '@/lib/permissions'
+import { INTERNAL_COARSE_ROLES, isSocialOnly } from '@/lib/permissions'
 import { SOCIAL_SERVICE_TYPE } from '@/lib/social'
 import { oggiLocale } from '@/lib/calendario-lavorativo'
 import { capacitaDi, nomeBrand, puoVedere, type Capacita } from './social-ped'
@@ -11,15 +11,15 @@ import type { DatiSocial, Evento, Ped, Versione } from './social-ped-types'
    service role **dopo** aver stabilito chi è, e si taglia il perimetro qui, sul
    server. Ruolo e assegnazione si rileggono a ogni richiesta. */
 
-export type ChiSocial = { userId: string; nome: string; capacita: Capacita }
+export type ChiSocial = { userId: string; nome: string; capacita: Capacita; soloSocial: boolean }
 
 export async function chiSocial(): Promise<ChiSocial | null> {
   const sb = await createClient()
   const { data: { user } } = await sb.auth.getUser()
   if (!user) return null
   const { data: p, error } = await sb.from('profiles').select('full_name, email, role, app_role, is_active').eq('id', user.id).single()
-  if (error || !p || p.is_active === false || !(INTERNAL_COARSE_ROLES as readonly string[]).includes(p.role)) return null
-  return { userId: user.id, nome: p.full_name ?? 'Senza nome', capacita: capacitaDi(p) }
+  if (error || !p || p.is_active === false || !((INTERNAL_COARSE_ROLES as readonly string[]).includes(p.role) || isSocialOnly(p.app_role))) return null
+  return { userId: user.id, nome: p.full_name ?? 'Senza nome', capacita: capacitaDi(p), soloSocial: isSocialOnly(p.app_role) }
 }
 
 export async function requireSocial() {
@@ -31,6 +31,13 @@ export async function requireSocial() {
 export async function requireSocialGestione() {
   const chi = await requireSocial()
   if (!chi.capacita.gestione || chi.capacita.sola_lettura) throw new Error('Riservato ad admin e manager')
+  return chi
+}
+
+/** §509 — aprire il gestionale a un indirizzo di fuori: super admin, founder, admin */
+export async function requireSocialDirezione() {
+  const chi = await requireSocial()
+  if (!chi.capacita.direzione) throw new Error('Gli accessi li gestiscono gli admin')
   return chi
 }
 
@@ -106,12 +113,19 @@ export async function caricaSocial(chi: ChiSocial, soloCliente?: string): Promis
       tutte<DatiSocial['cambi'][number]>('social_assignment_history', 'id, client_id, from_id, to_id, changed_by, changed_at', ['changed_at'], { colonna: 'client_id', valori: ids }),
       tutte<DatiSocial['ore'][number]>('social_capacity', 'period, profile_id, hours', ['period', 'profile_id']),
       tutte<DatiSocial['ipotesi'][number]>('social_capacity_assumptions', 'period, ore_organico, ore_ads_2, ore_ads_3', ['period']),
-      db.from('profiles').select('id, full_name, role, app_role, is_active').in('role', INTERNAL_COARSE_ROLES).order('full_name'),
+      db.from('profiles').select('id, full_name, email, role, app_role, is_active').or(`role.in.(${INTERNAL_COARSE_ROLES.join(',')}),app_role.eq.smm`).order('full_name'),
       idBrand.length ? db.from('social_contents').select('id', { count: 'exact', head: true }).in('project_id', idBrand) : Promise.resolve({ count: 0 }),
     ])
     if (profili.error) throw new Error(profili.error.message)
-    const persone = (profili.data ?? []) as { id: string; full_name: string | null; app_role: string | null; is_active: boolean | null }[]
-    const team = persone.filter(p => p.is_active !== false && p.app_role !== 'viewer').map(p => ({ id: p.id, nome: p.full_name ?? 'Senza nome' }))
+    const persone = (profili.data ?? []) as { id: string; full_name: string | null; email: string | null; app_role: string | null; is_active: boolean | null }[]
+    const team = persone.filter(p => p.is_active !== false && p.app_role !== 'viewer')
+      .map(p => ({ id: p.id, nome: `${p.full_name ?? 'Senza nome'}${isSocialOnly(p.app_role) ? ' (solo Social)' : ''}` }))
+    // §509 — gli accessi «solo Social» li governa chi invita: la direzione
+    const accessi = chi.capacita.direzione ? {
+      persone: persone.filter(p => isSocialOnly(p.app_role)).map(p => ({ id: p.id, nome: p.full_name ?? 'Senza nome', email: p.email ?? '', attiva: p.is_active !== false })),
+      inviti: ((await db.from('invitations').select('id, email, token, expires_at').eq('app_role', 'smm').is('accepted_at', null)
+        .order('created_at', { ascending: false })).data ?? []) as { id: string; email: string; token: string; expires_at: string }[],
+    } : null
     const nomi = Object.fromEntries(persone.map(p => [p.id, p.full_name ?? 'Senza nome']))
     // chi non governa vede le proprie ore, non quelle dei colleghi
     const oreMie = chi.capacita.gestione ? ore : ore.filter(o => o.profile_id === chi.userId)
@@ -131,7 +145,8 @@ export async function caricaSocial(chi: ChiSocial, soloCliente?: string): Promis
       cambi, ore: oreMie.map(o => ({ ...o, period: o.period.slice(0, 7), hours: Number(o.hours) })),
       ipotesi: ipotesi.map(i => ({ period: i.period.slice(0, 7), ore_organico: i.ore_organico === null ? null : Number(i.ore_organico),
         ore_ads_2: i.ore_ads_2 === null ? null : Number(i.ore_ads_2), ore_ads_3: i.ore_ads_3 === null ? null : Number(i.ore_ads_3) })),
-      team, nomi, archivio: archivio.count ?? 0,
+      // l'archivio del §467 si legge con la RLS dello staff: a un account esterno non risponderebbe
+      team, nomi, accessi, archivio: chi.soloSocial ? 0 : archivio.count ?? 0,
     } }
   } catch (e) {
     const codice = (e as { code?: string }).code ?? ''

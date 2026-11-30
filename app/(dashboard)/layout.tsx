@@ -9,7 +9,7 @@ import { Suspense } from 'react'
 import { NavMemory } from '@/components/shared/BackLink'
 import { PresenceBeat } from '@/components/shared/PresenceBeat'
 import { isPortalRole } from '@/lib/portal/model'
-import { isSalesOnly } from '@/lib/permissions'
+import { sezioneUnica } from '@/lib/permissions'
 
 export default async function DashboardLayout({
   children,
@@ -22,7 +22,8 @@ export default async function DashboardLayout({
   const { user, profile, isWorkspace } = await getViewer()
   if (!user) redirect('/login')
   if (isPortalRole(profile)) redirect('/portale')
-  if (isSalesOnly(profile?.app_role)) redirect('/vendite')
+  const casa = sezioneUnica(profile?.app_role)
+  if (casa) redirect(casa)
 
   // Il gate non sta solo nel middleware: lì il ruolo è tenuto in memoria per
   // mezzo minuto, qui si rilegge dal database a ogni caricamento. Chi viene

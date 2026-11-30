@@ -16,6 +16,7 @@ export const ROLE_LABELS: Record<AppRole, string> = {
   client:      'Cliente',
   guest:       'Ospite',
   commerciale: 'Commerciale',
+  smm:         'Social Media Manager',
 }
 
 export const ROLE_COLORS: Record<AppRole, string> = {
@@ -32,6 +33,7 @@ export const ROLE_COLORS: Record<AppRole, string> = {
   client:      'bg-gray-500/20 text-gray-400 border border-gray-500/30',
   guest:       'bg-teal-500/20 text-teal-400 border border-teal-500/30',
   commerciale: 'bg-gold-dim text-gold-text border border-border',
+  smm:         'bg-gold-dim text-gold-text border border-border',
 }
 
 export const SECTIONS: PermissionSection[] = ['clienti', 'fatturazione', 'task', 'chat', 'report', 'customer_care', 'impostazioni', 'mrr', 'anagrafica_fiscale']
@@ -104,6 +106,20 @@ export function isPortalAccount(p: {
  */
 export function isSalesOnly(appRole: string | null | undefined): boolean {
   return appRole === 'commerciale'
+}
+
+/**
+ * §509 — chi entra **solo** in Social (`/smm`), con un'email del dominio o di
+ * fuori. Come il commerciale: `role` resta `guest`, per la RLS non è `team`, e
+ * vede soltanto i clienti che le vengono assegnati.
+ */
+export function isSocialOnly(appRole: string | null | undefined): boolean {
+  return appRole === 'smm'
+}
+
+/** la casa di chi ha una sezione sola: da lì non esce. `null` per tutti gli altri */
+export function sezioneUnica(appRole: string | null | undefined): '/vendite' | '/smm' | null {
+  return isSalesOnly(appRole) ? '/vendite' : isSocialOnly(appRole) ? '/smm' : null
 }
 
 /** a chi si può concedere l'area commerciale: il workspace e chi vive solo lì */

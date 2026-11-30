@@ -39,6 +39,16 @@ anon e authenticated); il server legge col service role e taglia il perimetro in
 `caricaSocial`; le scritture di stato sono funzioni SQL del solo service role che
 rileggono ruolo e assegnazione e bloccano la riga.
 
+## L'accesso «solo Social» — §509
+Per le SMM con un'email di fuori (o del dominio) che non devono vedere altro.
+`app_role = 'smm'`, `role = 'guest'`. Si invita da Social → Clienti, **solo
+admin, founder e super admin**; il link vale 7 giorni e si manda a mano. Entra in
+`/smm`: le stesse viste di una SMM, sui clienti assegnati. Da lì si disattiva e
+si riattiva. Non ha l'archivio del §467, né task, né il resto del gestionale.
+Barriere: middleware (`/smm` e `/api/social/`), layout degli altri portali,
+`chiSocial`, funzioni SQL, policy restrittiva `smm_fuori` (**una tabella nuova
+non ce l'ha**: si rilancia la migration).
+
 ## Dati
 - **Cliente** = `clients`. **Brand** = i suoi progetti `social_media_management`
   (non cancellati né annullati), col nome ricavato da `nomeBrand`. Nessuna
