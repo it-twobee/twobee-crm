@@ -1,0 +1,33 @@
+import type { Brief, Capacita, Ipotesi, PedStato } from './social-ped'
+
+export type Persona = { id: string; nome: string }
+export type Brand = { id: string; nome: string; stato: string }
+export type ClienteSocial = { id: string; nome: string; interno: boolean; smm: string | null; brand: Brand[] }
+export type Versione = {
+  id: string; ped_id: string; number: number; kind: 'pdf' | 'canva'; canva_url: string | null; file_name: string | null
+  size: number | null; brands: string[]; notes: string; author_id: string | null; created_at: string
+}
+export type Evento = { id: string; ped_id: string; version: number; kind: string; note: string | null; actor_id: string | null; created_at: string }
+export type Ped = { id: string; client_id: string; period: string; due_date: string | null; status: PedStato; current_version: number; versioni: Versione[]; eventi: Evento[] }
+export type BriefVersione = { project_id: string; version: number; fields: Brief; author_id: string | null; created_at: string; approved_by: string | null; approved_at: string | null }
+export type Segnale = { id: string; project_id: string; text: string; source: string; author_id: string | null; created_at: string; verified_by: string | null; verified_at: string | null }
+export type Passaggio = { id: string; period: string; day: string; title: string; detail: string; owner: string }
+export type CambioSmm = { id: string; client_id: string; from_id: string | null; to_id: string | null; changed_by: string | null; changed_at: string }
+export type DatiSocial = {
+  io: Persona
+  capacita: Capacita
+  oggi: string
+  clienti: ClienteSocial[]
+  ped: Ped[]
+  brief: BriefVersione[]
+  segnali: Segnale[]
+  passaggi: Passaggio[]
+  cambi: CambioSmm[]
+  ore: { period: string; profile_id: string; hours: number }[]
+  ipotesi: (Ipotesi & { period: string })[]
+  /** chi si può assegnare */
+  team: Persona[]
+  /** id → nome, anche di chi non è più nel team: lo storico resta leggibile */
+  nomi: Record<string, string>
+  archivio: number
+}

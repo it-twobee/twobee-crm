@@ -1,0 +1,61 @@
+/* §508 — le regole del PED mensile. Esegui: npx tsx lib/social-ped.check.ts */
+import { readFileSync, readdirSync } from 'node:fs'
+import {
+  PED_STATI, PDF_MAX_BYTES, azioniDisponibili, briefMancante, capacitaDi, carico, giornoValido, linkCanva,
+  meseValido, nomeBrand, puoConsegnare, puoVedere, rifiutaPdf,
+} from './social-ped'
+
+let fail = 0
+const is = (label: string, got: unknown, want: unknown) => {
+  const ok = JSON.stringify(got) === JSON.stringify(want)
+  if (!ok) fail++
+  console.log(`${ok ? 'OK ' : 'NO '} ${label.padEnd(60)} ${JSON.stringify(got)}${ok ? '' : `  atteso ${JSON.stringify(want)}`}`)
+}
+const rifiuta = (v: string) => { try { linkCanva(v); return false } catch { return true } }
+
+is('Canva valido', linkCanva(' https://www.canva.com/design/ABC/view '), 'https://www.canva.com/design/ABC/view')
+for (const v of ['http://www.canva.com/design/A', 'https://canva.com.evil.it/design/A', 'https://evilcanva.com/design/A',
+  'https://u:p@www.canva.com/design/A', 'https://www.canva.com:8443/design/A', 'https://www.canva.com/brand/A', 'javascript:alert(1)', '']) {
+  is(`rifiutato: ${v || '(vuoto)'}`, rifiuta(v), true)
+}
+is('PDF valido', rifiutaPdf({ name: 'PED.pdf', size: 10, testa: '%PDF-' }), null)
+is('PDF vuoto', !!rifiutaPdf({ name: 'PED.pdf', size: 0 }), true)
+is('oltre 25 MB', !!rifiutaPdf({ name: 'PED.pdf', size: PDF_MAX_BYTES + 1 }), true)
+is('estensione sbagliata', !!rifiutaPdf({ name: 'PED.docx', size: 10 }), true)
+is('firma falsa', !!rifiutaPdf({ name: 'PED.pdf', size: 10, testa: 'PK\u0003\u0004' }), true)
+is('mese', [meseValido('2026-12'), meseValido('2026-13'), meseValido('dic')], [true, false, false])
+is('giorno vero', [giornoValido('2026-12-04'), giornoValido('2026-02-30')], [true, false])
+
+const smm = capacitaDi({ role: 'team', app_role: 'junior' })
+const manager = capacitaDi({ role: 'team', app_role: 'manager' })
+const admin = capacitaDi({ role: 'admin', app_role: 'admin' })
+is('manager gestisce ma non è direzione', [manager.gestione, manager.direzione], [true, false])
+is('admin è direzione', admin.direzione, true)
+is('SMM assegnata vede', puoVedere(smm, 'a', 'a'), true)
+is('altra SMM non vede', puoVedere(smm, 'b', 'a'), false)
+is('cliente non assegnato: solo gestione', [puoVedere(smm, 'a', null), puoVedere(manager, 'm', null)], [false, true])
+is('viewer non consegna', puoConsegnare(capacitaDi({ role: 'team', app_role: 'viewer' }), 'a', 'a'), false)
+is('SMM: dalla bozza invia', azioniDisponibili('bozza', smm, true), ['invia'])
+is('SMM non approva', azioniDisponibili('in_revisione', smm, true), [])
+is('da modifiche non si reinvia identico', azioniDisponibili('modifiche', smm, true), [])
+is('gestione in revisione', azioniDisponibili('in_revisione', manager, false), ['approva', 'modifiche'])
+is('invio solo dopo approvazione', azioniDisponibili('approvato', manager, false), ['invio_cliente', 'modifiche'])
+is('decisione cliente solo in attesa', azioniDisponibili('cliente', manager, false), ['approva_cliente', 'modifiche'])
+is('brief incompleto', briefMancante({ obiettivo: 'Aumentare le richieste' }).length, 4)
+is('carico senza ipotesi', carico({ ore_organico: null, ore_ads_2: 6, ore_ads_3: 9 }, 2, 0, 100), { stima: null, budget: 80, oltre: null })
+is('carico 3 ads', carico({ ore_organico: 16, ore_ads_2: 6, ore_ads_3: 9 }, 2, 3, 60), { stima: 50, budget: 48, oltre: true })
+is('brand da progetto', nomeBrand('Sartoria Condotti · Marketing · Social Media Management · Condotti & Co', 'Sartoria Condotti'), 'Condotti & Co')
+is('brand senza coda', nomeBrand('Visionark (Costruisci & Arreda) · Marketing · Social Media Management', 'Visionark'), 'Visionark')
+
+/* il database dice le stesse cose: stati uguali, tabelle chiuse al browser */
+const file = readdirSync('supabase/migrations').find(f => f.endsWith('_social_ped.sql'))
+const sql = file ? readFileSync(`supabase/migrations/${file}`, 'utf8') : ''
+is('la migration c’è', !!file, true)
+is('stati uguali in SQL', PED_STATI.filter(s => !sql.includes(`'${s}'`)), [])
+const tabelle = Array.from(sql.matchAll(/CREATE TABLE IF NOT EXISTS public\.(social_\w+)/g)).map(m => m[1])
+is('ogni tabella ha RLS', tabelle.filter(t => !sql.includes(`'${t}'`)), [])
+is('niente grant ad authenticated', /GRANT [^;]*TO[^;]*\b(authenticated|anon)\b/.test(sql), false)
+is('limite PDF uguale', sql.includes(String(PDF_MAX_BYTES)), true)
+
+console.log(fail ? `\n${fail} controlli falliti` : '\nTutti i controlli passano')
+if (fail) process.exit(1)

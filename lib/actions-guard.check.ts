@@ -53,6 +53,11 @@ const GUARD_CONDIVISE = [
      role. Sta fuori dal file delle azioni perché la usano anche le rotte dei
      file, e la firma dell'autore si calcola in un posto solo. */
   'requireLavagna',
+  /* §508 — le guardie di Social (lib/social-ped-server.ts) leggono la sessione
+     e il ruolo da `profiles`, ammettono solo il team interno e, per brand e
+     clienti, chiedono l'assegnazione; il database lo ricontrolla nelle sue
+     funzioni. */
+  'requireSocial', 'requireSocialGestione', 'requireBrand',
 ]
 const LEGGE_SESSIONE = /auth\.getUser\(|getSessionProfile\(|getSessionUser\(|getViewer\(/
 /**

@@ -409,8 +409,7 @@ export function ClientPageClient({
         {activeTab === 11 && <ClientFilesTab key={client.id} clientId={client.id}
           portalTabHref={canManagePortal ? `${portalBase}/clienti/${client.id}?tab=${PORTAL_TAB}` : undefined} />}
         {activeTab === PORTAL_TAB && canManagePortal && <ClientPortalTab key={client.id} clientId={client.id} contacts={contacts} />}
-        {activeTab === SOCIAL_TAB && hasSocial && <ClientSocialTab key={client.id} clientId={client.id} socialHref={`${portalBase}/social`}
-          me={{ id: currentProfile.id, governa: canGovernProjects(currentProfile), lettore: currentProfile.app_role === 'viewer' }} />}
+        {activeTab === SOCIAL_TAB && hasSocial && <ClientSocialTab key={client.id} clientId={client.id} socialHref={`${portalBase}/social`} />}
       </div>
     </div>
   )

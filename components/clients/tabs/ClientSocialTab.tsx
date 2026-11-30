@@ -1,45 +1,16 @@
-'use client'
-
-import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowUpRight, Loader2 } from 'lucide-react'
-import { getSocialBoard } from '@/app/actions/social'
-import { SocialBoard, type SocialViewer } from '@/components/social/SocialBoard'
-import { meseDi } from '@/lib/social'
-import { oggiLocale } from '@/lib/calendario-lavorativo'
-import type { SocialBoardData } from '@/lib/social-types'
+import { ArrowUpRight, FileText } from 'lucide-react'
 
-/* §467 — La tab Social della scheda cliente: lo stesso calendario della
-   sezione, su un'azienda sola. I dati arrivano da un'azione, come Tracking:
-   una scheda che non si guarda non pesa sul primo carico. */
-export function ClientSocialTab({ clientId, me, socialHref }: { clientId: string; me: SocialViewer; socialHref: string }) {
-  const [mese, setMese] = useState(() => meseDi(oggiLocale()))
-  const [data, setData] = useState<SocialBoardData | null>(null)
-  const [errore, setErrore] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
-
-  const carica = useCallback(async (m: string) => {
-    setLoading(true)
-    const r = await getSocialBoard({ mese: m, clientId })
-    setLoading(false)
-    if (!r.ok) { setErrore(r.error); return }
-    setErrore(null)
-    setData(r.data)
-  }, [clientId])
-
-  useEffect(() => { carica(mese) }, [carica, mese])
-
-  if (errore) return <p role="alert" className="rounded-lg bg-error-dim px-4 py-3 text-sm text-error">{errore}</p>
-  if (!data) return <p className="flex items-center gap-2 text-sm text-text-secondary"><Loader2 className="h-4 w-4 animate-spin" />Carico il calendario…</p>
+/* §508 — la tab Social della scheda cliente porta ai PED di quell'azienda:
+   una sola sezione, con i suoi permessi, invece di una seconda copia qui. */
+export function ClientSocialTab({ clientId, socialHref }: { clientId: string; socialHref: string }) {
   return (
-    <div className="space-y-3">
-      <div className="flex justify-end">
-        <Link href={socialHref} className="flex items-center gap-1 text-2xs font-semibold text-text-secondary hover:text-gold-text">
-          Tutti i progetti social <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </Link>
-      </div>
-      <SocialBoard key={clientId} data={data} me={me} fixedClientId={clientId} loading={loading}
-        onMese={setMese} onChanged={() => carica(mese)} />
+    <div className="space-y-3 rounded-2xl border border-border bg-surface p-5">
+      <p className="flex items-center gap-2 text-sm font-semibold text-text-primary"><FileText className="h-4 w-4 text-gold-text" aria-hidden />Piani editoriali mensili</p>
+      <p className="text-sm text-text-secondary">PED, versioni, feedback e brief stanno nella sezione Social. Li vede chi ha il cliente assegnato, admin e manager.</p>
+      <Link href={`${socialHref}?vista=clienti&scheda=${clientId}`} className="inline-flex items-center gap-1.5 rounded-xl bg-gold px-4 py-2 text-sm font-bold text-on-gold">
+        Apri i PED di questo cliente <ArrowUpRight className="h-4 w-4" aria-hidden />
+      </Link>
     </div>
   )
 }
