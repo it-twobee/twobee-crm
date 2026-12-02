@@ -28,8 +28,11 @@ export async function POST(req: Request) {
 
   // I file devono essere dell'azienda che la guard ha controllato, e leggibili
   // per chi chiede: la RLS risponde prima del service role.
-  const own = await gate.caller.session.from('portal_materials').select('id')
+  let ownQuery = gate.caller.session.from('portal_materials').select('id')
     .eq('client_id', body.client).is('deleted_at', null).in('id', ids)
+  // l'account solo Social sposta soltanto i file che ha caricato lui
+  if (gate.caller.soloSocial) ownQuery = ownQuery.eq('uploaded_by', gate.caller.userId)
+  const own = await ownQuery
   if (own.error) return NextResponse.json({ error: 'File non disponibili' }, { status: 503 })
   if ((own.data ?? []).length !== ids.length) return NextResponse.json({ error: 'Qualche file non c’è più: ricarica la pagina.' }, { status: 404 })
 

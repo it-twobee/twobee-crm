@@ -571,3 +571,18 @@ staff e lo scope feedback passano anche sul database reale; un'identità senza
 profilo non vede file, cartelle o token. Nessun file, cartella o condivisione
 creato/eliminato dai controlli; conteggi invariati. TypeScript, 80 check di
 dominio, suite API e SQL superati prima del push.
+
+## L'account «solo Social» nell'area file (§536)
+
+Il database gli è chiuso (migration 287), quindi `getCallerMateriali()` in
+`lib/storage/guard.ts` lo accetta **solo** nelle rotte dell'area file dei clienti
+(`/api/area-cliente/**`, download e miniatura in `/api/portale/materiali/**`) e
+lo serve col service role. Il permesso è scritto, e riletto a ogni richiesta: il
+cliente è assegnato a lui (`social_assignments.smm_id`), non è nascosto al team
+(`workspace_hidden`), e i file sono **quelli che ha caricato lui** — elenco,
+zip, download, rinomina, spostamento ed eliminazione. Le cartelle: le crea nello
+spazio del team e le cambia solo se sono sue e dentro non c'è niente di altri.
+Le rotte generiche `/api/files/**` non lo conoscono e lo respingono come prima.
+Pagina: `/smm/documenti`. Controllo: `isSocialAccount` in `access.check.ts`.
+
+Le aziende nascoste al team non compaiono in Documenti per nessuno, admin compresi.

@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { getObject, putObject } from '@/lib/storage/s3'
 import { THUMB_SOURCE_MAX_BYTES, makeThumbnail, readAll, thumbHeaders } from '@/lib/storage/thumb'
 import { isStorageUuid } from '@/lib/storage/access'
+import { socialMateriale } from '@/lib/storage/social-files'
 import { hasThumbnail, previewKind, thumbObjectKey } from '@/lib/portal/materials'
 
 export const runtime = 'nodejs'
@@ -35,11 +36,17 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   const material = await session.from('portal_materials')
     .select('id, name, mime, size').eq('id', params.id).is('deleted_at', null).maybeSingle()
   if (material.error) return NextResponse.json({ error: 'Non disponibile' }, { status: 503 })
-  if (!material.data) return NextResponse.json({ error: 'Non trovato' }, { status: 404 })
-  if (!hasThumbnail(material.data.mime, material.data.name)) {
+  // l'account «solo Social» non passa dalla RLS: la miniatura è del file che ha caricato lui
+  let info: { name: string; mime: string | null; size: number | string } | null = material.data
+  if (!info) {
+    const suo = await socialMateriale(user.id, params.id)
+    if (suo) info = { name: suo.name as string, mime: suo.mime as string | null, size: suo.size as number }
+  }
+  if (!info) return NextResponse.json({ error: 'Non trovato' }, { status: 404 })
+  if (!hasThumbnail(info.mime, info.name)) {
     return NextResponse.json({ error: 'Senza miniatura' }, { status: 404 })
   }
-  if (Number(material.data.size) > THUMB_SOURCE_MAX_BYTES) {
+  if (Number(info.size) > THUMB_SOURCE_MAX_BYTES) {
     return NextResponse.json({ error: 'Originale troppo grande per una miniatura' }, { status: 404 })
   }
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({ error: 'Non configurato' }, { status: 503 })
@@ -57,7 +64,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   let thumb: Buffer
   try {
     const source = await readAll((await getObject(stored.data.storage_key)).body)
-    thumb = await makeThumbnail(source, previewKind(material.data.mime, material.data.name) === 'pdf')
+    thumb = await makeThumbnail(source, previewKind(info.mime, info.name) === 'pdf')
   } catch {
     return NextResponse.json({ error: 'Miniatura non disponibile' }, { status: 404 })
   }

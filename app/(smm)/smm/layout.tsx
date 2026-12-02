@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getViewer } from '@/lib/auth'
 import { isSocialOnly, sezioneUnica } from '@/lib/permissions'
@@ -20,7 +21,10 @@ export default async function SmmLayout({ children }: { children: React.ReactNod
     <div className="flex h-screen flex-col overflow-hidden bg-background">
       <header className="flex h-16 shrink-0 items-center gap-2 border-b border-border bg-surface px-4 pt-safe lg:px-6">
         <Logo variant="mark" className="h-6 w-6" priority />
-        <span className="font-heading text-sm font-bold text-text-primary">Social</span>
+        <nav aria-label="Sezioni" className="flex items-center gap-4 text-sm font-semibold">
+          <Link href="/smm" className="font-heading font-bold text-text-primary hover:text-gold-text">Social</Link>
+          <Link href="/smm/documenti" className="text-text-secondary hover:text-text-primary">Documenti</Link>
+        </nav>
         <div className="ml-auto flex items-center gap-3"><HeaderActions profile={profile} portal="smm" /></div>
       </header>
       <main className="relative flex-1 overflow-y-auto overflow-x-hidden">

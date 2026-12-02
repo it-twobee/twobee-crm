@@ -3,6 +3,7 @@ import { requireMaterialAccess } from '@/lib/storage/guard'
 import { normalizePath } from '@/lib/portal/materials'
 import { folderMoveTarget, folderNameError, folderRenameTarget, lastSegment } from '@/lib/portal/explorer'
 import { isSpace, organizeFailure } from '@/lib/portal/organize'
+import { socialCartellaSua } from '@/lib/storage/social-files'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -24,6 +25,8 @@ export async function POST(req: Request) {
   const gate = await requireMaterialAccess(body.client ?? '', true)
   if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status })
   if (!isSpace(body.spazio)) return NextResponse.json({ error: 'Spazio non valido' }, { status: 400 })
+  // lo spazio del cliente non è suo: l'account solo Social lavora nel nostro
+  if (gate.caller.soloSocial && body.spazio !== 'team') return NextResponse.json({ error: 'Spazio non valido' }, { status: 403 })
   const parsed = parse(body.percorso)
   if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 })
   const nameError = folderNameError(lastSegment(parsed.path))
@@ -52,6 +55,9 @@ export async function PATCH(req: Request) {
   const parsed = parse(body.percorso)
   if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 })
   const from = parsed.path
+  if (gate.caller.soloSocial && (body.spazio !== 'team' || !await socialCartellaSua(gate.caller.userId, body.client ?? '', from))) {
+    return NextResponse.json({ error: 'Puoi cambiare soltanto le cartelle che hai creato tu, con dentro file tuoi.' }, { status: 403 })
+  }
   const db = gate.caller.admin
   const common = { p_client: body.client, p_source: body.spazio }
 

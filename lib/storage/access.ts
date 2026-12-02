@@ -27,13 +27,18 @@ export function canWriteStorage(actor: StorageActor) {
   return isStorageStaff(actor) && actor.appRole !== 'viewer'
 }
 
+/** L'account «solo Social» (§509): nell'area file dei clienti entra per i clienti che gli sono assegnati, e vede e tocca solo i file che ha caricato lui. */
+export function isSocialAccount(actor: Pick<StorageActor, 'appRole' | 'active'>) {
+  return actor.active && actor.appRole === 'smm'
+}
+
 /** L'area file dei clienti: la stessa lista di `portal_is_staff()`, che è chi decide. */
 export function canReadMaterials(actor: StorageActor) {
-  return isStorageStaff(actor) && (actor.role === 'admin' || PORTAL_STAFF_ROLES.includes(actor.appRole as AppRole))
+  return (isStorageStaff(actor) && (actor.role === 'admin' || PORTAL_STAFF_ROLES.includes(actor.appRole as AppRole))) || isSocialAccount(actor)
 }
 
 export function canWriteMaterials(actor: StorageActor) {
-  return canReadMaterials(actor) && canWriteStorage(actor)
+  return isSocialAccount(actor) || (canReadMaterials(actor) && canWriteStorage(actor))
 }
 
 export function canReadFile(actor: StorageActor, file: Pick<StorageFile, 'folder' | 'uploaded_by'>) {

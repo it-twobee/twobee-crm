@@ -6,6 +6,7 @@ import { thumbObjectKey } from '@/lib/portal/materials'
 import { isStorageUuid } from '@/lib/storage/access'
 import { serveStoredFile } from '@/lib/portal/serve'
 import { requirePortalWriter, isWriterError } from '@/lib/portal/writer'
+import { socialMateriale } from '@/lib/storage/social-files'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -25,7 +26,12 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     .select('id, name, mime, size').eq('id', params.id).is('deleted_at', null).maybeSingle()
   // Un errore di lettura non è un «non esiste».
   if (material.error) return NextResponse.json({ error: 'File non disponibile' }, { status: 503 })
-  if (!material.data) return NextResponse.json({ error: 'File non trovato' }, { status: 404 })
+  if (!material.data) {
+    // l'account «solo Social» non passa dalla RLS: scarica i file che ha caricato lui, dei clienti assegnati
+    const suo = await socialMateriale(user.id, params.id)
+    if (!suo || !process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({ error: 'File non trovato' }, { status: 404 })
+    return serveStoredFile(suo.storage_key as string, { name: suo.name as string, mime: suo.mime as string | null, size: Number(suo.size) }, req.headers.get('range'))
+  }
 
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({ error: 'Download non configurato' }, { status: 503 })
   const stored = await createAdminClient().from('portal_materials')

@@ -31,8 +31,10 @@ type Row = { id: string; name: string; path: string | null; size: number; create
 type Selection = { kind: 'cartella'; space: 'team' | 'cliente'; path: string } | { kind: 'scelti'; ids: string[] }
 
 async function rowsFor(caller: Caller, clientId: string, selection: Selection) {
-  const live = () => caller.session.from('portal_materials').select('id, name, path, size, created_at, source')
+  const base = () => caller.session.from('portal_materials').select('id, name, path, size, created_at, source')
     .eq('client_id', clientId).is('deleted_at', null).is('archived_at', null)
+  // l'account solo Social scarica soltanto i file che ha caricato lui
+  const live = () => caller.soloSocial ? base().eq('uploaded_by', caller.userId) : base()
   const rows: Row[] = []
   if (selection.kind === 'scelti') {
     // A blocchi: cinquemila id in un solo indirizzo non passano da nessun proxy.

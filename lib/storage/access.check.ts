@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { canDeleteFile, canManageFolder, canReadFile, canReadFolder, canReadMaterials, canShareFile, canWriteMaterials, canWriteStorage, fileResponseHeaders, isStorageStaff, parseStorageContext, sameStorageContext, validStorageObject } from './access'
+import { canDeleteFile, canManageFolder, canReadFile, canReadFolder, canReadMaterials, canShareFile, canWriteMaterials, canWriteStorage, fileResponseHeaders, isSocialAccount, isStorageStaff, parseStorageContext, sameStorageContext, validStorageObject } from './access'
 import type { StorageActor } from './access'
 
 const own = 'f2460000-0000-4000-8000-000000000001'
@@ -87,4 +87,14 @@ for (const mime of ['text/html', 'image/svg+xml', 'application/javascript']) {
   assert.match(headers.get('Content-Security-Policy')!, /sandbox/)
   assert.equal(headers.get('Cache-Control'), 'private, no-store')
 }
+// §536 — l'account «solo Social»: l'area file dei clienti sì, tutto il resto dello storage no
+const smm: StorageActor = { userId: 'u9', role: 'guest', appRole: 'smm', active: true }
+assert.equal(isSocialAccount(smm), true)
+assert.equal(isSocialAccount({ ...smm, active: false }), false)
+assert.equal(isSocialAccount({ ...smm, appRole: 'junior' }), false)
+assert.equal(canReadMaterials(smm) && canWriteMaterials(smm), true)
+assert.equal(canReadMaterials({ ...smm, active: false }) || canWriteMaterials({ ...smm, active: false }), false)
+assert.equal(isStorageStaff(smm), false)
+assert.equal(canWriteStorage(smm), false)
+assert.equal(canReadFile(smm, { folder: 'misc', uploaded_by: 'u9' }), false)
 console.log('Tutti i controlli passano: staff attivo, clienti esclusi, privacy cartelle, contesti, consegne e materiali nel loro contesto, condivisioni e contenuti attivi.')
