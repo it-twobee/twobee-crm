@@ -23,7 +23,7 @@ export async function GET(request: Request) {
       readLabRows('bank_transactions', 'id,account_id,booked_on,amount,source,kind,description,counterparty,note,no_match_needed,hidden_reason', today),
       readLabRows('invoices', 'id,direction,doc_type,number,issued_on,counterparty_name,taxable,vat_amount,withholding,total,sign,paid_on,source_file,sdi_progressive,sdi_recipient,excluded_reason,rectifies_id', today),
       readLabRows('bank_invoice_reconciliations', 'id,status', today),
-      readLabRows('bank_invoice_reconciliation_items', 'reconciliation_id,tx_id,invoice_id,amount', today),
+      readLabRows('bank_invoice_reconciliation_items', 'id,reconciliation_id,tx_id,invoice_id,amount', today),
       readLabRows('invoice_bank_marks', 'invoice_id,source,note', today),
       readLabRows('bank_tx_payslips', 'tx_id,payslip_id,amount', today),
       readLabRows('payslips', 'id,year,month,file_name', today),
@@ -39,5 +39,8 @@ export async function GET(request: Request) {
         'Cache-Control': 'private, no-store',
       },
     })
-  } catch { return NextResponse.json({ message: 'Fonti non disponibili: nessun file generato. Ricarica e riprova.' }, { status: 503 }) }
+  } catch (error) {
+    console.error('Export raccordi', error instanceof Error ? error.message : error)
+    return NextResponse.json({ message: 'Fonti non disponibili: nessun file generato. Ricarica e riprova.' }, { status: 503 })
+  }
 }
