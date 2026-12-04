@@ -151,7 +151,17 @@ vengono promosse, quelle in uso non cambiano.
   righe e riferimenti alle fatture. Conserva i conclusi e le loro rate; una
   bozza resta distinta da un accordo attivo con avvio futuro. Gli accordi
   condivisi compaiono una volta e non ricevono quote inventate per progetto.
-  Nessuna scrittura, editor o certificazione dalle spunte delle rate. Subappalti
+  **§561 — ora si modifica da qui**, per accordo e per progetto: due viste (`?vista=progetti`),
+  sei grafici selezionabili (`?grafico=importi|clienti|stati|calendario|avvii|pacchetti`, `lib/lab-deals-view.ts`),
+  la modifica di un accordo (stato, avvio, fine, importo, progetti coperti) e la seconda vista «Per progetto»
+  con la **partenza ufficiale** (`projects.start_date`), gli accordi che coprono il progetto e la modifica
+  **massiva** (selezione di più progetti: partenza ufficiale, stato/date degli accordi coinvolti, aggiunta a un
+  pacchetto). Un accordo può coprire più progetti (`revenue_stream_projects`, quote in % o parti uguali).
+  Le scritture (`app/actions/lab-accordi.ts`) chiedono super admin del Lab **e** dominio economico e passano
+  dalle azioni di Economics (`updateStream`, `salvaRipartizione`): le barriere sullo stato e le quote al 100%
+  restano quelle; la massiva riporta accordo per accordo chi non è riuscito e non cambia mai gli importi (uno per
+  volta). Gate: `npx tsx lib/lab-deals-view.check.ts`. Non provato dal browser con login.
+  Non certifica le spunte delle rate. Subappalti
   anche non attivi, senza dedurne uno stato di vita non presente nella fonte.
 - **Fatturazione** (`/lab/fatturazione`): nuova lettura emesse/ricevute in verifica,
   con ricerca e filtri su registro, note e riscontri. Mantiene `isOpen`,
