@@ -49,3 +49,45 @@ export function daysToCollect(invoices: LabInvoice[], proofs: Map<string, Invoic
   if (!days.length) return { avg: null, worst: null, count: 0 }
   return { avg: Math.round(days.reduce((a, b) => a + b, 0) / days.length), worst: Math.max(...days), count: days.length }
 }
+
+/* §559 — lo stato di pagamento di una fattura, letto dal raccordo con la banca (mai dalla data «pagata» del registro). */
+export type PaymentStatus = 'pagata' | 'attesa' | 'verifica' | 'esclusa'
+export function paymentStatus(doc: LabInvoice, proof: InvoiceBankProof | undefined): { status: PaymentStatus; open: number | null } {
+  if (doc.sign <= 0 || doc.excludedReason || isVoided(doc)) return { status: 'esclusa', open: null }
+  if (!proof || doc.currency !== 'EUR') return { status: 'verifica', open: null }
+  if (proof.state === 'coperta' || proof.state === 'pagata_esterna' || proof.state === 'importo_zero') return { status: 'pagata', open: 0 }
+  if (partlyVoided(doc)) return { status: 'verifica', open: null }
+  if (proof.state === 'senza_riscontro' || proof.state === 'in_attesa') return { status: 'attesa', open: proof.expected }
+  if (proof.state === 'parziale') return proof.residual == null ? { status: 'verifica', open: null } : { status: 'attesa', open: proof.residual }
+  return { status: 'verifica', open: null }
+}
+
+export type StatusTotal = { count: number; amount: number }
+export type StatusTotals = Record<'emessa' | 'ricevuta', { pagata: StatusTotal; attesa: StatusTotal; verifica: StatusTotal }>
+export function statusTotals(invoices: LabInvoice[], proofs: Map<string, InvoiceBankProof>): StatusTotals {
+  const z = () => ({ pagata: { count: 0, amount: 0 }, attesa: { count: 0, amount: 0 }, verifica: { count: 0, amount: 0 } })
+  const t: StatusTotals = { emessa: z(), ricevuta: z() }
+  for (const doc of invoices) {
+    const { status, open } = paymentStatus(doc, proofs.get(doc.id))
+    if (status === 'esclusa') continue
+    const bucket = t[doc.direction][status]
+    bucket.count++
+    const amount = status === 'attesa' ? open : doc.currency === 'EUR' ? doc.total : null
+    if (amount != null) bucket.amount = Math.round((bucket.amount + amount) * 100) / 100
+  }
+  return t
+}
+
+export type SortKey = 'scadenza' | 'emissione' | 'importo' | 'controparte' | 'numero'
+export const SORT_LABELS: Record<SortKey, string> = { scadenza: 'Scadenza', emissione: 'Data di emissione', importo: 'Importo', controparte: 'Controparte', numero: 'Numero' }
+export function sortInvoices<T extends { i: LabInvoice; open?: boolean }>(rows: T[], key: SortKey, desc: boolean): T[] {
+  const by: Record<SortKey, (a: T, b: T) => number> = {
+    scadenza: (a, b) => Number(!!b.open) - Number(!!a.open) || (a.i.dueDate ?? '9999').localeCompare(b.i.dueDate ?? '9999'),
+    emissione: (a, b) => a.i.issuedOn.localeCompare(b.i.issuedOn),
+    importo: (a, b) => a.i.sign * a.i.total - b.i.sign * b.i.total,
+    controparte: (a, b) => a.i.counterpartyName.localeCompare(b.i.counterpartyName, 'it'),
+    numero: (a, b) => a.i.number.localeCompare(b.i.number, 'it', { numeric: true }),
+  }
+  const f = by[key] ?? by.scadenza
+  return [...rows].sort((a, b) => (desc ? -f(a, b) : f(a, b)) || a.i.id.localeCompare(b.i.id))
+}

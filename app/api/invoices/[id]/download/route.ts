@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic'
  * chi non doveva vederlo. Qui il permesso si controlla a ogni richiesta, ed è
  * quello del dominio economico (§234), non «essere loggati».
  */
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, { params }: { params: { id: string } }) {
   const sb = await createClient()
   const { data: { user } } = await sb.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Non autorizzato' }, { status: 401 })
@@ -45,7 +45,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     .join('-').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)
   const headers = new Headers({
     'Content-Type': obj.contentType || 'application/pdf',
-    'Content-Disposition': `inline; filename="${slug || 'fattura'}.pdf"`,
+    'Content-Disposition': `${new URL(req.url).searchParams.get('scarica') === '1' ? 'attachment' : 'inline'}; filename="${slug || 'fattura'}.pdf"`,
     'Cache-Control': 'private, no-store',
   })
   if (obj.contentLength) headers.set('Content-Length', String(obj.contentLength))
