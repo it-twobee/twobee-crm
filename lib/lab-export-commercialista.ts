@@ -16,6 +16,34 @@ export type ExportSource = {
   heads: Row[]; items: Row[]; marks: Row[]
   payslipLinks: Row[]; payslips: Row[]; allocations: Row[]; f24Docs: Row[]
 }
+/* Il periodo: un anno, un trimestre o due date. Senza periodo, tutto l'archivio. */
+export type ExportPeriod = { from: string; to: string; label: string; slug: string }
+const ISO = /^\d{4}-\d{2}-\d{2}$/
+const validDay = (v: unknown): v is string => typeof v === 'string' && ISO.test(v) && new Date(`${v}T12:00:00Z`).toISOString().slice(0, 10) === v
+const QUARTER_NAME = ['1° trimestre (gennaio–marzo)', '2° trimestre (aprile–giugno)', '3° trimestre (luglio–settembre)', '4° trimestre (ottobre–dicembre)']
+const dmy = (iso: string) => `${iso.slice(8)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
+
+/** Legge `periodo` (`anno`, `t1`…`t4`, `personalizzato`), `anno`, `da`, `al`. Ritorna `null` se non c'è periodo, un testo se è sbagliato. */
+export function resolveExportPeriod(q: { periodo?: string | null; anno?: string | null; da?: string | null; al?: string | null }, today: string): ExportPeriod | null | string {
+  const kind = q.periodo || ''
+  if (!kind || kind === 'tutto') return null
+  if (kind === 'personalizzato') {
+    if (!validDay(q.da) || !validDay(q.al)) return 'Indica la data di inizio e di fine.'
+    if (q.da > q.al) return 'La data di inizio è dopo quella di fine.'
+    if (q.al > today) return 'La data di fine è nel futuro.'
+    if (Date.parse(q.al) - Date.parse(q.da) > 5 * 366 * 86_400_000) return 'Il periodo non può superare cinque anni.'
+    return { from: q.da, to: q.al, label: `dal ${dmy(q.da)} al ${dmy(q.al)}`, slug: `${q.da}_${q.al}` }
+  }
+  const year = Number(q.anno)
+  if (!Number.isInteger(year) || year < 2020 || year > Number(today.slice(0, 4))) return 'Anno non valido.'
+  if (kind === 'anno') return { from: `${year}-01-01`, to: `${year}-12-31`, label: `anno ${year}`, slug: String(year) }
+  const m = /^t([1-4])$/.exec(kind)
+  if (!m) return 'Periodo non valido.'
+  const n = Number(m[1]), start = (n - 1) * 3 + 1, end = start + 2
+  const last = new Date(Date.UTC(year, end, 0)).getUTCDate()
+  return { from: `${year}-${String(start).padStart(2, '0')}-01`, to: `${year}-${String(end).padStart(2, '0')}-${last}`, label: `${QUARTER_NAME[n - 1]} ${year}`, slug: `${year}-T${n}` }
+}
+
 export type CellKind = 'text' | 'money' | 'date'
 export type ExportSheet = { name: string; columns: { title: string; kind?: CellKind }[]; rows: (string | number | null)[][] }
 
@@ -43,7 +71,7 @@ export function invoiceState(inv: Row, ctx: { paid: boolean; mark: Row | undefin
   return { state: inv.direction === 'emessa' ? 'Da incassare' : 'Da pagare', note: '' }
 }
 
-export function buildCommercialistaExport(src: ExportSource): { sheets: ExportSheet[]; counts: Record<string, number> } {
+export function buildCommercialistaExport(src: ExportSource, period?: ExportPeriod | null): { sheets: ExportSheet[]; counts: Record<string, number> } {
   const active = new Set(src.heads.filter(h => h.status === 'active').map(h => String(h.id)))
   const items = src.items.filter(i => active.has(String(i.reconciliation_id)))
   const account = new Map(src.accounts.map(a => [String(a.id), str(a.label)]))
@@ -59,7 +87,8 @@ export function buildCommercialistaExport(src: ExportSource): { sheets: ExportSh
 
   // 1 · movimenti → documenti
   const moves: ExportSheet['rows'] = []
-  const bank = src.transactions.filter(t => t.source === 'banca').sort((a, b) => str(a.booked_on).localeCompare(str(b.booked_on)) || num(a.amount) - num(b.amount))
+  const inRange = (d: unknown) => !period || (str(d) >= period.from && str(d) <= period.to)
+  const bank = src.transactions.filter(t => t.source === 'banca' && inRange(t.booked_on)).sort((a, b) => str(a.booked_on).localeCompare(str(b.booked_on)) || num(a.amount) - num(b.amount))
   for (const t of bank) {
     const head = [str(t.booked_on), account.get(String(t.account_id)) ?? '', num(t.amount), str(t.counterparty), str(t.description).slice(0, 140), str(t.kind)]
     const out: ExportSheet['rows'] = []
@@ -88,7 +117,9 @@ export function buildCommercialistaExport(src: ExportSource): { sheets: ExportSh
   // 2 · fatture → pagamenti
   const counts: Record<string, number> = {}
   const invoices: ExportSheet['rows'] = []
-  for (const v of [...src.invoices].sort((a, b) => str(a.direction).localeCompare(str(b.direction)) || str(a.issued_on).localeCompare(str(b.issued_on)))) {
+  const paidInRange = new Set(items.filter(i => inRange(tx.get(String(i.tx_id))?.booked_on)).map(i => String(i.invoice_id)))
+  const shown = src.invoices.filter(v => inRange(v.issued_on) || paidInRange.has(String(v.id)))
+    for (const v of [...shown].sort((a, b) => str(a.direction).localeCompare(str(b.direction)) || str(a.issued_on).localeCompare(str(b.issued_on)))) {
     const pays = byInv.get(String(v.id)) ?? []
     const { state, note } = invoiceState(v, { paid: pays.length > 0, mark: marks.get(String(v.id)), cancelledBy: cancelledBy.get(String(v.id)) ?? [] })
     const channel = sdiChannel(v); counts[channel] = (counts[channel] ?? 0) + 1
@@ -99,13 +130,13 @@ export function buildCommercialistaExport(src: ExportSource): { sheets: ExportSh
 
   // 3 · eccezioni
   const exceptions: ExportSheet['rows'] = []
-  for (const v of src.invoices) {
+  for (const v of shown) {
     const m = marks.get(String(v.id)), who = str(v.counterparty_name)
     if (m) exceptions.push(['Pagata fuori banca', str(v.number), who, num(v.total), str(m.source), str(m.note)])
     if (str(v.excluded_reason)) exceptions.push(['Esclusa dai conti', str(v.number), who, num(v.total), str(v.excluded_reason), ''])
     if (cancelledBy.get(String(v.id))?.length) exceptions.push(['Annullata da nota di credito', str(v.number), who, num(v.total), cancelledBy.get(String(v.id))!.join(', '), ''])
   }
-  for (const t of src.transactions) {
+  for (const t of src.transactions.filter(t => inRange(t.booked_on))) {
     if (str(t.hidden_reason)) exceptions.push(['Movimento nascosto', str(t.booked_on), str(t.counterparty), num(t.amount), str(t.hidden_reason), ''])
     else if (t.source === 'banca' && t.no_match_needed && !byTx.has(String(t.id)) && !links.has(String(t.id)) && !allocs.has(String(t.id))) {
       exceptions.push(['Movimento senza riscontro necessario', str(t.booked_on), str(t.counterparty), num(t.amount), str(t.kind), str(t.note).slice(0, 100)])
@@ -122,8 +153,9 @@ export function buildCommercialistaExport(src: ExportSource): { sheets: ExportSh
   }
 }
 
-export const EXPORT_NOTES = [
+export const exportNotes = (period?: ExportPeriod | null) => [
   'Raccordi bancari TWO BEE — esportazione per il commercialista',
+  period ? `Periodo: ${period.label}. Movimenti: quelli con data contabile nel periodo. Fatture: quelle emesse nel periodo, più quelle con almeno un pagamento nel periodo (la colonna dei pagamenti riporta tutti i pagamenti, anche fuori periodo).` : 'Periodo: tutto l’archivio.',
   'Movimenti → documenti: ogni movimento di banca con le fatture, le buste paga, gli F24 o i compensi a cui è collegato. Una distinta o un bonifico con più documenti ha più righe; la parte senza documento è «Quota non attribuita».',
   'Fatture → pagamenti: ogni fattura con lo stato (raccordata, pagata fuori banca, annullata, da incassare o da pagare) e le date degli incassi o dei pagamenti.',
   'Eccezioni: ciò che ha una spiegazione e non un movimento (pagate fuori banca, annullate, nascoste), con il motivo.',

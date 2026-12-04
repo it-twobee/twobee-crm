@@ -3,17 +3,20 @@ import { requireEconomicsAdmin } from '@/lib/economics-guard'
 import { requireLabAdmin } from '@/lib/lab-guard'
 import { readLabRows } from '@/lib/lab-read'
 import { romeToday } from '@/lib/lab-bank'
-import { EXPORT_NOTES, buildCommercialistaExport } from '@/lib/lab-export-commercialista'
+import { buildCommercialistaExport, exportNotes, resolveExportPeriod } from '@/lib/lab-export-commercialista'
 import { xlsxBytes } from '@/lib/xlsx-min'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-/* GET /api/lab/raccordi/export — i raccordi come .xlsx per il commercialista.
+/* GET /api/lab/raccordi/export?periodo=anno|t1..t4|personalizzato&anno=2026&da=…&al=… — i raccordi come .xlsx per il commercialista.
    Solo lettura. Contiene nomi e importi di persone: stesso permesso del Lab. */
-export async function GET() {
+export async function GET(request: Request) {
   try { await requireEconomicsAdmin(); await requireLabAdmin() } catch { return NextResponse.json({ message: 'Accesso non consentito.' }, { status: 403 }) }
   const today = romeToday()
+  const q = new URL(request.url).searchParams
+  const period = resolveExportPeriod({ periodo: q.get('periodo'), anno: q.get('anno'), da: q.get('da'), al: q.get('al') }, today)
+  if (typeof period === 'string') return NextResponse.json({ message: period }, { status: 400 })
   try {
     const [accounts, transactions, invoices, heads, items, marks, payslipLinks, payslips, allocations, f24Docs] = await Promise.all([
       readLabRows('bank_accounts', 'id,label', today),
@@ -27,12 +30,12 @@ export async function GET() {
       readLabRows('payment_allocations', 'id,tx_id,f24_id,payout_id,amount,note', today),
       readLabRows('f24_documents', 'id,doc_ref,due_date,total', today),
     ])
-    const { sheets } = buildCommercialistaExport({ accounts, transactions, invoices, heads, items, marks, payslipLinks, payslips, allocations, f24Docs })
-    const bytes = await xlsxBytes(EXPORT_NOTES, sheets)
+    const { sheets } = buildCommercialistaExport({ accounts, transactions, invoices, heads, items, marks, payslipLinks, payslips, allocations, f24Docs }, period)
+    const bytes = await xlsxBytes(exportNotes(period), sheets)
     return new NextResponse(new Uint8Array(bytes), {
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="raccordi-twobee-${today}.xlsx"`,
+        'Content-Disposition': `attachment; filename="raccordi-twobee-${period ? period.slug : today}.xlsx"`,
         'Cache-Control': 'private, no-store',
       },
     })
