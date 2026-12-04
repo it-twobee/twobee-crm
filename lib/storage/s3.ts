@@ -1,4 +1,6 @@
 import { randomUUID } from 'crypto'
+import { promises as fsp } from 'fs'
+import path from 'path'
 import {
   S3Client,
   PutObjectCommand,
@@ -23,8 +25,22 @@ export const S3_BUCKET = process.env.S3_BUCKET || 'twobee-crm'
 
 let _client: S3Client | null = null
 
+const s3Configured = () => !!(process.env.S3_ENDPOINT && process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY)
+
+/* §563 — nell'ambiente di prova locale (`NEXT_PUBLIC_AMBIENTE=test`) senza bucket, i file stanno su disco in
+   `.test-storage/`, così caricare e scaricare un documento si può provare davvero. In produzione la variabile
+   non è `test` e questo ramo non esiste: il percorso resta sempre S3. */
+function localDir(): string | null {
+  return process.env.NEXT_PUBLIC_AMBIENTE === 'test' && !s3Configured() ? path.join(process.cwd(), '.test-storage') : null
+}
+function localPath(dir: string, key: string): string {
+  const full = path.resolve(dir, key)
+  if (!full.startsWith(path.resolve(dir) + path.sep)) throw new Error('Chiave non valida')
+  return full
+}
+
 export function isStorageConfigured(): boolean {
-  return !!(process.env.S3_ENDPOINT && process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY)
+  return s3Configured() || localDir() !== null
 }
 
 export function s3(): S3Client {
@@ -66,6 +82,14 @@ export function buildObjectKey(folder: StorageFolder, filename: string, scope?: 
 // ── Operazioni ───────────────────────────────────────────────────────────────
 
 export async function putObject(key: string, body: Buffer | Uint8Array, contentType?: string): Promise<void> {
+  const dir = localDir()
+  if (dir) {
+    const file = localPath(dir, key)
+    await fsp.mkdir(path.dirname(file), { recursive: true })
+    await fsp.writeFile(file, body)
+    await fsp.writeFile(file + '.type', contentType ?? 'application/octet-stream')
+    return
+  }
   await s3().send(new PutObjectCommand({
     Bucket: S3_BUCKET,
     Key: key,
@@ -167,6 +191,16 @@ export interface S3Object {
 }
 
 export async function getObject(key: string, range?: string): Promise<S3Object> {
+  const dir = localDir()
+  if (dir) {
+    const file = localPath(dir, key)
+    const [buf, type] = await Promise.all([fsp.readFile(file), fsp.readFile(file + '.type', 'utf8').catch(() => undefined)])
+    const m = range ? /^bytes=(\d*)-(\d*)$/.exec(range) : null
+    const start = m && m[1] ? Number(m[1]) : 0, end = m && m[2] ? Math.min(Number(m[2]), buf.length - 1) : buf.length - 1
+    const part = m ? buf.subarray(start, end + 1) : buf
+    return { body: new Blob([new Uint8Array(part)]).stream() as unknown as ReadableStream, contentType: type, contentLength: part.length,
+      contentRange: m ? `bytes ${start}-${end}/${buf.length}` : undefined, totalLength: buf.length }
+  }
   const res = await s3().send(new GetObjectCommand({ Bucket: S3_BUCKET, Key: key, Range: range }))
   if (!res.Body) throw new Error(`Oggetto vuoto o inesistente: ${key}`)
   const total = res.ContentRange ? Number(res.ContentRange.split('/').pop()) : res.ContentLength
@@ -180,6 +214,8 @@ export async function getObject(key: string, range?: string): Promise<S3Object> 
 }
 
 export async function deleteObject(key: string): Promise<void> {
+  const dir = localDir()
+  if (dir) { await fsp.rm(localPath(dir, key), { force: true }); await fsp.rm(localPath(dir, key) + '.type', { force: true }); return }
   await s3().send(new DeleteObjectCommand({ Bucket: S3_BUCKET, Key: key }))
 }
 

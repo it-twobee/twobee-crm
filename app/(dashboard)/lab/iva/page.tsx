@@ -12,6 +12,10 @@ import { knownAmount } from '@/lib/lab-deals'
 import { labContextMonth } from '@/lib/lab-context'
 import LabSourceActions from '@/components/lab/LabSourceActions'
 import { eur2 } from '@/lib/money'
+import LabChecksPanel from '@/components/lab/LabChecksPanel'
+import LabDownloadBar from '@/components/lab/LabDownloadBar'
+import { vatChecks } from '@/lib/lab-resources-audit'
+import { vatQuarters } from '@/lib/lab-resources-analytics'
 
 export const dynamic = 'force-dynamic'
 const money = (v: unknown) => { const n = knownAmount(v); return n == null ? 'n/d' : eur2(n) }
@@ -23,6 +27,8 @@ export default async function LabVatPage({ searchParams }: { searchParams: { per
   if (!data.ok) return <div className="min-h-full min-w-0 break-words max-w-5xl mx-auto p-5 space-y-4"><Link href="/lab" className="text-gold-text underline">Laboratorio</Link><h1 className="text-xl font-semibold text-text-primary">IVA</h1><p role="alert" className="text-warning">{data.message}</p></div>
   const txs = data.txs.map(t => ({ id: t.id, accountId: t.account_id, currency: data.accounts.find(a => a.id === t.account_id)?.currency ?? '', date: t.booked_on, amount: t.amount, source: t.source, kind: t.kind, payslipId: t.payslip_id ?? null, hrInvoiceId: t.hr_invoice_id ?? null, invoiceId: t.invoice_id }))
   const periods = data.periods.map(p => ({ ...p, payment: vatPayment(p.settlement, data.heads, data.lines, data.allocations, txs, today) }))
+  const quarters = vatQuarters(data.invoices, data.heads, data.lines, today)
+  const vchecks = vatChecks(periods.map(p => ({ label: p.label, deadline: p.deadline, settlement: p.settlement, due: p.due, estimated: p.estimated, documents: p.documents, paid: p.payment.paid, residual: p.payment.residual })), today)
   const first = periods.find(p => p.deadline <= today && p.payment.residual !== 0)
     ?? periods.find(p => p.payment.residual !== 0) ?? periods.at(-1)!
   const focused = searchParams.liquidazione ? periods.find(p => p.settlement?.id === searchParams.liquidazione) : undefined
@@ -35,6 +41,21 @@ export default async function LabVatPage({ searchParams }: { searchParams: { per
     <LabSectionGuide section="iva" />
     <nav aria-label="Area risorse e tasse" className={labViewGroup}><Link href="/lab/risorse" className={labViewItem}>Risorse</Link><Link href="/lab/risorse?vista=versamenti" className={labViewItem}>F24 e versamenti</Link><span aria-current="page" className={labViewItem}>IVA</span></nav>
     {searchParams.liquidazione && !focused && <p role="alert" className="rounded-xl bg-warning-dim p-3 text-sm text-warning">La liquidazione richiesta non è disponibile nei periodi letti. È mostrato il periodo selezionato automaticamente, non una liquidazione sostitutiva.</p>}
+    <LabChecksPanel checks={vchecks} title="Riscontri · IVA" />
+    <section aria-label="IVA per trimestre" className="space-y-2">
+      <h2 className="text-base font-semibold text-text-primary">IVA per trimestre · calcolata sulle fatture e versata con gli F24</h2>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-surface"><table className="min-w-full divide-y divide-border">
+        <thead><tr>{['Trimestre', 'IVA vendite', 'IVA acquisti', 'Saldo calcolato', 'Versata con F24', 'Scarto', 'Scadenza', 'Stato', 'Modello'].map((h, i) => <th key={h} scope="col" className={`whitespace-nowrap px-3 py-2 text-2xs font-semibold text-text-secondary ${i > 0 && i < 6 ? 'text-right' : 'text-left'}`}>{h}</th>)}</tr></thead>
+        <tbody className="divide-y divide-border">{quarters.map(v => <tr key={v.key} className="hover:bg-surface-hover">
+          <td className="whitespace-nowrap px-3 py-2 text-sm text-text-primary"><Link className="text-gold-text underline" href={`/lab/iva?periodo=${v.key}`}>{v.label}</Link></td>
+          {[v.sales, v.purchases, v.balance, v.paid, v.gap].map((n, i) => <td key={i} className="whitespace-nowrap px-3 py-2 text-right text-sm tabular-nums text-text-primary">{money(n)}</td>)}
+          <td className="whitespace-nowrap px-3 py-2 text-sm text-text-primary">{v.deadline}</td>
+          <td className="whitespace-nowrap px-3 py-2 text-sm"><span className={`rounded-full px-2 py-0.5 text-2xs font-semibold ${v.state === 'versata' ? 'bg-success-dim text-success' : v.state === 'da_versare' ? (v.deadline < today ? 'bg-error-dim text-error' : 'bg-warning-dim text-warning') : 'bg-surface-hover text-text-secondary'}`}>{v.state === 'versata' ? 'Versata' : v.state === 'credito' ? 'A credito' : v.state === 'a_zero' ? 'Saldo a zero' : v.deadline < today ? 'Da versare · scaduta' : 'Da versare'}</span></td>
+          <td className="whitespace-nowrap px-3 py-2 text-sm">{v.docIds.length ? v.docIds.map(id => <Link key={id} className="mr-2 text-gold-text underline" href={`/lab/risorse?vista=versamenti&f24=${encodeURIComponent(id)}`}>Apri e scarica</Link>) : <span className="text-text-tertiary">nessun F24</span>}</td>
+        </tr>)}</tbody></table></div>
+      <p className="text-2xs text-text-secondary">IVA vendite e acquisti dalle fatture non escluse (le note di credito tolgono). «Versata» = riga IVA dell’F24 pagato in banca. Un trimestre scaduto senza versamento provato è segnalato: può essere a credito, compensato o ancora da pagare, e lo decide il commercialista.</p>
+    </section>
+    <LabDownloadBar params={{ mesi: 'tutti' }} ambito="iva" tabella="iva" count={quarters.filter(v => v.docIds.length).length} />
     <form method="get" className="flex flex-wrap items-end gap-3"><LabReturnFields />{contextMonth && <input type="hidden" name="m" value={contextMonth} />}<label className="min-w-0 text-sm text-text-secondary">Periodo<select name="periodo" defaultValue={selected.key} className="block w-full min-w-0 max-w-full mt-1 rounded-xl bg-surface border border-border-interactive p-2 text-text-primary">{periods.map(p => <option key={p.key} value={p.key}>{p.label}{p.deadline < today && p.payment.residual !== 0 ? ' · scaduto, riscontri aperti' : ''}</option>)}</select></label><button className="rounded-xl bg-gold px-4 py-2 text-sm text-on-gold">Mostra</button></form>
     <p className="text-sm text-text-secondary">{selected.label}. La prima apertura dà precedenza agli scaduti con riscontri ancora aperti. Il trimestre corrente resta selezionabile.</p>
     <dl id="sintesi" className="scroll-mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

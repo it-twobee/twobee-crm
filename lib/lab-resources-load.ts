@@ -10,14 +10,14 @@ export async function loadLabResources(today: string): Promise<
   | { ok: true; people: ResourceRow[]; slips: ResourceRow[]; collab: ResourceRow[]; params: ResourceRow[];
       pdfs: ResourceRow[]; salaryLinks: ResourceRow[]; f24: ResourceRow[]; f24Lines: ResourceRow[];
       hrF24: ResourceRow[]; personal: ResourceRow[]; originals: ResourceRow[]; allocations: ResourceRow[];
-      invoices: LabInvoice[]; txs: ResourceTx[]; accountNames: Map<string, string>; observedAt: string }
+      invoices: LabInvoice[]; txs: ResourceTx[]; accountNames: Map<string, string>; paidByInvoice: Map<string, number>; observedAt: string }
   | { ok: false; message: string }
 > {
   await requireLabAdmin()
   const observedAt = new Date().toISOString()
   try {
-    const [people, slips, collab, params, pdfs, salaryLinks, f24, f24Lines, hrF24, personal, originals, allocations, invoiceRows, bank, accounts] = await Promise.all([
-      readLabRows('hr_people', 'id,profile_id,full_name,contract_kind,agreed_net,status,is_active,hired_on,start_date,end_date', today),
+    const [people, slips, collab, params, pdfs, salaryLinks, f24, f24Lines, hrF24, personal, originals, allocations, invoiceRows, bank, accounts, heads, shares] = await Promise.all([
+      readLabRows('hr_people', 'id,profile_id,full_name,contract_kind,agreed_net,status,is_active,hired_on,start_date,end_date,gross_year,months', today),
       readLabRows('hr_payslips', '*', today), readLabRows('hr_invoices', '*', today),
       readLabRows('hr_payroll_params', '*', today),
       readLabRows('payslips', 'id,profile_id,year,month,file_name,file_path', today),
@@ -29,7 +29,10 @@ export async function loadLabResources(today: string): Promise<
       readLabRows('invoices', `${INVOICE_COLUMNS},currency,withholding,paid_amount`, today),
       readLabRows('bank_transactions', 'id,account_id,booked_on,amount,source,kind,payslip_id,hr_invoice_id,invoice_id', today),
       readLabRows('bank_accounts', 'id,label,currency', today),
+      readLabRows('bank_invoice_reconciliations', 'id,status', today), readLabRows('bank_invoice_reconciliation_items', 'id,reconciliation_id,invoice_id,amount', today),
     ])
+    const active = new Set(heads.filter(h => h.status === 'active').map(h => String(h.id))), paidByInvoice = new Map<string, number>()
+    for (const s of shares) if (active.has(String(s.reconciliation_id))) paidByInvoice.set(String(s.invoice_id), Math.round(((paidByInvoice.get(String(s.invoice_id)) ?? 0) + Number(s.amount)) * 100) / 100)
     const accountById = new Map(accounts.map(a => [String(a.id), a]))
     const txs = bank.map(t => {
       const amount = knownAmount(t.amount), account = accountById.get(String(t.account_id))
@@ -45,7 +48,7 @@ export async function loadLabResources(today: string): Promise<
     }))
     return { ok: true, people, slips, collab, params, pdfs: documents(pdfs, 'cedolino'), salaryLinks, f24, f24Lines, hrF24,
       personal: documents(personal, 'personale'), originals: documents(originals, 'economico'),
-      allocations, invoices: toLabInvoices(invoiceRows), txs, observedAt,
+      allocations, invoices: toLabInvoices(invoiceRows), txs, paidByInvoice, observedAt,
       accountNames: new Map(accounts.map(a => [String(a.id), String(a.label)])) }
   } catch {
     return { ok: false, message: 'Una fonte risorse, documenti o banca non è disponibile. Costi e pagamenti n/d; nessun dato mancante viene sostituito con zero.' }

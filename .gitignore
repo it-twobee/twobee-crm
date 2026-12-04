@@ -37,3 +37,9 @@ asana-import-map.json
 _export/
 # §P3 — il worker di pdf.js, copiato da node_modules prima di dev e build
 /public/pdfjs/
+
+# chiavi della copia di test (docs/ambiente-test.md)
+.env.test-db.local
+
+# file dell'ambiente di prova locale (§562)
+.test-storage/
