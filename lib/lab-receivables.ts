@@ -33,3 +33,19 @@ export function receivables(invoices: LabInvoice[], proofs: Map<string, InvoiceB
   }
   return { open: open / 100, overdue: overdue / 100, notDue: (open - overdue) / 100, openCount, overdueCount, unreadable }
 }
+
+/* §559 — i giorni per farsi pagare si misurano dalla fattura emessa al bonifico che l'ha incassata,
+   non dalla riga di piano: il raccordo lega il movimento alla fattura, la riga di piano raramente. */
+export function daysToCollect(invoices: LabInvoice[], proofs: Map<string, InvoiceBankProof>, accountIds: Set<string>, period: { from: string; to: string }, today: string): { avg: number | null; worst: number | null; count: number } {
+  const days: number[] = []
+  for (const doc of invoices) {
+    if (doc.direction !== 'emessa' || doc.sign <= 0 || doc.currency !== 'EUR') continue
+    for (const e of proofs.get(doc.id)?.entries ?? []) {
+      if (e.signedAmount <= 0 || !accountIds.has(e.accountId) || e.date < period.from || e.date > period.to || e.date > today) continue
+      const d = Math.round((Date.parse(e.date + 'T00:00:00Z') - Date.parse(doc.issuedOn + 'T00:00:00Z')) / 86400000)
+      if (d >= 0 && d < 400) days.push(d)
+    }
+  }
+  if (!days.length) return { avg: null, worst: null, count: 0 }
+  return { avg: Math.round(days.reduce((a, b) => a + b, 0) / days.length), worst: Math.max(...days), count: days.length }
+}

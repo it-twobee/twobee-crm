@@ -1,4 +1,4 @@
-import { receivables } from './lab-receivables'
+import { daysToCollect, receivables } from './lab-receivables'
 import type { InvoiceBankProof } from './lab-invoice-bank'
 import type { LabInvoice } from './lab-invoices'
 let fail = 0
@@ -12,4 +12,9 @@ const r = receivables(
   today)
 is('aperto', r.open, 2400); is('scaduto (a 1000 + d 400)', r.overdue, 1400); is('non scaduto', r.notDue, 1000)
 is('conteggi', [r.openCount, r.overdueCount], [3, 2]); is('illeggibili dichiarate', r.unreadable, 1)
+const e = (date: string, o: Record<string, unknown> = {}) => ({ txId: 't', accountId: 'a', account: 'A', date, amount: 1000, signedAmount: 1000, via: 'x', ...o })
+const ds = daysToCollect([doc('a', { issuedOn: '2026-10-01' }), doc('b', { issuedOn: '2026-10-10' }), doc('c', { issuedOn: '2026-10-01', direction: 'ricevuta' })],
+  new Map([pr('a', 'coperta', { entries: [e('2026-10-31')] }), pr('b', 'coperta', { entries: [e('2026-11-09'), e('2026-12-30'), e('2026-11-09', { accountId: 'z' })] }), pr('c', 'coperta', { entries: [e('2026-11-09')] })]),
+  new Set(['a']), { from: '2026-01-01', to: '2026-12-31' }, today)
+is('giorni: media 30 e 30, la futura e le altre fuori', ds, { avg: 30, worst: 30, count: 2 })
 console.log(fail ? `${fail} controlli falliti` : 'Tutti i controlli passano'); process.exit(fail ? 1 : 0)
