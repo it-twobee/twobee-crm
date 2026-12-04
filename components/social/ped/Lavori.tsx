@@ -12,7 +12,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { AlertTriangle, ArrowUpRight, CalendarClock, CheckCircle2, ChevronRight, CircleDashed, ListTodo, Loader2, Plus, Search, UserX } from 'lucide-react'
 import { assegnaLavoro, commentaLavoro, creaLavoro, datiLavoro, leggiLavoro, milestoneLavoro, spuntaLavoro, statoLavoro, type SchedaTask } from '@/app/actions/social-lavori'
-import { STATI_MILESTONE, inCarico, passa, type FiltroLavoro } from '@/lib/social-lavori'
+import { STATI_MILESTONE, inCarico, passa, senzaResponsabile, type FiltroLavoro } from '@/lib/social-lavori'
 import { giornoBreve } from '@/lib/social-ped'
 import type { DatiSocial, MilestoneLavoro, TaskLavoro } from '@/lib/social-ped-types'
 import { COLUMNS } from '@/components/tasks/task-ui'
@@ -30,7 +30,7 @@ const NUMERI: { k: FiltroLavoro; nome: string; icona: typeof ListTodo; tono: str
 
 type Ctx = { dati: DatiSocial; apri: (t: TaskLavoro) => void }
 const puoGovernare = (d: DatiSocial) => d.capacita.gestione && !d.capacita.sola_lettura
-const puoToccare = (d: DatiSocial, t: TaskLavoro) => !d.capacita.sola_lettura && (inCarico(t, d.io.id) || (d.capacita.gestione && t.social))
+const puoToccare = (d: DatiSocial, t: TaskLavoro) => !d.capacita.sola_lettura && (inCarico(t, d.io.id) || (d.capacita.gestione && t.social) || (senzaResponsabile(t) && t.social))
 const contesto = (d: DatiSocial, t: TaskLavoro) => {
   const p = d.lavori.progetti.find(x => x.id === t.project_id)
   return p ? p.cliente : [t.client_id && d.lavori.contesti[t.client_id], t.project_id ? d.lavori.contesti[t.project_id] : 'Senza progetto'].filter(Boolean).join(' · ')

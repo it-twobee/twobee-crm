@@ -184,12 +184,13 @@ export async function milestoneLavoro(id: string, v: { status: string; scadenza:
     const { db, scrive, chi } = await contesto()
     const m = await db.from('milestones').select('id, workstream_id, owner_id, status, approval_required').eq('id', uuid(id)).maybeSingle()
     controlla(m)
-    if (!m.data || chi.solaLettura || (m.data.owner_id !== chi.io && !chi.gestione)) throw new Rifiuto('La modifica chi l’ha in carico, un admin o un manager')
-    // chi governa tocca le milestone dei progetti social, non di tutti
+    if (!m.data || chi.solaLettura) throw new Rifiuto('La modifica chi l’ha in carico, un admin o un manager')
+    // senza responsabile la lavora chi vede il progetto; di un altro, solo chi governa
     if (m.data.owner_id !== chi.io) {
       const w = await db.from('project_workstreams').select('project_id').eq('id', m.data.workstream_id).maybeSingle()
       controlla(w)
       if (!w.data || !chi.progettiVisibili.has(w.data.project_id as string)) throw new Rifiuto('La milestone non è di un progetto social')
+      if (m.data.owner_id && !chi.gestione) throw new Rifiuto('La modifica chi l’ha in carico, un admin o un manager')
     }
     if (m.data.status === 'in_approvazione' || (m.data.approval_required && v.status === 'completata')) throw new Rifiuto('Questa milestone passa da un’approvazione: la chiude un manager')
     controlla(await scrive.from('milestones').update({

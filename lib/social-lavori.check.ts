@@ -1,5 +1,5 @@
 /* §512, §514 — che cosa è lavoro social, e chi lo tocca. Esegui: npx tsx lib/social-lavori.check.ts */
-import { diSocial, passa, progettiSocial, puoAssegnareTask, puoCreareIn, puoLavorareTask, puoVedereTask, senzaSocial } from './social-lavori'
+import { diSocial, passa, senzaResponsabile, progettiSocial, puoAssegnareTask, puoCreareIn, puoLavorareTask, puoVedereTask, senzaSocial } from './social-lavori'
 import { SOCIAL_SERVICE_TYPE } from './social'
 
 let fail = 0
@@ -20,6 +20,8 @@ const altrui = { project_id: 's', assignee_id: 'm', assegnatari: [] }
 const fuori = { project_id: 'x', assignee_id: 'm', assegnatari: [] }
 is('la mia si vede e si lavora anche fuori dal social', [puoVedereTask(mia, smm), puoLavorareTask(mia, smm)], [true, true])
 is('di un collega su un mio progetto: si vede, non si tocca', [puoVedereTask(altrui, smm), puoLavorareTask(altrui, smm)], [true, false])
+const libera = { project_id: 's', assignee_id: null, assegnatari: [] }
+is('senza responsabile su un mio progetto: la lavoro; fuori dai miei no', [senzaResponsabile(libera), puoLavorareTask(libera, smm), puoLavorareTask({ ...libera, project_id: 'x' }, smm)], [true, true, false])
 is('di un progetto non assegnato: niente', [puoVedereTask(fuori, smm), puoLavorareTask(fuori, smm)], [false, false])
 is('chi governa lavora quelle dei suoi progetti', [puoLavorareTask(altrui, capo), puoLavorareTask(fuori, capo)], [true, false])
 is('assegna solo chi governa, sui progetti social', [puoAssegnareTask(altrui, capo), puoAssegnareTask(altrui, smm), puoAssegnareTask(mia, capo)], [true, false, false])

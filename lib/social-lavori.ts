@@ -26,8 +26,10 @@ export type TaskPermesso = { project_id?: string | null; assignee_id?: string | 
 /** è in carico a me: primario o fra gli assegnatari */
 export const inCarico = (t: TaskPermesso, io: string) => t.assignee_id === io || t.assegnatari.includes(io)
 export const puoVedereTask = (t: TaskPermesso, c: ChiTask) => inCarico(t, c.io) || (!!t.project_id && c.progettiVisibili.has(t.project_id))
+/** nessuno la ha in carico: chi vede il progetto la lavora, altrimenti resta ferma a tutti */
+export const senzaResponsabile = (t: TaskPermesso) => !t.assignee_id && !t.assegnatari.length
 export const puoLavorareTask = (t: TaskPermesso, c: ChiTask) =>
-  !c.solaLettura && (inCarico(t, c.io) || (c.gestione && puoVedereTask(t, c)))
+  !c.solaLettura && (inCarico(t, c.io) || (c.gestione && puoVedereTask(t, c)) || (senzaResponsabile(t) && puoVedereTask(t, c)))
 export const puoCreareIn = (projectId: string | null | undefined, c: ChiTask) => !c.solaLettura && !!projectId && c.progettiVisibili.has(projectId)
 export const puoAssegnareTask = (t: TaskPermesso, c: ChiTask) => !c.solaLettura && c.gestione && !!t.project_id && c.progettiVisibili.has(t.project_id)
 
