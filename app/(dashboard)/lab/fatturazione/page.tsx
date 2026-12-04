@@ -52,7 +52,7 @@ export default async function LabInvoicesPage({ searchParams }: {
   }
   const rows = data.ok ? data.invoices.filter(i => i.direction === direction && (focused ? i.id === focused.id : inInvoicePeriod(i, period) && (!documentMonth || i.issuedOn.slice(0, 7) === documentMonth.slice(0, 7)))).map(i => {
     const bankProof = data.bankDocuments?.invoices.get(i.id)
-    const open = isOpen({ ...i, paidOn: null }) && (bankProof?.state === 'senza_riscontro' || bankProof?.state === 'parziale')
+    const open = isOpen({ ...i, paidOn: null }) && (bankProof?.state === 'senza_riscontro' || bankProof?.state === 'parziale' || bankProof?.state === 'in_attesa')
     return { i, evidence: invoiceEvidence(i, data.txs, today), bankProof, open }
   }) : []
   const visible = rows.filter(({ i, evidence, open }) => searchParams.documento ? i.id === searchParams.documento
@@ -62,6 +62,12 @@ export default async function LabInvoicesPage({ searchParams }: {
     .sort((a, b) => Number(b.open) - Number(a.open)
       || (a.i.dueDate ?? '9999').localeCompare(b.i.dueDate ?? '9999') || a.i.id.localeCompare(b.i.id))
   const bankCash = data.ok && data.bankDocuments ? invoiceBankCash(data.bankDocuments, visible.map(r => r.i.id)) : null
+  /* il grafico dei flussi mostra entrate e uscite insieme: la direzione sceglie l'elenco, non il grafico */
+  const bankCashBoth = data.ok && data.bankDocuments ? invoiceBankCash(data.bankDocuments, data.invoices.filter(i => focused ? i.id === focused.id
+    : inInvoicePeriod(i, period) && (!documentMonth || i.issuedOn.slice(0, 7) === documentMonth.slice(0, 7))
+      && (!query || `${i.number} ${i.counterpartyName}`.toLocaleLowerCase('it').includes(query.toLocaleLowerCase('it')))).map(i => i.id)) : null
+  const covered = (id: string) => ['coperta', 'pagata_esterna', 'importo_zero'].includes(data.ok ? data.bankDocuments?.invoices.get(id)?.state ?? '' : '')
+  const taken = (txId: string) => { const t = data.ok ? data.bankDocuments?.transactions.get(txId) : undefined; return !!t && t.links.length > 0 && (t.unassigned ?? 0) <= 0.005 }
   const suggestions = data.ok ? invoiceProposals(data.invoices, data.txs, today) : null
 
   return <div className="min-h-full min-w-0 break-words max-w-7xl mx-auto px-4 py-4 sm:px-6 space-y-4">
@@ -103,13 +109,13 @@ export default async function LabInvoicesPage({ searchParams }: {
       {!visible.length && <p className="text-sm text-text-secondary">Nessun documento per questa selezione. La completezza delle fonti resta da verificare.</p>}
       {documentMonth && <p className="text-sm text-text-secondary">Emissione {documentMonth.slice(0, 7)}. <Link href={href(direction, state, undefined, '')} className="inline-block py-2 text-gold-text underline">Rimuovi il filtro mese</Link></p>}
       <p className="text-2xs text-text-secondary">La base consolidata comprende solo quote di movimenti bancari reali attribuibili alle fatture selezionate. Le date sono quelle della banca, anche successive all’emissione; note di credito e rimborsi mantengono il proprio verso.</p>
-      {data.bankDocuments ? <LabChart chartId="analisi" key={`incassi-${direction}-${state}-${query}-${period?.key ?? ''}-${documentMonth ?? ''}-${focused?.id ?? ''}`} title="Quote fatture passate in banca" note="Solo quote attribuite a movimenti reali EUR, per mese bancario. Non è il fatturato emesso né l’intero flusso del conto. Una quota cumulativa non viene contata per intero su ogni fattura." context={`Fatture ${direction} nella selezione · osservazione ${today}`} initialType="line" series={[{ key: 'incoming', label: 'Entrate bancarie attribuite' }, { key: 'outgoing', label: 'Uscite bancarie attribuite' }]} rows={bankCash?.rows ?? []} /> : <p role="alert" className="rounded-xl bg-warning-dim p-3 text-sm text-warning">Raccordi non disponibili: dati bancari attribuiti n/d. Non significa che non siano passati incassi o pagamenti.</p>}
+      {data.bankDocuments ? <LabChart chartId="analisi" key={`incassi-${direction}-${state}-${query}-${period?.key ?? ''}-${documentMonth ?? ''}-${focused?.id ?? ''}`} title="Quote fatture passate in banca" note="Solo quote attribuite a movimenti reali EUR, per mese bancario. Non è il fatturato emesso né l’intero flusso del conto. Una quota cumulativa non viene contata per intero su ogni fattura." context={`Fatture emesse e ricevute nella selezione · osservazione ${today}`} initialType="line" series={[{ key: 'incoming', label: 'Entrate bancarie attribuite' }, { key: 'outgoing', label: 'Uscite bancarie attribuite' }]} rows={bankCashBoth?.rows ?? []} /> : <p role="alert" className="rounded-xl bg-warning-dim p-3 text-sm text-warning">Raccordi non disponibili: dati bancari attribuiti n/d. Non significa che non siano passati incassi o pagamenti.</p>}
       <details className="rounded-xl border border-border p-4"><summary className="cursor-pointer py-1 text-sm text-gold-text">Registro documenti · importi emessi/ricevuti, non consolidato bancario</summary><div className="mt-3"><LabChart chartId="documenti-emessi" key={`fatture-${direction}-${state}-${query}-${period?.key ?? ''}-${documentMonth ?? ''}-${focused?.id ?? ''}`} title="Documenti per mese di emissione" note="Imponibili EUR con segno delle note, dai documenti nella selezione. Zero indica nessun documento selezionato nel mese intermedio; non è prova di assenza di ricavi. Non rappresenta incassi o residui. Apri un mese per vedere le fatture." context={`Registro ${direction} · ${period?.key ?? 'storico selezionato'} · osservazione ${today}`} initialType="line" series={[{ key: 'documents', label: direction === 'emessa' ? 'Emesso netto · registro documenti' : 'Ricevuto netto · registro documenti' }]} rows={invoiceMonthlyChart(visible.map(r => r.i), direction, href(direction, state))} /></div></details>
       <ul id="dati-prove" className="space-y-3 scroll-mt-6">
         {visible.map(({ i, evidence, bankProof }) => {
           const notes = (i.rectifiedBy ?? []).map(id => data.invoices.find(x => x.id === id)).filter(x => x != null)
           const parent = i.rectifiesId ? data.invoices.find(x => x.id === i.rectifiesId) : undefined
-          const candidates = suggestions?.proposals.get(i.id) ?? []
+          const candidates = covered(i.id) ? [] : (suggestions?.proposals.get(i.id) ?? []).filter(c => !taken(c.item.id))
           const kind = i.docType === 'RICEVUTA_OCCASIONALE' ? 'Ricevuta occasionale' : isCreditNote(i.docType) ? 'Nota di credito' : isDebitNote(i.docType) ? 'Nota di debito' : 'Fattura'
           return <LabRecordScope key={i.id} anchor={`fattura-${i.id}`}><li id={`fattura-${i.id}`} className="bg-surface border border-border rounded-2xl p-4 space-y-3">
             <div className="flex flex-col gap-2 sm:flex-row sm:justify-between sm:gap-3">
