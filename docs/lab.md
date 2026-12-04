@@ -1,5 +1,13 @@
 # Laboratorio (`/lab`, §474-§500)
 
+## Esporta per il commercialista (§557) — 4 dicembre 2026
+
+Bottone in `/lab/raccordi`: scarica `raccordi-twobee-AAAA-MM-GG.xlsx` (GET `/api/lab/raccordi/export`, stesso permesso del Lab, solo lettura). Quattro fogli: **Leggimi** (cosa c'è e cosa no), **Movimenti → documenti** (ogni movimento di banca con fatture, buste paga, F24 o compensi a cui è collegato; la parte senza documento è «Quota non attribuita»), **Fatture → pagamenti** (stato: raccordata, pagata fuori banca, annullata da nota di credito, da incassare/da pagare, importo zero; date dei pagamenti; canale SdI), **Eccezioni** (pagate fuori banca, annullate, escluse, movimenti nascosti, con il motivo).
+
+Il registro vale solo con le testate `active`: un raccordo annullato non compare. Le fatture estere (Meta, OpenAI, Anthropic, Slack…) non passano dallo SdI e sono marcate così; per le altre ci sono nome file SdI, progressivo d'invio e codice destinatario dove li abbiamo. **L'«Identificativo SdI» numerico non sta nell'XML**: si legge dal portale Fatture e Corrispettivi. Non c'è il periodo di competenza né il costo del personale a persona. Il file contiene nomi e importi di persone.
+
+Il file è un `.xlsx` scritto a mano con `yazl` (già dipendenza, `lib/xlsx-min.ts`): niente libreria nuova, stringhe inline (un testo che comincia con `=` resta testo). Costruzione dei fogli in `lib/lab-export-commercialista.ts` (pura). Gate: `npx tsx lib/lab-export-commercialista.check.ts`. Non provato su un database di produzione: la route legge le stesse tabelle del Lab e risponde 503 se una non c'è (per esempio il registro raccordi non attivo).
+
 ## Raccordi su addebiti con righe costo, e lettura AI senza parser nativo — 19 novembre 2026
 
 **Righe costo (migration 283).** Gli addebiti Meta di luglio-agosto hanno `cost_line_id` e quote su righe costo senza fattura propria. La 281 li rifiutava; la 283 li accetta nel raccordo documentale (`costLineOnlyMovement`, `lib/lab-matching.ts`, scritta anche nella RPC: le due devono dire la stessa cosa). Restano bloccati ricavi, compensi, F24, cedolini, fatture risorse e righe che puntano già a una fattura.

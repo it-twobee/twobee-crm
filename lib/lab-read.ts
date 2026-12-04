@@ -9,7 +9,7 @@ type LabTable = 'bank_accounts' | 'bank_transactions' | 'invoices' | 'payment_al
   | 'payslips' | 'bank_tx_payslips' | 'personal_documents' | 'economics_documents'
   | 'f24_documents' | 'f24_lines' | 'vat_settlements'
   | 'pl_config' | 'pl_partners' | 'pl_payouts' | 'bank_tx_lines'
-  | 'bank_invoice_reconciliations' | 'bank_invoice_reconciliation_items' | 'bank_invoice_reconciliation_events'
+  | 'bank_invoice_reconciliations' | 'bank_invoice_reconciliation_items' | 'bank_invoice_reconciliation_events' | 'invoice_bank_marks'
 
 export async function readLabRows(table: LabTable, columns: string, today: string): Promise<Record<string, unknown>[]> {
   await requireLabAdmin()
@@ -17,7 +17,7 @@ export async function readLabRows(table: LabTable, columns: string, today: strin
   const rows: Record<string, unknown>[] = []
   let expected: number | null = null
   const keys = table === 'revenue_stream_projects' ? ['stream_id', 'project_id']
-    : table === 'bank_tx_payslips' ? ['tx_id', 'payslip_id'] : table === 'hr_payroll_params' ? ['year'] : ['id']
+    : table === 'bank_tx_payslips' ? ['tx_id', 'payslip_id'] : table === 'invoice_bank_marks' ? ['invoice_id'] : table === 'hr_payroll_params' ? ['year'] : ['id']
   for (let offset = 0; ; offset += 500) {
     let query = sb.from(table).select(columns, { count: 'exact' })
     for (const key of keys) query = query.order(key)
