@@ -1,4 +1,4 @@
-import { EXPORT_NOTES, buildCommercialistaExport, invoiceState, sdiChannel, type ExportSource } from './lab-export-commercialista'
+import { buildCommercialistaExport, exportNotes, invoiceState, resolveExportPeriod, sdiChannel, type ExportSource } from './lab-export-commercialista'
 import { xlsxBytes } from './xlsx-min'
 
 let fail = 0
@@ -59,8 +59,25 @@ is('il nome file SdI solo dove c’è l’XML', [invoices.rows.find(r => r[2] ==
 is('conteggio dei canali', counts['SdI'], 8)
 is('eccezioni: fuori banca, esclusa, annullata, nascosto, senza riscontro', exceptions.rows.map(r => r[0]), ['Annullata da nota di credito', 'Esclusa dai conti', 'Pagata fuori banca', 'Movimento senza riscontro necessario', 'Movimento nascosto'])
 
+/* il periodo */
+const R = (o: Parameters<typeof resolveExportPeriod>[0]) => resolveExportPeriod(o, '2026-12-04')
+const range = (o: Parameters<typeof resolveExportPeriod>[0]) => { const p = R(o); return typeof p === 'object' && p ? [p.from, p.to, p.slug] : p }
+is('trimestri', [1, 2, 3, 4].map(n => range({ periodo: `t${n}`, anno: '2026' })),
+  [['2026-01-01', '2026-03-31', '2026-T1'], ['2026-04-01', '2026-06-30', '2026-T2'], ['2026-07-01', '2026-09-30', '2026-T3'], ['2026-10-01', '2026-12-31', '2026-T4']])
+is('anno intero', range({ periodo: 'anno', anno: '2025' }), ['2025-01-01', '2025-12-31', '2025'])
+is('date personalizzate', range({ periodo: 'personalizzato', da: '2026-05-10', al: '2026-06-20' }), ['2026-05-10', '2026-06-20', '2026-05-10_2026-06-20'])
+is('senza periodo o «tutto»: tutto l’archivio', [R({}), R({ periodo: 'tutto' })], [null, null])
+is('periodi sbagliati', [R({ periodo: 'anno', anno: '2019' }), R({ periodo: 'anno', anno: '2027' }), R({ periodo: 't9', anno: '2026' }), R({ periodo: 'anno', anno: 'x' })], ['Anno non valido.', 'Anno non valido.', 'Periodo non valido.', 'Anno non valido.'])
+is('date sbagliate', [R({ periodo: 'personalizzato', da: '2026-06-20', al: '2026-06-10' }), R({ periodo: 'personalizzato', da: '2026-02-30', al: '2026-06-10' }), R({ periodo: 'personalizzato', da: '2026-01-01', al: '2026-12-05' }), R({ periodo: 'personalizzato', da: '2020-01-01', al: '2026-12-01' }), R({ periodo: 'personalizzato' })],
+  ['La data di inizio è dopo quella di fine.', 'Indica la data di inizio e di fine.', 'La data di fine è nel futuro.', 'Il periodo non può superare cinque anni.', 'Indica la data di inizio e di fine.'])
+const giorno = buildCommercialistaExport(src, { from: '2026-06-19', to: '2026-06-19', label: 'x', slug: 'x' })
+is('nel periodo: solo i movimenti di quel giorno', Array.from(new Set(giorno.sheets[0].rows.map(r => r[0]))), ['2026-06-19'])
+is('nel periodo: fatture emesse o pagate in quel giorno', giorno.sheets[1].rows.map(r => r[2]).sort(), ['01', '3/2026'])
+is('una data senza nulla: fogli vuoti ma con le intestazioni', buildCommercialistaExport(src, { from: '2030-01-01', to: '2030-01-02', label: 'x', slug: 'x' }).sheets.map(s => s.rows.length), [0, 0, 0])
+is('il Leggimi dice il periodo', exportNotes({ from: '2026-07-01', to: '2026-09-30', label: '3° trimestre (luglio–settembre) 2026', slug: 'x' })[1].startsWith('Periodo: 3° trimestre'), true)
+
 ;(async () => {
-  const bytes = await xlsxBytes([...EXPORT_NOTES, '=SOMMA(A1)'], [...sheets, { name: 'Prova', columns: [{ title: 'Data', kind: 'date' }, { title: 'Testo' }, { title: 'Euro', kind: 'money' }], rows: [['2026-06-19', '=cmd|calc', 12.5], ['non una data', '<a&b>', null]] }])
+  const bytes = await xlsxBytes([...exportNotes(), '=SOMMA(A1)'], [...sheets, { name: 'Prova', columns: [{ title: 'Data', kind: 'date' }, { title: 'Testo' }, { title: 'Euro', kind: 'money' }], rows: [['2026-06-19', '=cmd|calc', 12.5], ['non una data', '<a&b>', null]] }])
   const names = ['[Content_Types].xml', 'xl/workbook.xml', 'xl/styles.xml', 'xl/worksheets/sheet1.xml', 'xl/worksheets/sheet5.xml']
   const text = bytes.toString('latin1')
   if (process.env.XLSX_OUT) (await import('node:fs')).writeFileSync(process.env.XLSX_OUT, bytes)
