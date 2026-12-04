@@ -16,6 +16,7 @@ const is = (label: string, got: unknown, want: unknown) => {
 const rifiuta = (v: string) => { try { linkCanva(v); return false } catch { return true } }
 
 is('Canva valido', linkCanva(' https://www.canva.com/design/ABC/view '), 'https://www.canva.com/design/ABC/view')
+is('Canva con la lingua: si toglie', linkCanva('https://www.canva.com/it_it/design/ABC/edit?utm=1'), 'https://www.canva.com/design/ABC/edit?utm=1')
 for (const v of ['http://www.canva.com/design/A', 'https://canva.com.evil.it/design/A', 'https://evilcanva.com/design/A',
   'https://u:p@www.canva.com/design/A', 'https://www.canva.com:8443/design/A', 'https://www.canva.com/brand/A', 'javascript:alert(1)', '']) {
   is(`rifiutato: ${v || '(vuoto)'}`, rifiuta(v), true)

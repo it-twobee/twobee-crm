@@ -31,15 +31,34 @@ export const PED_DA_FARE: readonly PedStato[] = ['da_caricare', 'bozza', 'modifi
 export const PDF_MAX_BYTES = 25 * 1024 * 1024
 export const NOTE_MAX = 2000
 
-/** solo il progetto su canva.com: un dominio che gli somiglia è il trucco più vecchio */
+/** solo il progetto su canva.com: un dominio che gli somiglia è il trucco più vecchio.
+ *  Il prefisso di lingua (`/it_it/design/…`) si toglie: il database vuole `/design/…`. */
 export function linkCanva(valore: unknown): string {
   let u: URL
   try { u = new URL(String(valore ?? '').trim()) } catch { throw new Error('Inserisci il link HTTPS del PED su Canva.') }
+  const percorso = u.pathname.replace(/^\/[a-z]{2}_[a-z]{2}(?=\/)/i, '')
   if (u.protocol !== 'https:' || u.username || u.password || u.port || !['canva.com', 'www.canva.com'].includes(u.hostname)
-    || !/^\/design\/[^/]+/.test(u.pathname) || u.href.length > 2000) {
+    || !/^\/design\/[^/]+/.test(percorso) || u.href.length > 2000) {
     throw new Error('Usa un link al progetto su https://www.canva.com/design/…')
   }
+  u.pathname = percorso
   return u.href
+}
+
+/** i link brevi di Canva (`canva.link/…`, `canva.com/d/…`) rimandano al progetto: si seguono a mano, solo fra host di Canva */
+const HOST_CANVA = ['canva.com', 'www.canva.com', 'canva.link']
+export async function risolviCanva(valore: unknown): Promise<string> {
+  let u: URL
+  try { u = new URL(String(valore ?? '').trim()) } catch { return linkCanva(valore) }
+  const breve = (x: URL) => x.hostname === 'canva.link' || /^\/d\//.test(x.pathname)
+  for (let i = 0; i < 4 && u.protocol === 'https:' && !u.username && !u.password && !u.port && HOST_CANVA.includes(u.hostname) && breve(u); i++) {
+    let r: Response
+    try { r = await fetch(u.href, { redirect: 'manual', signal: AbortSignal.timeout(5000) }) } catch { throw new Error('Non riesco ad aprire il link Canva: incolla quello del progetto (…/design/…).') }
+    const dove = r.headers.get('location')
+    if (!dove) break
+    try { u = new URL(dove, u) } catch { break }
+  }
+  return linkCanva(u.href)
 }
 
 /** il motivo per cui un PDF non si accetta, o `null`. `testa` sono i primi byte veri */

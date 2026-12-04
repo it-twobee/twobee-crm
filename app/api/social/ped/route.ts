@@ -4,7 +4,7 @@ import { requireCliente, caricaSocial } from '@/lib/social-ped-server'
 import { createActorClient } from '@/lib/supabase/admin'
 import { buildObjectKey, deleteObject, isStorageConfigured, putObject } from '@/lib/storage/s3'
 import { isStorageUuid } from '@/lib/storage/access'
-import { NOTE_MAX, PDF_MAX_BYTES, giornoValido, linkCanva, meseValido, rifiutaPdf } from '@/lib/social-ped'
+import { NOTE_MAX, PDF_MAX_BYTES, giornoValido, meseValido, rifiutaPdf, risolviCanva } from '@/lib/social-ped'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -42,7 +42,7 @@ export async function POST(req: Request) {
   let canva: string | null = null, chiave: string | null = null, nome: string | null = null, size: number | null = null, sha: string | null = null
 
   if (tipo === 'canva') {
-    try { canva = linkCanva(campo('canva')) } catch (e) { return no((e as Error).message) }
+    try { canva = await risolviCanva(campo('canva')) } catch (e) { return no((e as Error).message) }
   } else if (tipo === 'pdf') {
     const file = form.get('pdf')
     if (!(file instanceof File)) return no('Seleziona il PDF del PED.')
