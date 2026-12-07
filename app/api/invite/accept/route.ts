@@ -1,9 +1,10 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { coarseRole, isSalesOnly } from '@/lib/permissions'
 import { NextResponse } from 'next/server'
+import { emailValida, isLinkLibero } from '@/lib/sales-link-libero'
 
 export async function POST(request: Request) {
-  const { token, fullName, password } = await request.json()
+  const { token, fullName, password, email: emailScritta } = await request.json()
 
   if (!token || !fullName || !password) {
     return NextResponse.json({ error: 'Dati mancanti' }, { status: 400 })
@@ -33,9 +34,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invito scaduto' }, { status: 410 })
   }
 
+  // il link libero non ha un'email: la scrive chi si registra
+  const libero = isLinkLibero(invite.email)
+  const email: string = libero ? String(emailScritta ?? '').trim().toLowerCase() : invite.email
+  if (libero && !emailValida(email)) return NextResponse.json({ error: 'Scrivi un indirizzo email valido' }, { status: 400 })
+
   // Controlla se l'utente esiste già in auth
   const { data: existingUsers } = await supabase.auth.admin.listUsers()
-  const existingUser = existingUsers?.users?.find(u => u.email === invite.email)
+  const existingUser = existingUsers?.users?.find(u => u.email?.toLowerCase() === email.toLowerCase())
 
   if (existingUser) {
     return NextResponse.json({ error: 'Un account con questa email esiste già. Accedi dalla pagina di login.' }, { status: 409 })
@@ -43,7 +49,7 @@ export async function POST(request: Request) {
 
   // Crea utente in Supabase Auth
   const { data: authData, error: authError } = await supabase.auth.admin.createUser({
-    email: invite.email,
+    email,
     password,
     email_confirm: true,
     user_metadata: {
@@ -64,7 +70,7 @@ export async function POST(request: Request) {
   // Aggiorna profilo (il trigger handle_new_user dovrebbe già averlo creato)
   const { error: erroreProfilo } = await supabase.from('profiles').upsert({
     id: authData.user.id,
-    email: invite.email,
+    email,
     full_name: fullName,
     role,
     app_role: invite.app_role,
@@ -101,7 +107,7 @@ export async function POST(request: Request) {
       if (dest.length) {
         const { error } = await supabase.from('notifications').insert(dest.map(id => ({
           user_id: id, profile_id: id, type: 'task_assigned',
-          title: 'Nuova richiesta di accesso alle Vendite', body: `${String(fullName).trim().slice(0, 80)} · ${invite.email}`, link: '/vendite/inviti',
+          title: 'Nuova richiesta di accesso alle Vendite', body: `${String(fullName).trim().slice(0, 80)} · ${email}`, link: '/vendite/inviti',
         })))
         if (error) console.error('Invito commerciale: notifica non mandata', error.message)
       }
@@ -111,6 +117,7 @@ export async function POST(request: Request) {
   // Segna invito come accettato. Per le vendite la riga resta finché l'admin non approva o rifiuta
   await supabase.from('invitations').update({
     accepted_at: new Date().toISOString(),
+    ...(libero ? { email } : {}),
   }).eq('id', invite.id)
 
   return NextResponse.json({ success: true, inAttesa: isSalesOnly(invite.app_role) })

@@ -1,5 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
+import { isLinkLibero } from '@/lib/sales-link-libero'
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
@@ -29,7 +30,8 @@ export async function GET(request: Request) {
   }
 
   return NextResponse.json({
-    email: invite.email,
+    email: isLinkLibero(invite.email) ? '' : invite.email,
+    libero: isLinkLibero(invite.email),
     app_role: invite.app_role,
     area: invite.area,
     job_title: invite.job_title,

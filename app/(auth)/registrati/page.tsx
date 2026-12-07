@@ -10,6 +10,7 @@ import { sezioneUnica } from '@/lib/permissions'
 
 interface InviteData {
   email: string
+  libero?: boolean
   app_role: string
   area: string | null
   job_title: string | null
@@ -31,6 +32,7 @@ function RegistratiForm() {
   const [step, setStep] = useState<'loading' | 'form' | 'done' | 'attesa' | 'error' | 'expired'>('loading')
   const [invite, setInvite] = useState<InviteData | null>(null)
   const [fullName, setFullName] = useState('')
+  const [emailScritta, setEmailScritta] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [saving, setSaving] = useState(false)
@@ -66,7 +68,7 @@ function RegistratiForm() {
     const res = await fetch('/api/invite/accept', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token, fullName: fullName.trim(), password }),
+      body: JSON.stringify({ token, fullName: fullName.trim(), password, email: emailScritta.trim() }),
     })
 
     if (!res.ok) {
@@ -82,7 +84,7 @@ function RegistratiForm() {
 
     const supabase = createClient()
     const { error: signInError } = await supabase.auth.signInWithPassword({
-      email: invite.email,
+      email: invite.libero ? emailScritta.trim() : invite.email,
       password,
     })
 
@@ -180,9 +182,14 @@ function RegistratiForm() {
               <label className="block text-sm text-overlay/40 mb-1.5">Email</label>
               <input
                 type="email"
-                value={invite?.email ?? ''}
-                disabled
-                className="w-full bg-overlay/[0.03] border border-overlay/[0.08] rounded-xl px-4 py-3 text-sm text-overlay/50 cursor-not-allowed"
+                value={invite?.libero ? emailScritta : invite?.email ?? ''}
+                onChange={e => setEmailScritta(e.target.value)}
+                disabled={!invite?.libero}
+                required={!!invite?.libero}
+                placeholder={invite?.libero ? 'nome@azienda.it' : undefined}
+                className={invite?.libero
+                  ? 'w-full bg-overlay/[0.03] border border-overlay/[0.08] rounded-xl px-4 py-3 text-sm text-text-primary placeholder-overlay/20 focus:outline-none focus:border-gold/40 transition-colors'
+                  : 'w-full bg-overlay/[0.03] border border-overlay/[0.08] rounded-xl px-4 py-3 text-sm text-overlay/50 cursor-not-allowed'}
               />
             </div>
 

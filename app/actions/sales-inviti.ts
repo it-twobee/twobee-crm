@@ -4,6 +4,8 @@ import { revalidatePath } from 'next/cache'
 import { createActorClient, createAdminClient } from '@/lib/supabase/admin'
 import { requireSalesInvite } from '@/lib/sales-guard'
 import { uuid } from '@/lib/sales'
+import { randomBytes } from 'crypto'
+import { emailSegnaposto } from '@/lib/sales-link-libero'
 
 /**
  * §505 — l'invito alla sola sezione commerciale. Il ruolo è scritto qui e non
@@ -26,6 +28,18 @@ export async function invitaCommerciale(email: string, vedeTutti: boolean): Prom
   if (error || !data) {
     throw new Error(['42703', 'PGRST204'].includes(error?.code ?? '') ? 'Inviti da attivare: manca la migration sul database' : 'Invito non creato')
   }
+  revalidatePath('/impostazioni/commerciale')
+  revalidatePath('/vendite/inviti')
+  return { token: data.token as string }
+}
+
+/** un link da mandare a chiunque: l'email la scrive chi lo apre, e l'accesso lo approva un admin */
+export async function creaLinkLibero(vedeTutti: boolean): Promise<{ token: string }> {
+  const { actor } = await requireSalesInvite()
+  const { data, error } = await createActorClient(actor).from('invitations')
+    .insert({ email: emailSegnaposto(randomBytes(6).toString('hex')), app_role: 'commerciale', invited_by: actor, vede_tutti_lead: vedeTutti === true })
+    .select('token').single()
+  if (error || !data) throw new Error(['42703', 'PGRST204'].includes(error?.code ?? '') ? 'Inviti da attivare: manca la migration sul database' : 'Link non creato')
   revalidatePath('/impostazioni/commerciale')
   revalidatePath('/vendite/inviti')
   return { token: data.token as string }

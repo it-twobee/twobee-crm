@@ -2,9 +2,10 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Check, Copy, Loader2, Trash2, UserPlus, X } from 'lucide-react'
+import { Check, Copy, Link2, Loader2, Trash2, UserPlus, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { approvaCommerciale, invitaCommerciale, revocaInvitoCommerciale, rifiutaCommerciale } from '@/app/actions/sales-inviti'
+import { isLinkLibero } from '@/lib/sales-link-libero'
+import { approvaCommerciale, creaLinkLibero, invitaCommerciale, revocaInvitoCommerciale, rifiutaCommerciale } from '@/app/actions/sales-inviti'
 
 export type InvitoAperto = { id: string; email: string; token: string; expires_at: string; vede_tutti_lead: boolean }
 
@@ -33,6 +34,9 @@ export function InvitiCommercialeClient({ inviti, richieste = [] }: { inviti: In
       } catch (err) { toast.error((err as Error).message) }
     })
   }
+  const linkLibero = () => start(async () => {
+    try { const { token } = await creaLinkLibero(tutti); await copia(token); router.refresh() } catch (err) { toast.error((err as Error).message) }
+  })
   const revoca = (id: string) => start(async () => {
     try { await revocaInvitoCommerciale(id); router.refresh() } catch (err) { toast.error((err as Error).message) }
   })
@@ -68,7 +72,7 @@ export function InvitiCommercialeClient({ inviti, richieste = [] }: { inviti: In
           <h2 className="text-lg font-black text-text-primary font-heading">Invita nella sezione Vendite</h2>
           <p className="text-xs text-text-secondary max-w-xl">
             Per chi deve usare solo il commerciale, con qualunque email. Entra in /vendite e non vede il resto
-            del gestionale. Chi ha già un account si abilita dall&apos;elenco qui sotto.
+            del gestionale. Scrivi l&apos;email, oppure crea un link da mandare a chiunque: l&apos;email la scrive chi lo apre e l&apos;accesso lo approvi tu. Chi ha già un account si abilita dall&apos;elenco qui sotto.
           </p>
         </div>
       </div>
@@ -84,6 +88,10 @@ export function InvitiCommercialeClient({ inviti, richieste = [] }: { inviti: In
         <button disabled={pending} className="flex items-center gap-2 bg-gold text-on-gold text-sm font-bold px-4 py-2 rounded-lg disabled:opacity-50">
           {pending && <Loader2 className="w-4 h-4 animate-spin" />}Crea invito
         </button>
+        <span className="text-xs text-text-tertiary">oppure</span>
+        <button type="button" onClick={linkLibero} disabled={pending} className="flex items-center gap-2 border border-border-interactive text-text-primary text-sm font-bold px-4 py-2 rounded-lg disabled:opacity-50">
+          <Link2 className="w-4 h-4" />Crea link di invito
+        </button>
       </form>
       {inviti.length > 0 && (
         <ul className="bg-surface border border-border rounded-2xl divide-y divide-border">
@@ -91,17 +99,17 @@ export function InvitiCommercialeClient({ inviti, richieste = [] }: { inviti: In
             const scaduto = Date.parse(i.expires_at) < Date.now()
             return (
               <li key={i.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-xs">
-                <span className="flex-1 min-w-0 truncate text-text-primary font-medium">{i.email}</span>
+                <span className="flex-1 min-w-0 truncate text-text-primary font-medium">{isLinkLibero(i.email) ? 'Link senza email · la scrive chi lo apre' : i.email}</span>
                 <span className="text-text-secondary">{i.vede_tutti_lead ? 'Tutta la pipeline' : 'Solo i suoi'}</span>
                 <span className={scaduto ? 'text-warning' : 'text-text-tertiary'}>
                   {scaduto ? 'Scaduto' : `Scade il ${new Date(i.expires_at).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome' })}`}
                 </span>
                 {!scaduto && (
-                  <button onClick={() => copia(i.token)} aria-label={`Copia il link per ${i.email}`} className="p-1.5 text-text-secondary hover:text-text-primary">
+                  <button onClick={() => copia(i.token)} aria-label={`Copia il link per ${isLinkLibero(i.email) ? 'questo invito' : i.email}`} className="p-1.5 text-text-secondary hover:text-text-primary">
                     <Copy className="w-4 h-4" />
                   </button>
                 )}
-                <button onClick={() => revoca(i.id)} disabled={pending} aria-label={`Revoca l’invito a ${i.email}`} className="p-1.5 text-error disabled:opacity-40">
+                <button onClick={() => revoca(i.id)} disabled={pending} aria-label={`Revoca l’invito a ${isLinkLibero(i.email) ? 'questo link' : i.email}`} className="p-1.5 text-error disabled:opacity-40">
                   <Trash2 className="w-4 h-4" />
                 </button>
               </li>
