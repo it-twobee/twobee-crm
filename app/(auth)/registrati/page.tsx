@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, Suspense } from 'react'
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { toast } from 'sonner'
@@ -21,6 +22,14 @@ export default function RegistratiPage() {
     <Suspense fallback={<div className="min-h-screen bg-background" />}>
       <RegistratiForm />
     </Suspense>
+  )
+}
+
+function Accedi() {
+  return (
+    <Link href="/login" className="mt-6 inline-block rounded-xl bg-gold px-6 py-3 text-sm font-bold text-on-gold hover:brightness-110">
+      Accedi
+    </Link>
   )
 }
 
@@ -45,6 +54,14 @@ function RegistratiForm() {
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
         if (body.expired) { setStep('expired'); return }
+        // link già usato, riaperto da chi è già dentro una sezione sola: lo si porta lì
+        const supabase = createClient()
+        const { data: { user } } = await supabase.auth.getUser()
+        if (user) {
+          const { data: p } = await supabase.from('profiles').select('app_role, is_active').eq('id', user.id).maybeSingle()
+          const sezione = p && p.is_active !== false ? sezioneUnica(p.app_role) : null
+          if (sezione) { router.replace(sezione); return }
+        }
         setStep('error')
         return
       }
@@ -53,7 +70,7 @@ function RegistratiForm() {
       setStep('form')
     }
     load()
-  }, [token])
+  }, [token, router])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -125,7 +142,8 @@ function RegistratiForm() {
       <div className="text-center max-w-sm">
         <AlertCircle className="w-12 h-12 text-error mx-auto mb-4" />
         <h1 className="text-2xl font-black text-text-primary mb-2">Link non valido</h1>
-        <p className="text-overlay/40 text-sm">Il link di registrazione non è valido o è già stato usato.</p>
+        <p className="text-overlay/40 text-sm">Il link di registrazione non è valido o è già stato usato. Se ti sei già registrato, entra con la tua email e password.</p>
+        <Accedi />
       </div>
     </div>
   )
@@ -136,6 +154,7 @@ function RegistratiForm() {
         <CheckCircle2 className="w-12 h-12 text-success mx-auto mb-4" />
         <h1 className="text-2xl font-black text-text-primary mb-2">Richiesta inviata</h1>
         <p className="text-text-secondary text-sm">Il tuo account è stato creato. Potrai entrare appena un amministratore di TwoBee avrà approvato l&apos;accesso: ti basterà accedere dalla pagina di login.</p>
+        <Accedi />
       </div>
     </div>
   )
