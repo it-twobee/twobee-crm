@@ -98,18 +98,20 @@ const nuovo = (date: string, startTime = '09:00', endTime = '10:00'): EventForm 
   addMeet: false, meetLink: null, attendeeIds: [], attendeeEmails: [], privato: false,
 })
 
-export function CalendarioClient({ isGoogleConnected, localMeetings = [], profiles = [], currentUserId, base = '' }: {
+export function CalendarioClient({ isGoogleConnected, localMeetings = [], profiles = [], currentUserId, base = '', sempreInclusi = [] }: {
   isGoogleConnected: boolean
   localMeetings: LocalMeeting[]
   profiles: Persona[]
   currentUserId: string
   /** '' nel portale admin, '/workspace' nel workspace: dove portano task e milestone */
   base?: string
+  /** persone sempre attive all'apertura (Vendite: i due ospiti dell'audit) */
+  sempreInclusi?: string[]
 }) {
   const [giorno, setGiorno] = useState(oggiRoma())
   const [vista, setVista] = useState<Vista>('settimana')
   const [periodo, setPeriodo] = useState({ dal: oggiRoma(), al: giornoDopo(oggiRoma(), 30) })
-  const [persone, setPersone] = useState<string[]>([currentUserId])
+  const [persone, setPersone] = useState<string[]>(Array.from(new Set([currentUserId, ...sempreInclusi])))
   const [filtri, setFiltri] = useState<Set<string>>(new Set(['eventi', 'assenze', 'milestone']))
   const [cerca, setCerca] = useState('')
   const [google, setGoogle] = useState<GoogleEvent[]>([])
@@ -126,11 +128,11 @@ export function CalendarioClient({ isGoogleConnected, localMeetings = [], profil
     try {
       const m = JSON.parse(window.localStorage.getItem(MEMORIA) ?? '{}') as { persone?: string[]; filtri?: string[]; vista?: Vista }
       const valide = new Set(profiles.map(p => p.id))
-      if (m.persone?.length) setPersone(Array.from(new Set([currentUserId, ...m.persone.filter(p => valide.has(p))])))
+      if (m.persone?.length) setPersone(Array.from(new Set([currentUserId, ...sempreInclusi, ...m.persone.filter(p => valide.has(p))])))
       if (m.filtri) setFiltri(new Set(m.filtri.filter(f => FILTRI.some(x => x.chiave === f))))
       if (m.vista && ['giorno', 'settimana', 'mese', 'anno', 'periodo'].includes(m.vista)) setVista(m.vista)
     } catch { /* senza memoria si parte dal default */ }
-  }, [profiles, currentUserId])
+  }, [profiles, currentUserId, sempreInclusi])
   useEffect(() => {
     try { window.localStorage.setItem(MEMORIA, JSON.stringify({ persone, filtri: Array.from(filtri), vista })) } catch { /* pazienza */ }
   }, [persone, filtri, vista])

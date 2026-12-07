@@ -33,6 +33,7 @@ export async function PaginaCalendarioSolo({ base }: { base: '/smm' | '/vendite'
       profiles={persone}
       currentUserId={me.id}
       base={base}
+      sempreInclusi={base === '/vendite' ? persone.filter(p => p.id !== me.id).map(p => p.id) : []}
     />
   )
 }
