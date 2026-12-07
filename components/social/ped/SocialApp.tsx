@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Archive, RefreshCw, ListTodo, ListChecks, CalendarClock, Compass, LayoutDashboard, MessageSquare, Users, FileText } from 'lucide-react'
+import { Archive, RefreshCw, ListChecks, CalendarClock, Compass, LayoutDashboard, MessageSquare, Users, FileText } from 'lucide-react'
 import { meseValido } from '@/lib/social-ped'
 import type { DatiSocial } from '@/lib/social-ped-types'
 import { ListaPed, Panoramica } from './VistePed'
@@ -10,14 +10,14 @@ import { VistaFeedback } from './FeedbackPed'
 import { Calendario } from './Calendario'
 import { Clienti } from './VisteClienti'
 import { Direzione } from './Direzione'
-import { Lavori } from './Lavori'
+import { LeMieAttivita } from './Lavori'
 import { Ciclo } from './Ciclo'
 import { PedScheda } from './PedScheda'
 import { SoloTu } from '@/components/shared/SoloTu'
 
 /* §516 — Panoramica, poi il PED: è la sezione principale */
 const VISTE = [
-  ['panoramica', 'Panoramica', LayoutDashboard], ['ped', 'PED', FileText], ['lavori', 'Lavori', ListTodo], ['attivita', 'Le mie attività', ListChecks], ['clienti', 'Clienti', Users],
+  ['panoramica', 'Panoramica', LayoutDashboard], ['ped', 'PED', FileText], ['attivita', 'Le mie attività', ListChecks], ['clienti', 'Clienti', Users],
   ['feedback', 'Feedback', MessageSquare], ['direzione', 'Direzione', Compass], ['ciclo', 'Ciclo', RefreshCw], ['calendario', 'Calendario', CalendarClock],
 ] as const
 /** ancora in prova: le vede solo il super admin */
@@ -35,6 +35,8 @@ export type Navigazione = Stato & { base: BaseSocial; imposta: (s: Partial<Stato
 export function SocialApp({ dati, base, iniziale }: { dati: DatiSocial; base: BaseSocial; iniziale: Partial<Stato> }) {
   const [stato, setStato] = useState<Stato>(() => ({
     ...(Object.fromEntries(CHIAVI.map(k => [k, iniziale[k] ?? ''])) as Stato),
+    // il vecchio indirizzo di Lavori apre Le mie attività
+    vista: iniziale.vista === 'lavori' ? 'attivita' : iniziale.vista ?? '',
     mese: meseValido(iniziale.mese) ? iniziale.mese : dati.oggi.slice(0, 7),
   }))
   useEffect(() => {
@@ -72,8 +74,7 @@ export function SocialApp({ dati, base, iniziale }: { dati: DatiSocial; base: Ba
         <h1 className="sr-only">Social</h1>
         {vista === 'panoramica' && <Panoramica dati={dati} nav={nav} />}
         {vista === 'ped' && <ListaPed dati={dati} nav={nav} />}
-        {vista === 'lavori' && <Lavori dati={dati} base={base} />}
-        {vista === 'attivita' && <Lavori dati={dati} base={base} modo="miei" />}
+        {vista === 'attivita' && <LeMieAttivita dati={dati} />}
         {vista === 'clienti' && <Clienti dati={dati} nav={nav} />}
         {vista === 'feedback' && <VistaFeedback dati={dati} nav={nav} />}
         {vista === 'direzione' && <Direzione dati={dati} nav={nav} />}
