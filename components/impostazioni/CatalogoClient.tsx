@@ -487,7 +487,6 @@ function NodeModal({
   const [priority, setPriority] = useState<Priority>(initial?.priority ?? 'media')
   const [visibility, setVisibility] = useState<Visibility>(initial?.visibility ?? 'internal')
   const [frequency, setFrequency] = useState<RecurrenceFrequency>(initial?.frequency ?? 'weekly')
-  const [hours, setHours] = useState<string>(initial?.estimated_hours != null ? String(initial.estimated_hours) : '')
   const [dueDays, setDueDays] = useState<string>(initial?.relative_due_days != null ? String(initial.relative_due_days) : '')
 
   const isRecurring = nodeType === 'recurring_task'
@@ -501,7 +500,7 @@ function NodeModal({
       base.suggested_owner_role = ownerRole || null
       if (isWorkstream) base.workstream_type = wsType
       if (isMilestone) base.milestone_type = msType
-      if (isTaskish) { base.priority = priority; base.visibility = visibility; base.estimated_hours = hours ? Number(hours) : null }
+      if (isTaskish) { base.priority = priority; base.visibility = visibility }
       if (isRecurring) base.frequency = frequency
       if (isMilestone || isTaskish) base.relative_due_days = dueDays ? Number(dueDays) : null
       onSave(base)
@@ -519,7 +518,6 @@ function NodeModal({
         relative_due_days: dueDays ? Number(dueDays) : null,
         priority: isTaskish ? priority : null,
         visibility,
-        estimated_hours: hours ? Number(hours) : null,
       })
     }
   }
@@ -546,7 +544,7 @@ function NodeModal({
         </Field>
 
         {isWorkstream && (
-          <Field label="Tipo di workstream">
+          <Field label="Tipo di progetto">
             <select value={wsType} onChange={e => setWsType(e.target.value as WorkstreamType)}
               className="w-full bg-background border border-border-interactive rounded px-2 py-1.5 text-sm text-text-primary">
               <option value="project">Una tantum — arco di consegna con milestone</option>
@@ -593,10 +591,6 @@ function NodeModal({
 
         {isTaskish && (
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Ore stimate">
-              <input value={hours} onChange={e => setHours(e.target.value)} type="number" step="0.5"
-                className="w-full bg-background border border-border-interactive rounded px-2 py-1.5 text-sm text-text-primary" />
-            </Field>
             <Field label="Scadenza relativa (gg)">
               <input value={dueDays} onChange={e => setDueDays(e.target.value)} type="number"
                 className="w-full bg-background border border-border-interactive rounded px-2 py-1.5 text-sm text-text-primary" />

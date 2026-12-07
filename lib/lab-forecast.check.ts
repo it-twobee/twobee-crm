@@ -82,7 +82,7 @@ assert.equal(best.status, 'condizionata'); assert.equal(best.growth, 1); assert.
 assert.equal(searchCustomerMix({ complete: true, capacityGrowth: 0, capacityDigital: 0, evaluate: () => ({ minimum: -1, fixed: 0 }) }).status, 'insufficiente')
 assert.equal(forecastOptions({ growth: '99999', digital: '-1', capacitaGrowth: '' }).growth, 0)
 assert.equal(forecastOptions({ capacitaGrowth: '' }).capacityGrowth, null)
-for (const path of ['lib/lab-forecast-load.ts', 'app/(dashboard)/lab/previsionale/page.tsx']) {
+for (const path of ['lib/lab-forecast-load.ts', 'app/(dashboard)/economics/(lab)/previsionale/page.tsx']) {
   const source = readFileSync(path, 'utf8')
   assert.match(source, /await requireLabAdmin\(\)/)
   assert.doesNotMatch(source, /\.\s*(insert|update|upsert|delete|rpc)\s*\(/)

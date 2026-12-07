@@ -51,7 +51,7 @@ export async function createCatalogService(input: { area: ProjectArea; label: st
 export type TemplateDraftTask = {
   name: string; visibility: Visibility
   description?: string | null; priority?: string | null
-  estimated_hours?: number | null; suggested_owner_role?: string | null
+  suggested_owner_role?: string | null
   relative_due_days?: number | null
 }
 export type TemplateDraftMilestone = {
@@ -62,7 +62,7 @@ export type TemplateDraftMilestone = {
 }
 export type TemplateDraftRecurring = {
   name: string; frequency: string; priority: string | null
-  visibility: Visibility; estimated_hours: number | null
+  visibility: Visibility
   description?: string | null; suggested_owner_role?: string | null
 }
 export type TemplateDraftWorkstream = {
@@ -115,7 +115,7 @@ export async function saveWizardTemplate(input: {
         template_id: tpl.id, parent_id: wsNode.id, node_type: 'recurring_task', name: r.name,
         description: r.description?.trim() || null,
         frequency: r.frequency, priority: r.priority, visibility: r.visibility,
-        estimated_hours: r.estimated_hours, suggested_owner_role: r.suggested_owner_role ?? null,
+        suggested_owner_role: r.suggested_owner_role ?? null,
         sort_order: j * 10,
       })
       if (e2) throw new Error(e2.message)
@@ -142,7 +142,6 @@ export async function saveWizardTemplate(input: {
           template_id: tpl.id, parent_id: msNode.id, node_type: 'task', name: t.name,
           description: t.description?.trim() || null,
           visibility: t.visibility, priority: t.priority ?? null,
-          estimated_hours: t.estimated_hours ?? null,
           suggested_owner_role: t.suggested_owner_role ?? null,
           relative_due_days: t.relative_due_days ?? null,
           sort_order: k * 10,

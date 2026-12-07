@@ -20,9 +20,11 @@ import type { CampiCedolino, F24Letto } from '@/lib/pdf-paghe'
 const r2 = (n: number) => Math.round(n * 100) / 100
 
 function rev() {
+  revalidatePath('/economics/crediti-imposta')
+  revalidatePath('/economics/iva')
   revalidatePath('/economics/carica')
-  revalidatePath('/economics/personale')
-  revalidatePath('/economics/fiscale')
+  revalidatePath('/economics/risorse')
+  revalidatePath('/economics/risorse')
   revalidatePath('/economics/banca')
 }
 
@@ -65,7 +67,7 @@ export async function salvaCedolino(input: { personId: string; mese: string; cam
  * documento (§301), che si lega da sé al mese. **Non si segna versato**:
  * versato lo dice la banca (`pagaF24DaBanca`).
  */
-export async function salvaF24Letto(f: F24Letto): Promise<{ gia: boolean; id: string | null; pagato: boolean }> {
+export async function salvaF24Letto(f: F24Letto, pagatoCon: 'banca' | 'crediti' = 'banca'): Promise<{ gia: boolean; id: string | null; pagato: boolean }> {
   await requireAdmin()
   if (!f.scadenza) throw new Error('Il modello non dice la scadenza')
   if (!f.competenza) throw new Error('Il modello non dice il mese di riferimento')
@@ -76,7 +78,20 @@ export async function salvaF24Letto(f: F24Letto): Promise<{ gia: boolean; id: st
   const admin = createAdminClient()
   const { data: stessi } = await admin.from('f24_documents').select('id, total').eq('due_date', f.scadenza)
   const gia = ((stessi ?? []) as { id: string; total: number }[]).find(d => Math.abs(Number(d.total) - f.saldoFinale) < 0.01)
-  if (gia) return { gia: true, id: gia.id, pagato: false }
+  if (gia) {
+    /* già registrato: se lo si dichiara pagato con i crediti e non risulta ancora versato, si aggiorna il modello
+       esistente; se è già versato (in banca) non si cambia in silenzio il modo in cui è stato pagato */
+    if (pagatoCon === 'crediti') {
+      const { data: esistente } = await admin.from('f24_documents').select('paid_on').eq('id', gia.id).maybeSingle()
+      if (esistente && !(esistente as { paid_on: string | null }).paid_on) {
+        await admin.from('f24_documents').update({ paid_via: 'crediti', updated_at: new Date().toISOString() }).eq('id', gia.id)
+        await markPaid(gia.id, f.scadenza)
+        rev()
+        return { gia: true, id: gia.id, pagato: true }
+      }
+    }
+    return { gia: true, id: gia.id, pagato: false }
+  }
 
   const somma = (k: string[]) => r2(lines.filter(l => k.includes(l.kind)).reduce((s, l) => s + l.amount, 0))
   const ritenute = somma(['ritenute']), crediti = somma(['credito'])
@@ -85,6 +100,13 @@ export async function salvaF24Letto(f: F24Letto): Promise<{ gia: boolean; id: st
     erario_gross: ritenute, credit_offset: crediti, erario_balance: r2(ritenute - crediti),
     inps, inail, other: 0, total: r2(ritenute - crediti + inps + inail),
   })
+  /* Pagato con i crediti: nessun addebito da aspettare in banca. La data è la scadenza del modello
+     (la compensazione si fa con la delega): il conto crediti lo legge come compensazione. */
+  if (pagatoCon === 'crediti') {
+    const doc = await saveF24({ dueDate: f.scadenza, paidOn: f.scadenza, total: f.saldoFinale, note: 'Dal PDF del consulente · pagato con i crediti d’imposta', lines, paidVia: 'crediti' })
+    rev()
+    return { gia: false, id: doc.id, pagato: true }
+  }
   const doc = await saveF24({ dueDate: f.scadenza, paidOn: null, total: f.saldoFinale, note: 'Dal PDF del consulente', lines })
   const p = await pagaF24DaBanca()
   rev()

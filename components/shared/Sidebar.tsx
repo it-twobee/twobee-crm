@@ -11,7 +11,8 @@ import { usePermissions } from '@/lib/hooks/usePermissions'
 import { SUPER_ADMIN_EMAILS, isAdminRole } from '@/lib/permissions'
 import { ThemeToggle } from '@/components/theme/ThemeToggle'
 import { Logo } from '@/components/shared/Logo'
-import { navSections as sections, type NavItem } from '@/components/shared/nav-config'
+import { SoloTu } from '@/components/shared/SoloTu'
+import { navSections as sections, voceDelAmbiente, type NavItem } from '@/components/shared/nav-config'
 
 const STORAGE_KEY = 'twobee-sidebar-collapsed-sections'
 
@@ -43,7 +44,8 @@ export function Sidebar() {
   }, [])
 
   const isItemVisible = (item: NavItem) => {
-    if (item.superAdminOnly && !isSuperAdmin) return false
+    if (!voceDelAmbiente(item)) return false
+    if ((item.superAdminOnly || item.sperimentale) && !isSuperAdmin) return false
     if (item.adminOnly && !isAdmin) return false
     return true
   }
@@ -122,6 +124,7 @@ export function Sidebar() {
                         {!sidebarCollapsed && (
                           <span className="truncate flex-1">{item.label}</span>
                         )}
+                        {!sidebarCollapsed && (item.sperimentale || item.superAdminOnly) && !isGod && <SoloTu />}
                         {!sidebarCollapsed && isGod && <Crown className="w-3 h-3 text-gold-text shrink-0" />}
                       </Link>
                     )

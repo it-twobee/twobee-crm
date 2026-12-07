@@ -21,7 +21,7 @@ import dynamic from 'next/dynamic'
 const AnagraficaTab = dynamic(() => import('./tabs/AnagraficaTab').then(m => ({ default: m.AnagraficaTab })))
 const PanoramicaTab = dynamic(() => import('./tabs/PanoramicaTab').then(m => ({ default: m.PanoramicaTab })))
 const ClientProjectsTab = dynamic(() => import('./tabs/ClientProjectsTab').then(m => ({ default: m.ClientProjectsTab })))
-const ClientAdHocTab = dynamic(() => import('./tabs/ClientAdHocTab').then(m => ({ default: m.ClientAdHocTab })))
+const ClientTaskTab = dynamic(() => import('./tabs/ClientTaskTab').then(m => ({ default: m.ClientTaskTab })))
 // §316 — modulo Tracking: quattro tab, le ultime due solo per lo staff interno
 const ClientTrackingTab = dynamic(() => import('@/components/tracking/ClientTrackingTab').then(m => ({ default: m.ClientTrackingTab })))
 const ClientReportTab = dynamic(() => import('@/components/tracking/ClientReportTab').then(m => ({ default: m.ClientReportTab })))
@@ -62,6 +62,10 @@ interface Props {
   risk?: RiskResult
   /** §467: il cliente ha almeno un progetto social, quindi un calendario dei contenuti */
   hasSocial?: boolean
+  /** avvisi economici veri, già calcolati dal server (solo chi vede i conti) */
+  economicAlerts?: React.ReactNode
+  /** stato pagamenti dalle fatture vere (solo chi vede i conti); senza, vale la colonna dell'anagrafica */
+  paymentStatus?: 'pagato' | 'in_attesa' | 'scaduto'
 }
 
 const LABEL_TEXT: Record<string, string> = {
@@ -207,7 +211,7 @@ export function ClientPageClient({
   client, contacts, kpis,
   teamMembers, stakeholders, interactions, currentProfile, allProfiles,
   openTickets, initialTab, hideEconomics = false, backHref = '/clienti', economics,
-  contractsCount = null, mrrFromContracts = null, hasBilling = false, typeCount = 0, risk, hasSocial = false,
+  contractsCount = null, mrrFromContracts = null, hasBilling = false, typeCount = 0, risk, hasSocial = false, economicAlerts, paymentStatus,
 }: Props) {
   /* §176: il canone è la somma dei contratti attivi dei progetti. L'anagrafica
      non si scrive più, quindi un numero «da anagrafica» è un residuo: meglio
@@ -234,9 +238,6 @@ export function ClientPageClient({
     { label: 'Panoramica', index: 0 },
     ...(canSeeAnagrafica ? [{ label: 'Anagrafica', index: 1 }] : []),
     { label: 'Progetti', index: 2 },
-    // §467 — il calendario dei contenuti, solo dove c'è un progetto social
-    ...(hasSocial ? [{ label: 'Social', index: SOCIAL_TAB }] : []),
-    { label: 'Task Ad Hoc', index: 3 },
     { label: 'Task al cliente', index: 4 },
     { label: 'Tracking', index: 6 },
     { label: 'Report', index: 7 },
@@ -253,6 +254,12 @@ export function ClientPageClient({
   const [activeTab, setActiveTab] = useState(
     visibleTabs.some(t => t.index === initialTab) ? initialTab! : 0
   )
+  // le pastiglie degli avvisi economici (server) aprono la scheda Economics senza ricaricare la pagina
+  useEffect(() => {
+    const open = (e: Event) => { const t = (e as CustomEvent<number>).detail; if (visibleTabs.some(v => v.index === t)) setActiveTab(t) }
+    window.addEventListener('client-open-tab', open)
+    return () => window.removeEventListener('client-open-tab', open)
+  }, [visibleTabs])
 
   return (
     /* Lo scroll è quello della pagina, non un riquadro dentro la pagina. Il layout
@@ -262,14 +269,13 @@ export function ClientPageClient({
        in alto solo le tab — che servono per navigare, non per essere guardate. */
     <div className="flex flex-col min-h-full">
       {/* Back — dove eri, non dove il link è stato scritto */}
-      <div className="px-4 sm:px-6 pt-5 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 sm:px-6 pt-5 pb-3">
         <Suspense fallback={null}>
           <BackLink fallback={backHref} label="Tutti i clienti" />
         </Suspense>
+        {/* avvisi: pastiglie piccole accanto al ritorno, non righe a tutta larghezza */}
+        <ClientAlertBanner client={client} hideEconomics={hideEconomics} hasBilling={hasBilling} risk={risk} economicAlerts={economicAlerts} paymentStatus={paymentStatus} />
       </div>
-
-      {/* Alert banner contestuale */}
-      <ClientAlertBanner client={client} hideEconomics={hideEconomics} hasBilling={hasBilling} risk={risk} />
 
       {/* Header cliente — tutto editabile per admin */}
       <div className="px-4 sm:px-6 pb-5 border-b border-border">
@@ -332,18 +338,11 @@ export function ClientPageClient({
                 </Link>
               )}
 
-              {/* Date contratto — §177: esistono solo se esiste un contratto */}
-              {quoted && (
-                <span className="text-text-secondary text-xs" title={CONTRACT_PERIOD_HINT}>
-                  {formatDate(client.contract_start)} → {client.contract_end ? formatDate(client.contract_end) : 'indeterminato'}
-                </span>
-              )}
-
               {/* Payment status — §178: solo se c'è qualcosa da incassare */}
               {!hideEconomics && hasBilling && (
                 <span title={PAYMENT_STATUS_HINT}
-                  className={`text-xs font-semibold px-2 py-0.5 rounded ${getPaymentBadge(client.payment_status)}`}>
-                  {paymentLabel(client.payment_status)}
+                  className={`text-xs font-semibold px-2 py-0.5 rounded ${getPaymentBadge(paymentStatus ?? client.payment_status)}`}>
+                  {paymentLabel(paymentStatus ?? client.payment_status)}
                 </span>
               )}
             </div>
@@ -393,12 +392,8 @@ export function ClientPageClient({
           <ClientProjectsTab clientId={client.id} clientName={clientName(client)}
             canCreate={isAdminLevel} basePath={`${portalBase}/progetti`} />
         )}
-        {activeTab === 3 && (
-          <ClientAdHocTab clientId={client.id} clientName={clientName(client)}
-            profiles={allProfiles} canManage={isAdminLevel} kind="ad_hoc" />
-        )}
         {activeTab === 4 && (
-          <ClientAdHocTab clientId={client.id} clientName={clientName(client)}
+          <ClientTaskTab clientId={client.id} clientName={clientName(client)}
             profiles={allProfiles} canManage={isAdminLevel} kind="cliente" />
         )}
         {activeTab === 5 && economics}

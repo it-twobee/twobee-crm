@@ -4,7 +4,7 @@ import { bankReadout, monthEnd, type LabBankAccount, type LabBankTx } from '@/li
 import { knownAmount } from '@/lib/lab-deals'
 import { linesForMonth, contractDrift, DRIFT_LABEL, type RevenueStream, type Installment, type Coverage } from '@/lib/revenue'
 import { fallsIn, type SubItem } from '@/lib/subcontracts'
-import { computeMonth, rowToPlConfig, DEFAULT_PL_CONFIG, shiftMonth, type Partner, type PlTotals, covered } from '@/lib/pl'
+import { splitOwners, computeMonth, rowToPlConfig, DEFAULT_PL_CONFIG, shiftMonth, type Partner, type PlTotals, covered } from '@/lib/pl'
 import { rowContext, toRevenueLines, toCostLines } from '@/lib/pl-rows'
 import { buildWindow, placeLine, marginCostsFor } from '@/lib/payout-window'
 import { payoutPeople } from '@/lib/payout-report'
@@ -109,7 +109,7 @@ export type EconomicsInput = {
   month: string; today: string; observedAt: string; months: Row[]; revenue: Row[]; costs: Row[]; clients: Row[];
   streams: RevenueStream[]; installments: Installment[]; links: { stream_id: string; project_id: string }[];
   items: (SubItem & { center_id?: string | null })[]; costCenters?: Row[]; config: Row[]; partners: Row[]; invoices: LabInvoice[]; accounts: LabBankAccount[];
-  txs: LabBankTx[]; allocations: Row[]; legacy: Row[]; payouts?: Row[];
+  txs: LabBankTx[]; allocations: Row[]; legacy: Row[]; payouts?: Row[]; /** raccordi attivi movimento → fattura */ reconciled?: { tx_id: string; invoice_id: string; amount: number }[];
 }
 
 export function economicPlanItems(input: Pick<EconomicsInput, 'items' | 'costCenters'>) {
@@ -121,7 +121,8 @@ export function economicAccrual(input: EconomicsInput) {
   const i = input, monthOf = new Map(i.months.map(m => [String(m.id), String(m.month)]))
   const own = (rows: Row[]) => rows.filter(r => monthOf.get(String(r.month_id)) === i.month)
   const rawRev = own(i.revenue), rawCost = own(i.costs)
-  const planItems = economicPlanItems(i)
+  // Il piano costi di struttura non è più una sezione: dal piano si attendono solo i costi esterni dei progetti.
+  const planItems = economicPlanItems(i).filter(item => !!item.project_id)
   if ([...i.revenue, ...i.costs].some(r => !monthOf.has(String(r.month_id)))) throw new Error('Competenza della riga mancante')
   const validRev = (r: Row) => knownAmount(r.amount_net) != null && knownAmount(r.vat_rate) != null && ['growth', 'digital'].includes(String(r.kind))
   const validCost = (r: Row) => knownAmount(r.actual) != null && knownAmount(r.budget) != null && typeof r.vat_applied === 'boolean' && knownAmount(r.vat_rate) != null
@@ -201,7 +202,7 @@ export function economicAccrual(input: EconomicsInput) {
     mappedRev.filter(r => previewMonths.has(r.month))) : null
   const omitted = mappedRev.filter(r => r.month === i.month || taken.some(t => t.id === r.id)).flatMap(r => scopeIssues(r).map(why => ({ id: r.id, label: r.label, month: r.month!, why })))
   const payoutProof = payoutEvidence(i.payouts, i.allocations, i.legacy, i.txs, i.accounts, i.today)
-  const owners = i.clients.map(c => String(c.sales_owner_name ?? '')).filter(Boolean)
+  const owners = i.clients.flatMap(c => splitOwners(String(c.sales_owner_name ?? '')))
   const people = (t: PlTotals | null) => t ? payoutPeople({ t, owners }) : []
   const matured = people(totals), eligible = people(cashTotals), previewMatured = people(previewTotals), previewEligible = people(previewCashTotals)
   const soci = SOCI.map(name => {
@@ -215,7 +216,8 @@ export function economicAccrual(input: EconomicsInput) {
     const registered = partner ? payoutProof.filter(p => p.monthId === current?.id && (p.kind === 'socio' && p.personKey === `p:${partner.id}`
       || p.kind === 'commerciale' && p.personKey.startsWith('o:') && aliases.has(p.personKey.slice(2)))) : []
     const registrationIssues = registered.flatMap(p => p.issues)
-    if (!registered.length) registrationIssues.push(i.payouts ? 'Compensi del mese non ancora preparati nel registro' : 'Registro compensi non disponibile')
+    // prima della data di erogazione non c'è niente da registrare: non è un ritardo
+    if (!registered.length && (!i.payouts || i.today >= window.date)) registrationIssues.push(i.payouts ? 'Compensi del mese non ancora preparati nel registro' : 'Registro compensi non disponibile')
     const duplicateRegistration = new Set(registered.map(p => `${p.personKey}:${p.kind}`)).size !== registered.length
     if (duplicateRegistration) registrationIssues.push('Più compensi per la stessa persona e natura')
     const paid = registered.filter(p => p.paidKnown != null)

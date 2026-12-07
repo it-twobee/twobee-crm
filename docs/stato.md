@@ -6,7 +6,7 @@
 
 ## Acquisizione AI e prestazioni occasionali — 19 novembre 2026
 
-Estensione del percorso esistente /lab/fonti: estrazione AI per PDF di layout diversi, oltre ai quattro lettori locali già presenti. L'utente sceglie «Estrai con AI»: il server legge l'originale privato, non un testo fornito dal browser, e propone campi con citazione. Nessuna scrittura dalla route di estrazione. Gate Lab ed Economics prima del documento e del provider; chiave AI solo server. I documenti sono dati non attendibili, senza strumenti o URL eseguibili dal modello. Campi senza citazione riscontrabile restano vuoti; citazione presente non significa interpretazione contabile certificata. L'utente controlla l'originale e conferma prima dell'acquisizione già esistente.
+Estensione del percorso esistente /economics/fonti: estrazione AI per PDF di layout diversi, oltre ai quattro lettori locali già presenti. L'utente sceglie «Estrai con AI»: il server legge l'originale privato, non un testo fornito dal browser, e propone campi con citazione. Nessuna scrittura dalla route di estrazione. Gate Lab ed Economics prima del documento e del provider; chiave AI solo server. I documenti sono dati non attendibili, senza strumenti o URL eseguibili dal modello. Campi senza citazione riscontrabile restano vuoti; citazione presente non significa interpretazione contabile certificata. L'utente controlla l'originale e conferma prima dell'acquisizione già esistente.
 
 Ricevute occasionali distinte tramite doc_type RICEVUTA_OCCASIONALE: codice fiscale prestatore, compenso/imponibile, IVA esplicita, ritenuta, bollo addebitato nel lordo, totale lordo e netto dovuto. Quadrature lordo = imponibile + IVA + bollo addebitato; netto = lordo − ritenuta. Nessuna percentuale fiscale presunta; bollo soltanto assolto non equivale a bollo addebitato. Numero/data/valuta mancanti richiedono verifica e non vengono inventati. Il documento non viene marcato SdI, né pagato; ritenuta acquisita non significa F24 versato. I raccordi con ritenute restano da verificare nei rispettivi workflow. Registrazione con attore e controlli duplicati del percorso esistente, estesi alle componenti fiscali e al codice fiscale; nessuna acquisizione reale eseguita durante il lavoro.
 
@@ -16,7 +16,7 @@ OCR opzionale per scansioni o PDF misti fino a tre pagine: rasterizzazione serve
 
 Verifiche: 150 gate passati con Europe/Rome, compresi casi sintetici di ricevuta, quadratura, citazioni inventate, cifra non nella citazione, data/valuta incoerenti, campi assenti e compatibilità col formato precedente. Una prova reale del provider su ricevuta sintetica ha estratto codice fiscale, lordo, ritenuta, bollo e netto con riscontri, HTTP 200. Nessun originale o dato di produzione inviato nei test. SELECT senza righe ha verificato che doc_type, counterparty_tax, withholding e stamp siano già disponibili, HTTP 200: nessuna migration. Secondo test reale con fattura sintetica inglese/reverse charge, emissione e scadenza distinte, HTTP 200 e output completo. Build finale passata; sette chunk HTTP 200, estrazione e originale anonimi 403, pagina anonima 307 verso login. Nessun browser integrato disponibile: prova autenticata del workflow ancora da eseguire.
 
-Riferimenti: lib/invoice-extraction.ts:9 (validazione evidenze), lib/archived-invoice.ts (quadratura e tipo), app/api/lab/invoice-archive/[id]/extract/route.ts (lettura protetta/AI), components/lab/LabInvoiceArchiveForm.tsx (citazioni e conferma), app/actions/lab-invoice-archive.ts:13 (acquisizione con attore). Documentazione provider consultata: [JSON](https://console.groq.com/docs/structured-outputs), [Vision/OCR](https://console.groq.com/docs/vision). JSON valido non garantisce correttezza semantica; validazione applicativa e verifica umana restano obbligatorie.
+Riferimenti: lib/invoice-extraction.ts:9 (validazione evidenze), lib/archived-invoice.ts (quadratura e tipo), app/api/economics/invoice-archive/[id]/extract/route.ts (lettura protetta/AI), components/lab/LabInvoiceArchiveForm.tsx (citazioni e conferma), app/actions/lab-invoice-archive.ts:13 (acquisizione con attore). Documentazione provider consultata: [JSON](https://console.groq.com/docs/structured-outputs), [Vision/OCR](https://console.groq.com/docs/vision). JSON valido non garantisce correttezza semantica; validazione applicativa e verifica umana restano obbligatorie.
 
 
 ## Controllo totale e coda raccordi — 17 novembre 2026
@@ -100,27 +100,27 @@ Nuovo mandato: collegare i dati dei moduli e rendere UI/UX responsive e più leg
 
 ## Previsionale / Simulatore parziale nel Lab — 14 novembre 2026
 
-Nuovo ingresso /lab/previsionale: accordi attuali, scenari growth/digital su profili reali, tre condizioni d'incasso, delta su società/soci e date. Sei mesi dal prossimo mese intero, dodici su scelta. Quantità e assunzioni non scrivono dati. La base resta incompleta: saldo assoluto, riserva e numero di clienti necessario alla sicurezza sono n/d, anche se un delta è positivo. Nessuna promozione.
+Nuovo ingresso /economics/previsionale: accordi attuali, scenari growth/digital su profili reali, tre condizioni d'incasso, delta su società/soci e date. Sei mesi dal prossimo mese intero, dodici su scelta. Quantità e assunzioni non scrivono dati. La base resta incompleta: saldo assoluto, riserva e numero di clienti necessario alla sicurezza sono n/d, anche se un delta è positivo. Nessuna promozione.
 
 TypeScript e 136 gate passati; nuovo gate anche UTC e America/Los_Angeles. Build finale e HTTP passati: sei chunk 200, base/scenario anonimi 307 verso login. Prova autenticata ancora aperta. Dossier e fonti nel [progetto Economics](progetto-moduli-economics.md), sezione «Previsionale / Simulatore parziale nel Lab». [Consegne Claude Code](passaggio-economics-claude.md) aggiornate; l'utente continua qui.
 
 
 ## Conto economico nel Laboratorio — 14 novembre 2026
 
-Nuovo ingresso /lab/conto-economico: Effettivo dai movimenti, Maturato dal registro con occorrenze mancanti, area dei tre soci e PDF binario della stessa fotografia. Sola lettura, super admin, nessuna promozione. I compensi completi di ottobre/novembre restano n/d: tre occorrenze ricavo e sei costo da raccordare, registri bancari concorrenti nello storico. Non sono somme pronte da bonificare.
+Nuovo ingresso /economics/conto-economico: Effettivo dai movimenti, Maturato dal registro con occorrenze mancanti, area dei tre soci e PDF binario della stessa fotografia. Sola lettura, super admin, nessuna promozione. I compensi completi di ottobre/novembre restano n/d: tre occorrenze ricavo e sei costo da raccordare, registri bancari concorrenti nello storico. Non sono somme pronte da bonificare.
 
 Dossier e riferimenti in [progetto Economics](progetto-moduli-economics.md), sezione «Conto economico nel Laboratorio». [Passaggio a Claude Code](passaggio-economics-claude.md) pronto per un altro terminale. TypeScript, 135 gate e build passati; sei chunk HTTP 200, pagine anonime 307 verso login e PDF anonimo 403/no-store. Prova autenticata ancora aperta.
 
 
 ## IVA nel Laboratorio — 14 novembre 2026
 
-Nuovo ingresso /lab/iva da Risorse & tasse: dovuto, riscontri del versamento, scadenza e giorni, IVA passata dai conti. Sola lettura, super admin; nessuna promozione o scrittura. Modello prima della stima esistente, fatture come confronto. Scaduti mantenuti; paid_on non certifica il versamento. F24 misti con compensazioni non sono ripartiti automaticamente.
+Nuovo ingresso /economics/iva da Risorse & tasse: dovuto, riscontri del versamento, scadenza e giorni, IVA passata dai conti. Sola lettura, super admin; nessuna promozione o scrittura. Modello prima della stima esistente, fatture come confronto. Scaduti mantenuti; paid_on non certifica il versamento. F24 misti con compensazioni non sono ripartiti automaticamente.
 
 Riserva e leva n/d finché base iniziale, detraibilità e consolidato non sono documentati. Controlli: TypeScript e 134 gate; IVA anche UTC e America/Los_Angeles. Build isolata passata; sei chunk HTTP 200 e accesso anonimo 307 verso login. Dossier, dati reali e limiti in [progetto Economics](progetto-moduli-economics.md), sezione «IVA nel Laboratorio». La prova visiva e la matrice dei ruoli autenticati restano aperte.
 
 ## Risorse & tasse nel Laboratorio — 14 novembre 2026
 
-Quarta capacità in verifica: /lab/risorse, super admin, sola lettura. Mese iniziale precedente a quello corrente; competenza e data bancaria separate, pagamento risorse atteso entro il 20 del mese successivo. Netto concordato attuale distinto da netto del cedolino, costo e quota bancaria. Un F24 aggregato non certifica gli oneri della singola persona. Professionisti collegati alle fatture ricevute canoniche, senza creare un secondo costo. Documenti privati scaricabili solo dopo il gate Lab, anche sulle API; profili disattivati esclusi.
+Quarta capacità in verifica: /economics/risorse, super admin, sola lettura. Mese iniziale precedente a quello corrente; competenza e data bancaria separate, pagamento risorse atteso entro il 20 del mese successivo. Netto concordato attuale distinto da netto del cedolino, costo e quota bancaria. Un F24 aggregato non certifica gli oneri della singola persona. Professionisti collegati alle fatture ricevute canoniche, senza creare un secondo costo. Documenti privati scaricabili solo dopo il gate Lab, anche sulle API; profili disattivati esclusi.
 
 Fatti verificati con SELECT di produzione il 14 novembre: cinque risorse, sette cedolini HR, nove PDF cedolino, sei collegamenti di distinta, tre fatture HR, tre F24 con undici componenti. Nove registrazioni di documenti personali risultano senza file collegato: la pagina lo dichiara e non offre download inesistenti. Parametri paghe 2026 non confermati: gli oneri che ne dipendono restano stimati. Letture separate, nessuna garanzia di snapshot. Mancanze e legami ambigui producono n/d. Nessuna migration o scrittura sui dati.
 
@@ -157,7 +157,7 @@ aveva già il vecchio codice deve acquisire questa versione con una ricarica.
 
 ## Accordi nel Laboratorio — 2026-11-14
 
-`/lab/accordi` prosegue il progetto approvato: cliente/progetto, patto, rate,
+`/economics/accordi` prosegue il progetto approvato: cliente/progetto, patto, rate,
 subappalti e link alle fatture attraverso le righe effettivamente collegate.
 Sola lettura, super admin, importi netti alla fonte; stato del lavoro separato
 da spunte del piano e riscontri. Nessuna attribuzione della stessa fattura a
@@ -175,12 +175,12 @@ accesso anonimo al modulo reindirizzato a login. Prova autenticata ancora aperta
 
 ## Progetto Economics approvato: Banca e Fatturazione nel Lab — 2026-11-14
 
-La home `/lab` segue il disegno a sei moduli. `/lab/banca` avvia la nuova
+La home `/economics` segue il disegno a sei moduli. `/economics/banca` avvia la nuova
 lettura: movimenti banca per mese, saldi ricostruiti, confronto alla data
-dell'estratto, principali e sottoconti separati. `/lab/fatturazione` aggiunge
+dell'estratto, principali e sottoconti separati. `/economics/fatturazione` aggiunge
 emesse/ricevute, ricerca, rettifiche e legami bidirezionali con i movimenti;
 stato registro e prova bancaria distinti, residuo certificato n/d. Esperimento
-precedente conservato in `/lab/fatturazione/precedente`. Sola lettura, super admin,
+precedente conservato in `/economics/fatturazione/precedente`. Sola lettura, super admin,
 nessuna promozione di `/economics/*`. Il dossier iniziale nel progetto
 registra le letture effettive della produzione e i limiti ancora aperti;
 saldi completi ottobre/novembre, schema/grant/trigger e confronto formale
@@ -189,10 +189,10 @@ Dettaglio: `docs/progetto-moduli-economics.md`, `docs/lab.md`.
 
 ## Laboratorio: Mese dalla banca, Progetti, Fatturazione — §500, 2026-11-11
 
-`/lab/novembre` è solo banca (`lib/mese-banca.ts`): entrato e uscito dai
+`/economics/mese` è solo banca (`lib/mese-banca.ts`): entrato e uscito dai
 movimenti veri, ognuno con la sua IVA, la leva dell'IVA (incassata meno pagata dal
 primo trimestre non versato) e i compensi sull'incassato confermato dal conto.
-Nascono `/lab/progetti` e `/lab/fatturazione`, in sola lettura; il mapper delle
+Nascono `/economics/progetti` e `/economics/fatturazione`, in sola lettura; il mapper delle
 fatture passa a `lib/invoices-load.ts` anche per `/economics/fatturazione`.
 Nessuna migration. Dettaglio in `docs/lab.md`.
 

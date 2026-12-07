@@ -90,7 +90,7 @@ async function motore() {
     id: 'r1', client_id: 'c1', project_id: 'p1', workstream_id: 'w1', milestone_id: 'm1',
     title: 'Check Ads', description: null, frequency: 'weekly', interval: 1,
     weekdays: [1], day_of_month: null, start_date: '2026-09-01', end_date: null,
-    generation_lead_days: 30, owner_id: 'u1', priority: 'media', estimated_hours: null,
+    generation_lead_days: 30, owner_id: 'u1', priority: 'media',
     visibility: 'internal', created_by: 'u0', ...o,
   })
 

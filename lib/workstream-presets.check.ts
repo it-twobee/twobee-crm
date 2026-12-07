@@ -242,7 +242,7 @@ console.log('\n— Tappe, task e ricorrenti dai modelli (§405) —')
   const nodi = [
     n('w1', 't1', null, 'workstream', 'Advertising'),
     n('m1', 't1', 'w1', 'milestone', 'Piano media', { relative_due_days: 14 }),
-    n('k1', 't1', 'm1', 'task', 'Brief creativo', { estimated_hours: 4, priority: 'alta', suggested_owner_role: 'Media Buyer' }),
+    n('k1', 't1', 'm1', 'task', 'Brief creativo', { priority: 'alta', suggested_owner_role: 'Media Buyer' }),
     n('k2', 't1', 'm1', 'task', 'Setup campagne'),
     n('r1', 't1', 'w1', 'recurring_task', 'Check budget', { frequency: 'weekly', suggested_owner_role: 'Media Buyer' }),
     // la stessa tappa, in un altro modello, con dentro di più: vince questa
@@ -265,9 +265,9 @@ console.log('\n— Tappe, task e ricorrenti dai modelli (§405) —')
   is('e niente dagli altri servizi', tappe.some(t => t.nome === 'Identità visiva'), false)
 
   const task = modelliDiTipo(tpl, nodi, servizi, 'task')
-  is('i task portano ore, priorità e ruolo',
-    (() => { const t = task.find(x => x.nome === 'Brief creativo'); return [t?.ore, t?.priorita, t?.ruolo] })(),
-    [4, 'alta', 'Media Buyer'])
+  is('i task portano priorità e ruolo',
+    (() => { const t = task.find(x => x.nome === 'Brief creativo'); return [t?.priorita, t?.ruolo] })(),
+    ['alta', 'Media Buyer'])
 
   const ric = modelliDiTipo(tpl, nodi, servizi, 'recurring_task')
   is('le ricorrenti portano la frequenza',

@@ -1,5 +1,7 @@
 'use client'
 
+import { CAPACITA } from '@/lib/capacita'
+import { HubImpostazioni } from './HubImpostazioni'
 import { useState, useEffect, useTransition } from 'react'
 import { Users, Shield, Bell, Mail, Crown, X, Check, ChevronDown, Loader2, Trash2, Plus, AlertCircle, Pencil, KeyRound, AtSign, User, Copy, Link2, RefreshCw, UserMinus, ShieldAlert, Sparkles } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -25,7 +27,7 @@ interface Props {
 }
 
 const ic = 'w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-gold/50'
-const TABS = ['👤 Utenti', '🔐 Permessi', '✉️ Inviti']
+const TABS = ['Utenti', 'Permessi', 'Capacità', 'Inviti']
 
 // ─────────────────────────────────────────────────────────
 // GOD MODE banner
@@ -906,6 +908,37 @@ function InvitationsTab({ currentProfile, invitations: initialInvitations }: { c
 }
 
 // ─────────────────────────────────────────────────────────
+// Tab: Capacità sensibili (§533) — chi può fare cosa, e su quale ambito
+// ─────────────────────────────────────────────────────────
+function CapacitaTab() {
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-text-secondary max-w-2xl">
+        Il ruolo dice la responsabilità; la <strong className="text-text-primary">capacità</strong> dice cosa si può fare; l&apos;<strong className="text-text-primary">ambito</strong> su chi o su cosa.
+        Queste sono le capacità sensibili: valgono sulla pagina, sull&apos;azione, sul download e sull&apos;esportazione, non solo sulla voce di menu.
+      </p>
+      <div className="overflow-x-auto rounded-xl border border-border bg-surface">
+        <table className="w-full min-w-[640px] text-xs">
+          <thead><tr className="bg-surface-hover text-2xs font-bold uppercase tracking-wider text-text-tertiary">
+            <th scope="col" className="px-3 py-2.5 text-left">Capacità</th><th scope="col" className="px-3 py-2.5 text-left">Chi</th><th scope="col" className="px-3 py-2.5 text-left">Nota</th>
+          </tr></thead>
+          <tbody>
+            {CAPACITA.map(c => (
+              <tr key={c.chiave} className="border-t border-border align-top">
+                <td className="px-3 py-2 font-medium text-text-primary">{c.nome}</td>
+                <td className="px-3 py-2 text-text-secondary">{c.chi}</td>
+                <td className="px-3 py-2 text-text-tertiary">{c.nota}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-2xs text-text-tertiary">Il «manager vendite» e l&apos;«IT Manager» si nominano dove lavorano: Impostazioni → Accessi Vendite e Feedback.</p>
+    </div>
+  )
+}
+
+// ─────────────────────────────────────────────────────────
 // Main
 // ─────────────────────────────────────────────────────────
 export function ImpostazioniClient({ currentProfile, profiles, permissions, invitations, clients }: Props) {
@@ -916,10 +949,12 @@ export function ImpostazioniClient({ currentProfile, profiles, permissions, invi
     <div className="p-4 sm:p-6 max-w-5xl mx-auto">
       <div className="mb-6">
         <h1 className="text-2xl sm:text-3xl font-black text-text-primary font-heading mb-1">Impostazioni</h1>
-        <p className="text-text-secondary text-sm">Gestione utenti, ruoli, permessi e approvazioni</p>
+        <p className="text-text-secondary text-sm">Persone, accessi, permessi e configurazione: tutto parte da qui</p>
       </div>
 
       {godMode && <GodModeBanner />}
+
+      <HubImpostazioni superAdmin={godMode} />
 
       {/* Tabs */}
       <div className="flex border-b border-border mb-6">
@@ -933,7 +968,8 @@ export function ImpostazioniClient({ currentProfile, profiles, permissions, invi
 
       {activeTab === 0 && <UsersTab currentProfile={currentProfile} profiles={profiles} clients={clients} />}
       {activeTab === 1 && <PermissionsTab currentProfile={currentProfile} permissions={permissions} />}
-      {activeTab === 2 && <InvitationsTab currentProfile={currentProfile} invitations={invitations} />}
+      {activeTab === 2 && <CapacitaTab />}
+      {activeTab === 3 && <InvitationsTab currentProfile={currentProfile} invitations={invitations} />}
     </div>
   )
 }

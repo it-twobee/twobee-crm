@@ -5,8 +5,8 @@ import { invoiceBankReconciliation } from '@/lib/lab-invoice-bank'
 import { toLabInvoices } from '@/lib/lab-invoices'
 import type { LabBankAccount, LabBankTx } from '@/lib/lab-bank'
 import type { LabConnectionData } from '@/lib/lab-connections'
-const m = (id: string, amount: number, more = {}): MatchMovement => ({ id, label: id, date: '2026-10-10', account: 'Conto', currency: 'EUR', signedAmount: amount, available: Math.abs(amount), why: null, href: '/lab/banca', ...more })
-const d = (id: string, remaining: number, more = {}): MatchDocument => ({ id, label: id, date: '2026-09-01', currency: 'EUR', direction: 1, total: remaining, paid: null, remaining, why: null, href: '/lab/fatturazione', ...more })
+const m = (id: string, amount: number, more = {}): MatchMovement => ({ id, label: id, date: '2026-10-10', account: 'Conto', currency: 'EUR', signedAmount: amount, available: Math.abs(amount), why: null, href: '/economics/banca', ...more })
+const d = (id: string, remaining: number, more = {}): MatchDocument => ({ id, label: id, date: '2026-09-01', currency: 'EUR', direction: 1, total: remaining, paid: null, remaining, why: null, href: '/economics/fatturazione', ...more })
 const oneMany = matchingPlan([m('t', 300)], [d('a', 100), d('b', 200)], ['t'], ['a', 'b'])
 assert.deepEqual(oneMany.pairs.map(p => p.amount), [100, 200])
 assert.equal(oneMany.total, 300)
@@ -62,7 +62,18 @@ assert.match(source([{ ...tx, kind: 'commissione', amount: -1.5 }]).movements[0]
 assert.equal(source([{ ...tx, source: 'manuale' }]).movements.length, 0)
 assert.equal(source([{ ...tx, booked_on: '2026-11-17' }]).movements.length, 0)
 const before = JSON.stringify({ tx, docs, refs }); source(); assert.equal(JSON.stringify({ tx, docs, refs }), before)
-for (const path of ['lib/lab-reconciliations-load.ts', 'app/(dashboard)/lab/abbina/page.tsx']) {
+for (const path of ['lib/lab-reconciliations-load.ts', 'app/(dashboard)/economics/(lab)/abbina/page.tsx']) {
   const text = readFileSync(path, 'utf8'); assert.match(text, /await requireLabAdmin\(\)/); assert.doesNotMatch(text, /\.\s*(insert|update|upsert|delete|rpc)\s*\(/)
 }
+// §554 — più movimenti per più fatture: Affinity 2.100 € + 3.451 € ↔ FPR 9/26 (2.562) + FPR 13/26 (2.989)
+import { chainedPlan } from '@/lib/lab-matching'
+const cm = (id: string, date: string, amount: number): MatchMovement => ({ id, label: 'Affinity', date, account: 'c', currency: 'EUR', signedAmount: -amount, available: amount, why: null, href: '' })
+const cd = (id: string, date: string, amount: number): MatchDocument => ({ id, label: id, date, currency: 'EUR', direction: -1, side: 'ricevuta', total: amount, paid: 0, remaining: amount, why: null, href: '' })
+const chain = chainedPlan([cm('m1', '2026-07-23', 2100), cm('m2', '2026-11-07', 3451)], [cd('d1', '2026-07-21', 2562), cd('d2', '2026-09-01', 2989)], ['m2', 'm1'], ['d2', 'd1'])
+assert.deepEqual(chain.issues, [])
+assert.equal(chain.items.length, 2)
+assert.deepEqual(chain.items[0].invoices, ['d1']); assert.deepEqual(chain.items[0].pairs, [{ movementId: 'm1', documentId: 'd1', amount: 2100 }])
+assert.deepEqual(chain.items[1].invoices, ['d1', 'd2'])
+assert.deepEqual(chain.items[1].pairs.map(p => [p.documentId, p.amount]), [['d1', 462], ['d2', 2989]], 'il secondo movimento consuma i 462 € lasciati dal primo')
+assert.match(chainedPlan([cm('m1', '2026-07-23', 2100)], [cd('d1', '2026-07-21', 2562), cd('d2', '2026-09-01', 2989)], ['m1'], ['d1', 'd2']).issues[0], /somme devono coincidere/)
 console.log('Tutti i controlli passano')

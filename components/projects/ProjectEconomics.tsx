@@ -6,7 +6,10 @@ import { Repeat, Package, Tag, Wallet, Info, ArrowUpRight, Briefcase, AlertTrian
 import { formatCurrency } from '@/lib/utils'
 import { monthLabel } from '@/lib/pl'
 import { economicsHref } from '@/lib/economics-source'
-import { linesForMonth, currentMonth, type RevenueStream, type Installment } from '@/lib/revenue'
+import {
+  linesForMonth, currentMonth, accordiDelProgetto, accordiIncoerenti, coveredProjects, ripartoAccordo,
+  type RevenueStream, type Installment, type Coverage, type Shares,
+} from '@/lib/revenue'
 import { ContractsPanel, type CatalogService } from '@/components/economics/ContractsPanel'
 import { ProjectCostsPanel } from '@/components/economics/ProjectCostsPanel'
 import { projectMargin, type CostItem, type CostActual, type MarginView } from '@/lib/costs'
@@ -24,7 +27,7 @@ export type SiblingProject = {
 
 export function ProjectEconomics({
   projectId, clientId, projectKind, projectStart, projectEnd,
-  streams, installments, services, profiles, canEdit, siblings = [],
+  streams, installments, services, profiles, canEdit, siblings = [], copertura = [],
   costItems = [], costActuals = [],
 }: {
   projectId: string
@@ -39,23 +42,47 @@ export function ProjectEconomics({
   canEdit: boolean
   /** gli altri lavori dello stesso cliente: da qui si vede chi è ancora da quotare */
   siblings?: SiblingProject[]
+  /** §531 — il ponte degli accordi condivisi che toccano questo progetto */
+  copertura?: { stream_id: string; project_id: string; share_pct: number | null }[]
   /** §173: lavorazioni affidate fuori su questo progetto */
   costItems?: CostItem[]
   /** uscite del mese già registrate su questo progetto */
   costActuals?: CostActual[]
 }) {
+  const { coverage, shares } = useMemo(() => {
+    const coverage: Coverage = new Map()
+    const shares: Shares = new Map()
+    for (const r of copertura) {
+      coverage.set(r.stream_id, [...(coverage.get(r.stream_id) ?? []), r.project_id])
+      const per = shares.get(r.stream_id) ?? new Map<string, number | null>()
+      per.set(r.project_id, r.share_pct === null || r.share_pct === undefined ? null : Number(r.share_pct))
+      shares.set(r.stream_id, per)
+    }
+    return { coverage, shares }
+  }, [copertura])
+
+  /* i numeri del lavoro si leggono sulla sua quota (§531); il pannello sotto modifica l'accordo intero */
+  const mine = useMemo(() => accordiDelProgetto(streams, projectId, coverage, shares), [streams, projectId, coverage, shares])
+  const condivisi = useMemo(() => streams.filter(s => coveredProjects(s, coverage).length > 1), [streams, coverage])
+  const incoerenti = useMemo(() => accordiIncoerenti(condivisi, coverage, shares), [condivisi, coverage, shares])
+
   const totals = useMemo(() => {
-    const rec = streams.filter(s => s.billing === 'recurring' && s.status === 'attivo')
-    const one = streams.filter(s => s.billing === 'one_off')
-    const draft = streams.filter(s => s.status === 'bozza')
+    const rec = mine.filter(s => s.billing === 'recurring' && s.status === 'attivo')
+    const one = mine.filter(s => s.billing === 'one_off')
+    const draft = mine.filter(s => s.status === 'bozza')
+    const quota = (id: string) => {
+      const s = streams.find(x => x.id === id)
+      if (!s) return 0
+      return coveredProjects(s, coverage).length > 1 ? (ripartoAccordo(s, coverage, shares).quote[projectId] ?? 0) : 1
+    }
     return {
       mrr: rec.reduce((n, s) => n + s.amount, 0),
       oneOff: one.filter(s => s.status !== 'bozza').reduce((n, s) => n + s.amount, 0),
       quoted: draft.reduce((n, s) => n + s.amount, 0),
-      thisMonth: linesForMonth(streams, installments, currentMonth())
-        .reduce((n, l) => n + l.amount_net, 0),
+      thisMonth: linesForMonth(streams, installments, currentMonth(), coverage)
+        .reduce((n, l) => n + l.amount_net * quota(l.stream_id), 0),
     }
-  }, [streams, installments])
+  }, [mine, streams, installments, coverage, shares, projectId])
 
   // due letture, non una: il lavoro a corpo si giudica intero (quotato meno
   // subappalti), il canone mese per mese. Su un progetto venduto 30.000 in sei
@@ -68,7 +95,7 @@ export function ProjectEconomics({
   /* L'accordo raccontato in una riga. Quattro numeri in quattro card dicono
      cosa c'è; una frase dice cos'hai venduto — ed è quella che si legge. */
   const deal = useMemo(() => {
-    const sold = streams.filter(s => s.status !== 'bozza')
+    const sold = mine.filter(s => s.status !== 'bozza')
     if (!sold.length) return null
     const rate = installments.filter(i => sold.some(s => s.id === i.stream_id))
     const last = rate.length ? rate.map(i => i.due_month).sort().slice(-1)[0] : null
@@ -83,10 +110,28 @@ export function ProjectEconomics({
       subCount: subs.length,
       mirrored,
     }
-  }, [streams, installments, costItems, totals, margin])
+  }, [mine, installments, costItems, totals, margin])
 
   return (
     <div className="space-y-4 max-w-6xl animate-fade-in">
+
+      {condivisi.length > 0 && (
+        <section className="rounded-2xl border border-border bg-surface p-4 space-y-1.5">
+          <p className="text-2xs font-semibold text-text-secondary uppercase tracking-wider">Accordi condivisi con altri progetti</p>
+          {condivisi.map(s => {
+            const q = ripartoAccordo(s, coverage, shares).quote[projectId]
+            return (
+              <p key={s.id} className="text-2xs text-text-secondary">
+                <strong className="font-semibold text-text-primary">{s.label}</strong> · {eur(s.amount)}{s.billing === 'recurring' ? ' al mese' : ''} su {coveredProjects(s, coverage).length} progetti ·{' '}
+                {q === undefined
+                  ? <span className="text-error">quote che non tornano: il margine di questo lavoro non lo include</span>
+                  : <>a questo lavoro spetta il <strong className="font-semibold text-text-primary">{Math.round(q * 1000) / 10}%</strong> ({eur(s.amount * q)})</>}
+              </p>
+            )
+          })}
+          {incoerenti.length > 0 && <p className="text-2xs text-text-tertiary">Si correggono da «Dettagli → Progetti coperti» dell&apos;accordo.</p>}
+        </section>
+      )}
 
       {deal && (
         <section className="rounded-2xl border border-gold/30 bg-gold-dim/40 p-5">

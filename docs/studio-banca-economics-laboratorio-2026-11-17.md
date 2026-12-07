@@ -125,6 +125,6 @@ Prima della sostituzione: verifiche su browser autenticato desktop/mobile, datas
 
 - `components/bank/BankClient.tsx`: sintesi conto, anomalie, import, riconciliazioni, periodi, forecast, controparti, lista movimenti, tasche, finanziamento conto e ponte economico.
 - `app/(dashboard)/economics/banca/page.tsx`: composizione delle fonti storiche e previsionali.
-- `app/(dashboard)/lab/banca/page.tsx`: conto/mese, filtri GET, lettura dei saldi, dettaglio prove e grafico giornaliero.
+- `app/(dashboard)/economics/banca/page.tsx`: conto/mese, filtri GET, lettura dei saldi, dettaglio prove e grafico giornaliero.
 - `components/lab/LabInvoiceBankProof.tsx`, `LabBankPreview.tsx`, `LabReconciliationPopup.tsx` e `LabReconciliationProvider.tsx`.
 - `lib/bank.ts`, `lib/lab-bank.ts` e documenti di dominio Banca/Laboratorio.

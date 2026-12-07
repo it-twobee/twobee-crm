@@ -8,7 +8,7 @@ const Context = createContext<((request: ReconciliationRequest) => void) | null>
 export const useReconciliationPopup = () => useContext(Context)
 export default function LabReconciliationProvider({ children }: { children: React.ReactNode }) {
   const [request, setRequest] = useState<ReconciliationRequest | null>(null), router = useRouter()
-  return <Context.Provider value={setRequest}>{children}{request && <Popup request={request} onClose={() => setRequest(null)} onSaved={() => { setRequest(null); window.dispatchEvent(new Event('lab-reconciliations-updated')); router.refresh() }} />}</Context.Provider>
+  return <Context.Provider value={setRequest}>{children}{request && <Popup key={JSON.stringify(request)} request={request} onClose={() => setRequest(null)} onSaved={() => { setRequest(null); window.dispatchEvent(new Event('lab-reconciliations-updated')); router.refresh() }} />}</Context.Provider>
 }
 export function LabReconcileButton({ movementId, documentId, label }: { movementId?: string; documentId?: string; label: string }) {
   const open = useReconciliationPopup()

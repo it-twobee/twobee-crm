@@ -498,8 +498,8 @@ export function TaskList({
         title={personale ? 'Milestone che hai in carico' : 'Milestone'}
         showOwner={!personale}
         hint={personale
-          ? 'Consegne di cui sei responsabile: si aprono sulla workstream, dove si spostano e si chiudono.'
-          : 'Le consegne del progetto: si aprono sulla workstream, dove si spostano e si chiudono.'}
+          ? 'Consegne di cui sei responsabile: si aprono sul progetto, dove si spostano e si chiudono.'
+          : 'Le consegne del progetto: si aprono sul progetto, dove si spostano e si chiudono.'}
         hrefOf={r => `${projectBase}/${r.projectId}/workstream/${r.workstreamId}`} />
 
       {rows.length === 0 && tappeView.length === 0 ? (

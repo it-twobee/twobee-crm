@@ -135,3 +135,13 @@ l'unica cosa che distingue una riga dall'altra.
 La leggono `lib/person-copy.ts` («assente da N giorni») e la scheda della
 persona, e rispondevano sempre la stessa cosa perché la colonna era vuota da
 sempre. Adesso la aggiorna `registra_presenza` a ogni battito.
+
+## Social e Vendite — §526
+
+Il battito è montato in **tutti** i portali dello staff: `(dashboard)`,
+`(workspace)`, `/vendite` e `/smm` — `lib/presenza.check.ts` legge i quattro layout
+e fallisce se uno lo perde. Prima il solo Social non lo montava: gli account
+«solo Social» risultavano «mai entrati» mentre lavoravano, uno zero che sembrava
+un dato. `/smm` e `/vendite` si registrano come `altro` (etichetta «Social ·
+Vendite»), non più come Admin; la lavagna del solo Social resta anonima
+(`/smm/lavagna` → `/smm`).

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import {
   Archive, CalendarDays, ChartColumn, ChartNoAxesCombined, ClipboardCheck, FileText,
-  FolderOpen, Handshake, Landmark, LayoutGrid, Link2, ReceiptText, UsersRound,
+  FolderOpen, Handshake, HandCoins, Landmark, LayoutGrid, Link2, ReceiptText, UsersRound,
 } from 'lucide-react'
 
 export const labSectionIcons = {
@@ -12,12 +12,14 @@ export const labSectionIcons = {
   risorse: UsersRound,
   iva: ReceiptText,
   'conto-economico': ChartColumn,
+  compensi: HandCoins,
+  catena: Link2,
   previsionale: ChartNoAxesCombined,
   progetti: FolderOpen,
   verifiche: ClipboardCheck,
   fonti: Archive,
   raccordi: Link2,
-  novembre: CalendarDays,
+  mese: CalendarDays,
 }
 
 export default function LabPageHeader({ section, title, children, actions }: {

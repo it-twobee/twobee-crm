@@ -2,6 +2,9 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { isWorkspaceRole, isAdminRole, isSuperAdminRaw, canPreviewClientPortal, sezioneUnica } from '@/lib/permissions'
 import { isPortalRole } from '@/lib/portal/model'
+import { ammessoInTest, eTest } from '@/lib/ambiente'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { decidiMfa, politicaValida, type PoliticaMfa } from '@/lib/sicurezza'
 
 /**
  * Il middleware gira su **ogni** navigazione e su ogni prefetch che Next fa per
@@ -20,6 +23,40 @@ const ROLE_TTL_MS = 30_000
 const ROLE_CACHE_MAX = 500
 type CachedRole = { role?: string | null; app_role?: string | null; email?: string | null; is_active?: boolean | null; at: number }
 const roleCache = new Map<string, CachedRole>()
+
+/* §525 — il codice a due passaggi. Chi ha un fattore attivo e non ha superato il
+   codice non entra; chi non ce l'ha lo attiva solo se la politica lo chiede. I
+   fattori si leggono dal server di auth con la chiave di servizio — mai dal
+   cookie, che l'utente può riscrivere e dove basterebbe togliere la riga dei
+   fattori per saltare il controllo. Se la lettura inciampa si **salta** il
+   controllo invece di chiudere fuori tutti: `MFA_DISABLED=1` è la porta di
+   servizio per il resto. */
+const MFA_TTL_MS = 30_000
+const mfaCache = new Map<string, { ha: boolean; at: number }>()
+let politicaCache: { v: PoliticaMfa; at: number } | null = null
+
+async function haFattoreAttivo(userId: string): Promise<boolean | null> {
+  const hit = mfaCache.get(userId)
+  if (hit && Date.now() - hit.at < MFA_TTL_MS) return hit.ha
+  try {
+    const { data, error } = await createAdminClient().auth.admin.mfa.listFactors({ userId })
+    if (error) { console.error('[mfa] fattori non letti:', error.message); return null }
+    const ha = (data?.factors ?? []).some(f => f.factor_type === 'totp' && f.status === 'verified')
+    if (mfaCache.size >= ROLE_CACHE_MAX) { const old = mfaCache.keys().next().value; if (old) mfaCache.delete(old) }
+    mfaCache.set(userId, { ha, at: Date.now() })
+    return ha
+  } catch (e) { console.error('[mfa] fattori non letti:', (e as Error).message); return null }
+}
+
+async function politicaMfa(): Promise<PoliticaMfa> {
+  if (politicaCache && Date.now() - politicaCache.at < 60_000) return politicaCache.v
+  try {
+    const { data } = await createAdminClient().from('security_settings').select('mfa_required').eq('id', true).maybeSingle()
+    const v = politicaValida(data?.mfa_required) ? data!.mfa_required as PoliticaMfa : 'nessuno'
+    politicaCache = { v, at: Date.now() }
+    return v
+  } catch { return 'nessuno' }
+}
 
 function readRole(userId: string): CachedRole | null {
   const hit = roleCache.get(userId)
@@ -42,7 +79,11 @@ function writeRole(userId: string, row: Omit<CachedRole, 'at'>) {
    perché ognuna si autentica per conto suo, e più di una si accontenta di
    «c'è una sessione» pensando che chi ce l'ha sia di casa. */
 const API_COMUNI = ['/api/invite/', '/api/public/', '/api/version', '/api/auth/']
-const API_SEZIONE = { '/vendite': ['/api/sales/', '/api/google/auth', '/api/google/callback'], '/smm': ['/api/social/', '/api/area-cliente/', '/api/portale/materiali/'] }
+// §517 — il calendario (la propria agenda) per tutti e due; la lavagna per il Social
+const API_SEZIONE = {
+  '/vendite': ['/api/sales/', '/api/google/auth', '/api/google/callback', '/api/google/events', '/api/google/disconnect'],
+  '/smm': ['/api/social/', '/api/area-cliente/', '/api/portale/materiali/', '/api/lavagna/', '/api/google/auth', '/api/google/callback', '/api/google/events', '/api/google/disconnect'],
+}
 
 const PROTECTED_PATHS = [
   '/vendite',
@@ -64,9 +105,10 @@ const PROTECTED_PATHS = [
   '/social',
   '/linkedin',
   '/economics',
-  '/lab',
   '/ad-hoc',
   '/le-mie-attivita',
+  '/consenso',
+  '/sicurezza',
 ]
 
 export async function middleware(request: NextRequest) {
@@ -152,6 +194,12 @@ export async function middleware(request: NextRequest) {
 
   const role = profile?.role
   const appRole = profile?.app_role
+  // nella copia di test entra solo il super admin (docs/ambiente-test.md)
+  if (eTest() && !ammessoInTest(profile)) {
+    if (isApi) return NextResponse.json({ error: 'Ambiente di test riservato' }, { status: 403 })
+    return pathname === '/login' ? supabaseResponse : redirectTo('/login')
+  }
+
   // §505, §509 — chi ha una sezione sola vive lì e da nessun'altra parte
   const casa = sezioneUnica(appRole)
   if (isApi) {
@@ -160,8 +208,29 @@ export async function middleware(request: NextRequest) {
   }
   if (profile?.is_active === false) return pathname === '/login' ? supabaseResponse : redirectTo('/login')
 
+  if (process.env.MFA_DISABLED !== '1') {
+    const fattore = await haFattoreAttivo(user.id)
+    if (fattore !== null) {
+      const esito = decidiMfa({
+        politica: await politicaMfa(), haFattore: fattore, aal: (verificato?.claims as { aal?: string } | undefined)?.aal,
+        admin: isSuperAdminRaw(profile?.email, appRole) || isAdminRole(appRole) || role === 'admin',
+        portale: isPortalRole(profile), percorso: pathname,
+      })
+      // a metà accesso la pagina di login resta lì a chiedere il codice: rimandarla alla dashboard farebbe un giro
+      if (esito === 'ok' && fattore && pathname === '/login' && (verificato?.claims as { aal?: string } | undefined)?.aal !== 'aal2') return supabaseResponse
+      if (esito !== 'ok') {
+        if (isApi) return NextResponse.json({ error: esito === 'sfida' ? 'Serve il codice di verifica' : 'Attiva il codice di verifica' }, { status: 401 })
+        const url = request.nextUrl.clone()
+        url.pathname = esito === 'sfida' ? '/login' : '/sicurezza'
+        url.search = esito === 'sfida' ? '?mfa=1' : '?obbligatorio=1'
+        return NextResponse.redirect(url)
+      }
+    }
+  }
+
   if (casa) {
-    const dentro = pathname === casa || pathname.startsWith(`${casa}/`)
+    // §524 — la pagina del consenso è l'unica uscita lecita dalla propria sezione
+    const dentro = pathname === casa || pathname.startsWith(`${casa}/`) || pathname === '/consenso' || pathname === '/sicurezza'
     return dentro ? supabaseResponse : redirectTo(casa)
   }
 
@@ -178,8 +247,8 @@ export async function middleware(request: NextRequest) {
     const allowedForWorkspace =
       pathname === '/workspace' ||
       pathname.startsWith('/workspace/') ||
-      pathname === '/vendite' || pathname.startsWith('/vendite/') ||
       pathname.startsWith('/onboarding') ||
+      pathname === '/consenso' || pathname === '/sicurezza' ||
       pathname === '/impostazioni/profilo'
     if (!allowedForWorkspace) return redirectTo('/workspace')
     if (isEntryPoint) return redirectTo('/workspace')

@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
   Wallet, TrendingUp, TrendingDown, CalendarClock, Target, Sparkles,
@@ -10,8 +10,10 @@ import { formatCurrency } from '@/lib/utils'
 import { monthLabel, type PlConfig, type PlKind } from '@/lib/pl'
 import {
   billing, relationship, forecast, rfmRaw, rfmScore, trend, upsell, contribution,
-  type ClientInput, type RfmRaw, type Metric,
+  type ClientInput, type ClientMonth, type RfmRaw, type Metric,
 } from '@/lib/client-economics'
+import type { Riscontro } from '@/lib/client-storico'
+import type { Grandezze } from '@/lib/client-grandezze'
 import { type CatalogService } from '@/components/economics/ContractsPanel'
 import { ClientDealsPanel } from '@/components/economics/ClientDealsPanel'
 import type { CostActual } from '@/lib/costs'
@@ -43,7 +45,7 @@ const RFM_TONE: Record<string, string> = {
 export function ClientEconomicsTab({
   client, base, config, kind, catalog, basePath,
   services, profiles, canEdit, mrrStored, mrrSource, paymentStatus,
-  subItems = [], actuals = [], month,
+  subItems = [], actuals = [], month, storico, copertura = [], grandezze,
 }: {
   client: ClientInput
   /** RFM è relativo: serve la fotografia degli altri clienti per i quintili */
@@ -66,12 +68,20 @@ export function ClientEconomicsTab({
   actuals?: CostActual[]
   /** il mese che il conto economico sta guardando */
   month: string
+  /** §519 — da fatture e incassi in banca; il conto economico solo se non ce ne sono */
+  storico: { fonte: 'fatture'; mesi: ClientMonth[]; riscontri: Riscontro[] }
+  /** §531 — i progetti coperti da ogni accordo, con la quota (frazione di 1; vuota = parti uguali) */
+  copertura?: { stream_id: string; project_id: string; share_pct: number | null }[]
+  /** §532 — contrattualizzato, fatturato, incassato mese per mese */
+  grandezze?: Grandezze
 }) {
-  const b = useMemo(() => billing(client), [client])
+  // il conto economico resta la base di RFM e margine; il fatturato che si legge è quello vero
+  const letto = useMemo(() => ({ ...client, history: storico.mesi }), [client, storico.mesi])
+  const b = useMemo(() => billing(letto), [letto])
   const rel = useMemo(() => relationship(client), [client])
   const fc = useMemo(() => forecast(client, 6), [client])
   const rfm = useMemo(() => rfmScore(rfmRaw(client), base), [client, base])
-  const tr = useMemo(() => trend(client), [client])
+  const tr = useMemo(() => trend(letto), [letto])
   const contrib = useMemo(() => contribution(client, config, kind), [client, config, kind])
   const opportunities = useMemo(() => upsell(client, catalog), [client, catalog])
 
@@ -87,27 +97,18 @@ export function ClientEconomicsTab({
   const derived = sold.length > 0
   const mrr = fromContracts
   const origin = mrrOrigin(derived ? 'contratti' : 'anagrafica', sold.length)
-  const peak = Math.max(1, ...client.history.map(h => h.amount), ...fc.rows.map(r => r.amount))
-  const renewal = rel.renewalInDays
+  const peak = Math.max(1, ...letto.history.map(h => h.amount), ...fc.rows.map(r => r.amount))
 
   return (
     <div className="space-y-5">
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2">
         <Kpi icon={<Wallet className="w-4 h-4 text-gold-text" />} label="Fatturato storico" m={b.lifetime} fmt={eur} />
-        <Kpi icon={<Repeat className="w-4 h-4 text-success" />} label="Canone attivo"
-          m={{
-            value: mrr, ready: mrr > 0,
-            basis: derived
-              ? (mrr > 0 ? `somma dei canoni attivi · ${origin.label}` : 'nessun contratto ricorrente attivo')
-              : 'nessun contratto: quota i progetti qui sotto',
-          }}
-          fmt={n => `${eur(n)}/mese`} />
-        <Kpi icon={<CalendarClock className="w-4 h-4 text-info" />} label="Durata rapporto" m={rel.months}
-          fmt={n => `${n} mes${n === 1 ? 'e' : 'i'}`} />
         <Kpi icon={tr.ready && tr.value < 0 ? <TrendingDown className="w-4 h-4 text-error" /> : <TrendingUp className="w-4 h-4 text-success" />}
           label="Andamento" m={tr} fmt={pc} tone={tr.ready ? (tr.value < 0 ? 'error' : 'success') : undefined} />
       </div>
+
+      {grandezze && grandezze.mesi.length > 0 && <TreGrandezze g={grandezze} />}
 
       {/* ── §194 · un posto solo dove si quota: per lavoro ── */}
       <ClientDealsPanel
@@ -125,6 +126,7 @@ export function ClientEconomicsTab({
         defaultStart={client.contract_start?.slice(0, 10) ?? null}
         defaultEnd={client.contract_end?.slice(0, 10) ?? null}
         month={month}
+        copertura={copertura}
       />
 
       {!derived && mrrStored > 0 && (
@@ -168,7 +170,7 @@ export function ClientEconomicsTab({
         <div className="flex items-start justify-between gap-3 flex-wrap mb-3">
           <div>
             <h3 className="flex items-center gap-2 text-sm font-bold text-text-primary">
-              <Sparkles className="w-4 h-4 text-gold-text" />Previsionale 6 mesi
+              <Sparkles className="w-4 h-4 text-gold-text" />Previsionale 6 mesi, dal mese in corso
             </h3>
             <p className="text-2xs text-text-tertiary mt-0.5">
               Non è una stima: è la somma dei contratti attivi se nessuno disdice
@@ -203,13 +205,13 @@ export function ClientEconomicsTab({
         )}
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div>
         {/* ── storico ── */}
         <section className="bg-surface border border-border rounded-2xl p-5 shadow-soft">
           <div className="flex items-start justify-between gap-2 flex-wrap mb-1">
             <h3 className="text-sm font-bold text-text-primary">Fatturato mese per mese</h3>
             {/* §178: lo stato esiste solo se esiste qualcosa da incassare */}
-            {client.history.length > 0 || client.installments.length > 0 ? (
+            {letto.history.length > 0 || client.installments.length > 0 ? (
               <span className={`text-2xs font-semibold px-2 py-0.5 rounded-full border ${PAY_TONE[paymentStatus] ?? 'bg-surface-active border-border-strong text-text-secondary'}`}
                 title={PAYMENT_STATUS_HINT}>
                 {PAY_LABEL[paymentStatus] ?? paymentStatus}
@@ -220,15 +222,31 @@ export function ClientEconomicsTab({
               </span>
             )}
           </div>
+          <p className="text-2xs text-text-tertiary mb-1">
+            {storico.mesi.length
+              ? 'Dalle fatture emesse; l’incasso è la data del movimento in banca.'
+              : 'Nessuna fattura emessa per questo cliente: il fatturato nasce dalle fatture, non dal conto economico.'}
+          </p>
           <p className="text-2xs text-text-tertiary mb-3">{b.lifetime.basis}</p>
-          {client.history.length === 0 ? (
-            <NotReady basis="nessun mese di conto economico registrato per questo cliente"
-              action="I mesi si popolano da Economics → Conto economico." />
+          {storico.riscontri.length > 0 && (
+            <div className="mb-3 rounded-xl border border-warning/40 bg-warning-dim p-3">
+              <p className="flex items-center gap-1.5 text-2xs font-bold text-warning"><AlertTriangle className="w-3.5 h-3.5 shrink-0" />Manca il riscontro</p>
+              <ul className="mt-1.5 space-y-1">
+                {storico.riscontri.slice(0, 6).map((r, i) => (
+                  <li key={i} className="text-2xs text-text-secondary"><span className="font-semibold text-text-primary">{monthLabel(r.month)}</span> · {r.amount > 0.005 ? `${eur(r.amount)} · ` : ''}{r.detail}</li>
+                ))}
+                {storico.riscontri.length > 6 && <li className="text-2xs text-text-tertiary">e altri {storico.riscontri.length - 6}</li>}
+              </ul>
+            </div>
+          )}
+          {letto.history.length === 0 ? (
+            <NotReady basis="nessuna fattura emessa per questo cliente"
+              action="Compare quando carichi la fattura o la colleghi a un accordo da Economics." />
           ) : (
             <div className="space-y-1.5">
-              {client.history.slice(-12).map(h => (
+              {letto.history.slice(-12).map(h => (
                 <div key={h.month} className="flex items-center gap-3">
-                  <Link href={`/economics?m=${h.month}`} className="w-24 shrink-0 text-2xs text-text-secondary hover:text-gold-text">
+                  <Link href={`/economics/conto-economico?m=${h.month}`} className="w-24 shrink-0 text-2xs text-text-secondary hover:text-gold-text">
                     {monthLabel(h.month)}
                   </Link>
                   <div className="flex-1 h-2 rounded-full bg-surface-active overflow-hidden">
@@ -248,52 +266,6 @@ export function ClientEconomicsTab({
             <Small label="Media mensile" m={b.avgMonth} />
             <Small label="Residuo TwoBee" m={contrib.residual} />
           </div>
-        </section>
-
-        {/* ── portafoglio ── */}
-        <section className="bg-surface border border-border rounded-2xl p-5 shadow-soft">
-          <h3 className="flex items-center gap-2 text-sm font-bold text-text-primary mb-1">
-            <Briefcase className="w-4 h-4 text-gold-text" />Portafoglio
-          </h3>
-          <p className="text-2xs text-text-tertiary mb-3">
-            {client.projects.length} progett{client.projects.length === 1 ? 'o' : 'i'} · {client.streams.length} contratt{client.streams.length === 1 ? 'o' : 'i'}
-          </p>
-
-          {client.projects.length === 0 ? (
-            <NotReady basis="nessun progetto per questo cliente" />
-          ) : (
-            <div className="space-y-1.5">
-              {client.projects.map(p => {
-                const own = client.streams.filter(s => s.project_id === p.id)
-                const rec = own.filter(s => s.billing === 'recurring' && s.status === 'attivo')
-                  .reduce((n, s) => n + s.amount, 0)
-                const one = own.filter(s => s.billing === 'one_off').reduce((n, s) => n + s.amount, 0)
-                return (
-                  <Link key={p.id} href={`${basePath}/${p.id}?tab=economics`}
-                    className="flex items-center gap-2 px-3 py-2 rounded-xl border border-border hover:bg-surface-hover transition-colors">
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-2xs font-semibold text-text-primary truncate">{p.name}</span>
-                      <span className="block text-2xs text-text-tertiary">{p.status}</span>
-                    </span>
-                    {rec > 0 && <span className="text-2xs tabular text-success shrink-0">{eur(rec)}/mese</span>}
-                    {one > 0 && <span className="text-2xs tabular text-accent shrink-0">{eur(one)}</span>}
-                    {own.length === 0 && <span className="text-2xs text-text-tertiary shrink-0">senza contratto</span>}
-                  </Link>
-                )
-              })}
-            </div>
-          )}
-
-          {renewal !== null && (
-            <p className={`flex items-start gap-2 text-2xs mt-3 pt-3 border-t border-border ${
-              renewal < 0 ? 'text-error' : renewal < 60 ? 'text-warning' : 'text-text-tertiary'
-            }`}>
-              <Clock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-              {renewal < 0
-                ? `Contratto scaduto da ${-renewal} giorni`
-                : `Rinnovo fra ${renewal} giorni`}
-            </p>
-          )}
         </section>
       </div>
 
@@ -390,6 +362,70 @@ function NotReady({ basis, action }: { basis: string; action?: string }) {
     <div className="rounded-xl border border-dashed border-border p-4 text-center">
       <p className="text-2xs text-text-tertiary">{basis}</p>
       {action && <p className="text-2xs text-gold-text font-semibold mt-1">{action}</p>}
+    </div>
+  )
+}
+
+/* §532 — venduto, fatturato, incassato: tre fonti, tre colonne, mai sommate */
+function TreGrandezze({ g }: { g: Grandezze }) {
+  const [tutti, setTutti] = useState(false)
+  const mesi = (tutti ? g.mesi : g.mesi.slice(-12)).slice().reverse()
+  const nd = (v: number | null) => v === null ? 'n/d' : eur(v)
+  return (
+    <section className="bg-surface border border-border rounded-2xl p-5 shadow-soft">
+      <div className="flex items-start justify-between gap-3 flex-wrap mb-3">
+        <div>
+          <h3 className="text-sm font-bold text-text-primary">Contrattualizzato · fatturato · incassato</h3>
+          <p className="text-2xs text-text-tertiary mt-0.5">Tre cose diverse, dalla loro fonte. Una fattura e il suo bonifico sono la stessa vendita vista due volte: non si sommano.</p>
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3 mb-3">
+        <Grandezza titolo="Contrattualizzato" valore={eur(g.totali.contrattualizzato)} fonte="Accordi e scadenze: gli impegni economici maturati" />
+        <Grandezza titolo="Fatturato" valore={nd(g.totali.fatturato)} fonte={g.archivioDa ? 'Fatture e note di credito emesse' : 'Nessuna fattura in archivio'} />
+        <Grandezza titolo="Incassato" valore={nd(g.totali.incassato)} fonte={g.archivioDa ? 'Fatture con la data del movimento riconciliato in banca' : 'Nessuna fattura in archivio'} />
+      </div>
+      {g.archivioDa && (g.daFatturare !== null || g.daIncassare !== null) && (
+        <div className="flex flex-wrap gap-x-5 gap-y-1 mb-3 text-2xs">
+          <span className={g.daFatturare ? 'font-semibold text-warning' : 'text-text-secondary'}>Da fatturare: {nd(g.daFatturare)} <span className="font-normal text-text-tertiary">(maturato nel contratto, non ancora in fattura)</span></span>
+          <span className={g.daIncassare ? 'font-semibold text-warning' : 'text-text-secondary'}>Da incassare: {nd(g.daIncassare)} <span className="font-normal text-text-tertiary">(fatturato, non ancora arrivato)</span></span>
+          {g.fuoriBanca.fatture > 0 && <span className="text-text-secondary">Chiuse fuori banca: {eur(g.fuoriBanca.importo)} <span className="text-text-tertiary">({g.fuoriBanca.fatture === 1 ? '1 fattura' : `${g.fuoriBanca.fatture} fatture`} · {g.fuoriBanca.fonti.join(', ')}; pagate, ma non incassate in banca)</span></span>}
+          <span className="text-text-tertiary">confronto dal {monthLabel(g.archivioDa)}, quando comincia l’archivio delle fatture</span>
+        </div>
+      )}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[420px] text-2xs">
+          <thead><tr className="text-left text-text-tertiary">
+            <th scope="col" className="py-1.5 pr-3 font-semibold">Mese</th>
+            <th scope="col" className="py-1.5 px-2 text-right font-semibold">Contrattualizzato</th>
+            <th scope="col" className="py-1.5 px-2 text-right font-semibold">Fatturato</th>
+            <th scope="col" className="py-1.5 pl-2 text-right font-semibold">Incassato</th>
+          </tr></thead>
+          <tbody>
+            {mesi.map(m => (
+              <tr key={m.month} className="border-t border-border/60">
+                <td className="py-1.5 pr-3 text-text-secondary">{monthLabel(m.month)}</td>
+                <td className="py-1.5 px-2 text-right tabular text-text-primary">{eur(m.contrattualizzato)}</td>
+                <td title={m.recuperato ? 'Sotto il contratto, recuperato da una fattura successiva' : undefined} className={`py-1.5 px-2 text-right tabular ${m.mancante > 0 ? 'text-warning' : 'text-text-primary'}`}>{nd(m.fatturato)}</td>
+                <td className="py-1.5 pl-2 text-right tabular text-text-primary">{nd(m.incassato)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {g.mesi.length > 12 && (
+        <button type="button" onClick={() => setTutti(v => !v)} className="mt-2 text-2xs font-semibold text-gold-text hover:opacity-80">{tutti ? 'Mostra solo gli ultimi 12 mesi' : `Mostra tutti i ${g.mesi.length} mesi`}</button>
+      )}
+      <p className="mt-2 text-2xs text-text-tertiary">In giallo il fatturato sotto il contratto dopo l’inizio dell’archivio e non ancora recuperato: se una fattura successiva copre la differenza (due quote in una fattura) il mese non è un errore.</p>
+    </section>
+  )
+}
+
+function Grandezza({ titolo, valore, fonte }: { titolo: string; valore: string; fonte: string }) {
+  return (
+    <div className="rounded-xl border border-border bg-background/40 p-3">
+      <p className="text-2xs font-semibold text-text-secondary">{titolo}</p>
+      <p className="text-xl font-bold text-text-primary tabular mt-0.5">{valore}</p>
+      <p className="text-2xs text-text-tertiary mt-0.5">{fonte}</p>
     </div>
   )
 }

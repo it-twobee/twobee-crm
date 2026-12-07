@@ -10,6 +10,7 @@ import {
 import { cn } from '@/lib/utils'
 import type { HrRequest, VacationBalance } from '@/lib/types/database'
 import { VoceSezione } from '@/components/workspace/VoceSezione'
+import { avvisaRichiestaHr } from '@/app/actions/hr-requests'
 
 const TYPE_LABELS: Record<string, string> = {
   ferie: 'Ferie',
@@ -107,6 +108,7 @@ export function WorkspaceHR({ requests: initialRequests, profileId, vacationBala
     setSubmitting(false)
     if (error) { toast.error('Errore invio richiesta'); return }
     toast.success('Richiesta inviata')
+    void avvisaRichiestaHr((data as HrRequest).id)
     setRequests(prev => [data as HrRequest, ...prev])
     setShowForm(false)
     setForm({ type: 'ferie', start_date: '', end_date: '', notes: '', amount: '', is_full_day: true, start_time: '', end_time: '', file: null })

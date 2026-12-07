@@ -89,9 +89,10 @@ const conContratti = base({
   ],
 })
 const f = forecast(conContratti, 6, TODAY)
-eq('agosto: entrambi i canoni', f.rows[0].amount, 3500)
-eq('ottobre: il secondo è scaduto', f.rows[2].amount, 3000)
-eq('totale sei mesi', f.total.value, 19000)
+eq('il mese in corso (luglio) è dentro: entrambi i canoni', f.rows[0].amount, 3500)
+eq('ottobre: il secondo è scaduto', f.rows[3].amount, 3000)
+eq('totale sei mesi, da luglio', f.total.value, 19500)
+eq('un lavoro a corpo che finisce non è un rinnovo', forecast(base({ streams: [S({ id: 'u', billing: 'one_off', amount: 3000, start_date: '2026-07-01', end_date: '2026-07-31' })] }), 6, TODAY).expiring.length, 0)
 eq('contratto in scadenza segnalato', f.expiring.map(s => s.id), ['b'])
 
 console.log('\n— RFM: relativo, e lo dice quando non lo è —')

@@ -67,7 +67,7 @@ origin/main e /api/version prima di dichiarare il deploy.
 ## Previsionale implementato, in verifica
 
 File: lib/lab-forecast.ts (motore puro), lib/lab-forecast-load.ts (lettore
-protetto), lib/lab-forecast.check.ts, app/(dashboard)/lab/previsionale/page.tsx,
+protetto), lib/lab-forecast.check.ts, app/(dashboard)/economics/previsionale/page.tsx,
 link home Lab. Estensioni additive: projectedMonthRows in lib/pl-rows.ts,
 export del validatore isTerms già esistente in lib/cash-calendar.ts.
 Non sono cambiate percentuali, formule o regole delle pagine in uso.

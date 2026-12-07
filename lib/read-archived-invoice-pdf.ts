@@ -1,7 +1,7 @@
 import { suggestArchivedInvoice } from '@/lib/archived-invoice'
 
 export async function readArchivedInvoiceText(id: string, signal?: AbortSignal) {
-  const response = await fetch(`/api/lab/invoice-archive/${id}`, { signal })
+  const response = await fetch(`/api/economics/invoice-archive/${id}`, { signal })
   if (!response.ok) throw Error('PDF non disponibile.')
   const pdfjs = await import('pdfjs-dist/build/pdf.min.mjs')
   pdfjs.GlobalWorkerOptions.workerSrc = `/pdfjs/${pdfjs.version}/pdf.worker.min.mjs`

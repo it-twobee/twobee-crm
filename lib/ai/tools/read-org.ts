@@ -69,7 +69,7 @@ export const listTeam: AnyTool = {
 // alle cartelle, non a memoria.
 const DASHBOARD_PATHS = [
   '/dashboard', '/clienti', '/progetti', '/ad-hoc', '/le-mie-attivita', '/calendario',
-  '/chat', '/customer-care', '/documenti', '/economics', '/feedback', '/hr', '/asana', '/impostazioni',
+  '/chat', '/customer-care', '/documenti', '/economics', '/feedback', '/hr', '/impostazioni',
 ]
 const WORKSPACE_PATHS = [
   '/workspace', '/workspace/attivita', '/workspace/progetti', '/workspace/ad-hoc',

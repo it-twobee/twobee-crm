@@ -104,13 +104,16 @@ export function validaVoce(raw: unknown, adessoMs: number, tipi: readonly TipoVo
   const esiti = ESITI[type]
   let outcome: string | null = null
   if (esiti) {
-    if (typeof v.outcome !== 'string' || !esiti.includes(v.outcome)) return { ok: false, motivo: `Scegli com’è andata la ${ETICHETTA_TIPO[type].toLowerCase()}` }
-    outcome = v.outcome
+    // l'esito è facoltativo (§567): si registra anche solo «ho sentito il cliente»; se c'è, dev'essere uno dei validi
+    if (typeof v.outcome === 'string' && v.outcome) {
+      if (!esiti.includes(v.outcome)) return { ok: false, motivo: `Esito non valido per la ${ETICHETTA_TIPO[type].toLowerCase()}` }
+      outcome = v.outcome
+    }
   }
   let direction: Direzione | null = null
   if (CON_VERSO.includes(type)) {
-    if (v.direction !== 'uscita' && v.direction !== 'entrata') return { ok: false, motivo: 'Scegli se l’abbiamo inviato o ricevuto' }
-    direction = v.direction
+    if (v.direction === 'uscita' || v.direction === 'entrata') direction = v.direction
+    else if (v.direction != null && v.direction !== '') return { ok: false, motivo: 'Verso non valido' }
   }
 
   if (typeof v.occurred_at !== 'string') return { ok: false, motivo: 'Manca quando è successo' }

@@ -88,7 +88,7 @@ export const CHART_IDS = ['importi', 'clienti', 'stati', 'calendario', 'avvii', 
 export type ChartId = (typeof CHART_IDS)[number]
 
 type Ctx = { streams: RevenueStream[]; installments: Installment[]; coverage: Coverage; clients: Map<string, string>; today: string }
-const href = (id: string) => `/lab/accordi?accordo=${encodeURIComponent(id)}`
+const href = (id: string) => `/economics/accordi?accordo=${encodeURIComponent(id)}`
 const amountOf = (s: RevenueStream, billing: 'recurring' | 'one_off') => s.billing === billing ? chartValue(s.amount) : null
 
 export function dealCharts({ streams, installments, coverage, clients, today }: Ctx): Record<ChartId, DealChart> {

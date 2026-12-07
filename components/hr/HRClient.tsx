@@ -1,5 +1,6 @@
 'use client'
 
+import { SoloTu } from '@/components/shared/SoloTu'
 import { useState } from 'react'
 import {
   Users, Calendar, Star, ClipboardList, Plus, Check, X,
@@ -31,9 +32,13 @@ interface Props {
   payslips: Payslip[]
   currentUserId: string
   isAdmin: boolean
+  /** §533 — le buste paga le legge chi ha la capacità, non chi coordina */
+  puoCedolini?: boolean
+  /** §517 — la tab Team è ancora in prova: la vede solo il super admin */
+  sperimentale?: boolean
 }
 
-type Tab = 'richieste' | 'team' | 'ferie' | 'buste' | 'performance' | 'organigramma' | 'risorse'
+type Tab = 'richieste' | 'team' | 'ferie' | 'buste' | 'organigramma'
 
 const ic = 'w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-gold/50'
 
@@ -244,10 +249,10 @@ function ReviewModal({ reviewee, currentUserId, quarter, existing, onClose, onSa
   )
 }
 
-export function HRClient({ profiles, leaves: initialLeaves, reviews: initialReviews, orgUnits, orgMembers, resourceProfiles, hrRequests, payslips, currentUserId, isAdmin }: Props) {
+export function HRClient({ profiles, leaves: initialLeaves, reviews: initialReviews, orgUnits, orgMembers, resourceProfiles, hrRequests, payslips, currentUserId, isAdmin, puoCedolini = isAdmin, sperimentale = false }: Props) {
   const hrPending = hrRequests.filter(r => r.status === 'pending').length
   // la coda delle richieste è la prima cosa da guardare quando qualcuno aspetta
-  const [tab, setTab] = useState<Tab>(hrPending > 0 ? 'richieste' : 'team')
+  const [tab, setTab] = useState<Tab>(hrPending > 0 ? 'richieste' : sperimentale ? 'team' : 'ferie')
   const [leaves, setLeaves] = useState(initialLeaves)
   const [reviews, setReviews] = useState(initialReviews)
   const [showLeaveModal, setShowLeaveModal] = useState(false)
@@ -313,26 +318,24 @@ export function HRClient({ profiles, leaves: initialLeaves, reviews: initialRevi
       <div className="flex bg-surface border border-border rounded-xl p-1 gap-1 w-fit">
         {([
           { key: 'richieste', label: `Richieste${hrPending > 0 ? ` (${hrPending})` : ''}`, icon: <ClipboardList className="w-3.5 h-3.5" /> },
-          { key: 'team', label: 'Team', icon: <Users className="w-3.5 h-3.5" /> },
+          ...(sperimentale ? [{ key: 'team', label: 'Team', icon: <Users className="w-3.5 h-3.5" /> }] : []),
           { key: 'ferie', label: `Assenze${pending.length > 0 ? ` (${pending.length})` : ''}`, icon: <Calendar className="w-3.5 h-3.5" /> },
           /* §309 — le buste paga si caricavano **solo** da `/workspace/buste-paga`:
              un admin che gestisce il personale doveva entrare nel portale del
              team per allegare un cedolino. Qui c'è lo stesso componente, non una
              seconda copia — chi carica e chi legge devono vedere la stessa cosa. */
-          { key: 'buste', label: `Buste paga${payslips.length > 0 ? ` (${payslips.length})` : ''}`, icon: <FileText className="w-3.5 h-3.5" /> },
-          { key: 'performance', label: 'Performance', icon: <Star className="w-3.5 h-3.5" /> },
+          ...(puoCedolini ? [{ key: 'buste', label: `Buste paga${payslips.length > 0 ? ` (${payslips.length})` : ''}`, icon: <FileText className="w-3.5 h-3.5" /> }] : []),
           { key: 'organigramma', label: 'Organigramma', icon: <Network className="w-3.5 h-3.5" /> },
-          { key: 'risorse', label: 'Risorse', icon: <Contact className="w-3.5 h-3.5" /> },
         ] as { key: Tab; label: string; icon: React.ReactNode }[]).map(t => (
           <button key={t.key} onClick={() => setTab(t.key)}
             className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${tab === t.key ? 'bg-gold text-on-gold' : 'text-text-secondary hover:text-text-primary'}`}>
-            {t.icon}{t.label}
+            {t.icon}{t.label}{t.key === 'team' && <SoloTu className="w-3.5 h-3.5" />}
           </button>
         ))}
       </div>
 
       {/* ── TEAM ── */}
-      {tab === 'team' && (
+      {tab === 'team' && sperimentale && (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {teamProfiles.map(p => {
             const isExpanded = expandedProfile === p.id
@@ -501,69 +504,9 @@ export function HRClient({ profiles, leaves: initialLeaves, reviews: initialRevi
         </div>
       )}
 
-      {/* ── PERFORMANCE ── */}
-      {tab === 'performance' && (
-        <div className="space-y-4">
-          <div className="flex items-center gap-3">
-            <p className="text-sm text-text-secondary">Trimestre corrente: <span className="text-gold-text font-bold">{currentQuarter}</span></p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {teamProfiles.map(p => {
-              const review = reviews.find(r => r.reviewee_id === p.id && r.quarter === currentQuarter)
-              const avg = review
-                ? (((review.score_quality ?? 0) + (review.score_speed ?? 0) + (review.score_communication ?? 0) + (review.score_initiative ?? 0)) / 4).toFixed(1)
-                : null
-              return (
-                <div key={p.id} className="bg-surface border border-border rounded-xl p-5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-gold/10 flex items-center justify-center text-xs font-black text-gold-text overflow-hidden">
-                        {avatar(p)}
-                      </div>
-                      <div>
-                        <p className="text-sm font-bold text-text-primary">{p.full_name}</p>
-                        <p className="text-xs text-text-secondary capitalize">{p.app_role}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {avg
-                        ? <span className={`text-lg font-black ${parseFloat(avg) >= 4 ? 'text-success' : parseFloat(avg) >= 3 ? 'text-warning' : 'text-error'}`}>{avg}<span className="text-xs text-text-secondary">/5</span></span>
-                        : <span className="text-xs text-text-tertiary">Non valutato</span>
-                      }
-                      {isAdmin && (
-                        <button onClick={() => setReviewTarget(p)} className="p-1.5 text-text-secondary hover:text-gold-text">
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  {review ? (
-                    <div className="space-y-2">
-                      <ScoreBar label="Qualità" value={review.score_quality} />
-                      <ScoreBar label="Velocità" value={review.score_speed} />
-                      <ScoreBar label="Comunicazione" value={review.score_communication} />
-                      <ScoreBar label="Iniziativa" value={review.score_initiative} />
-                      {review.strengths && <p className="text-xs text-text-secondary border-t border-border pt-2">💪 {review.strengths}</p>}
-                      {review.improvements && <p className="text-xs text-text-secondary">📈 {review.improvements}</p>}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-text-tertiary">Nessuna review per {currentQuarter}</p>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      )}
-
       {/* ── ORGANIGRAMMA ── */}
       {tab === 'organigramma' && (
         <Organigramma profiles={profiles} units={orgUnits} members={orgMembers} isAdmin={isAdmin} />
-      )}
-
-      {/* ── RISORSE ── */}
-      {tab === 'risorse' && (
-        <ResourceProfilesTab profiles={profiles} initialResourceProfiles={resourceProfiles} />
       )}
 
       {showLeaveModal && (

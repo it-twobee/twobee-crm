@@ -153,7 +153,7 @@ export const createTask: AnyTool = {
 
 export const updateTask: AnyTool = {
   name: 'update_task',
-  description: 'Modifica una task: stato, scadenza, priorità, titolo, descrizione, ore stimate.',
+  description: 'Modifica una task: stato, scadenza, priorità, titolo, descrizione.',
   parameters: schema({
     task_id: S.str('UUID della task'),
     stato: S.enum('Nuovo stato', STATUSES),
@@ -161,7 +161,6 @@ export const updateTask: AnyTool = {
     priorita: S.enum('Nuova priorità', PRIORITIES),
     titolo: S.str('Nuovo titolo'),
     descrizione: S.str('Nuova descrizione'),
-    ore_stimate: S.num('Ore stimate'),
   }, ['task_id']),
   mutating: true,
   risky: false,
@@ -169,7 +168,7 @@ export const updateTask: AnyTool = {
   async run(
     args: {
       task_id: string; stato?: string; scadenza?: string; priorita?: string
-      titolo?: string; descrizione?: string; ore_stimate?: number
+      titolo?: string; descrizione?: string
     },
     c,
   ) {
@@ -182,7 +181,6 @@ export const updateTask: AnyTool = {
     if (args.priorita) patch.priority = args.priorita as Priority
     if (args.titolo) patch.title = args.titolo
     if (args.descrizione !== undefined) patch.description = args.descrizione
-    if (args.ore_stimate !== undefined) patch.estimated_hours = args.ore_stimate
     if (!Object.keys(patch).length) return { error: 'Nessun campo da modificare' }
 
     // Lo stato passa dall'action dedicata: è lei a scrivere completed_at, che la

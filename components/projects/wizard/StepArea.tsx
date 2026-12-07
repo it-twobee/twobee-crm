@@ -17,8 +17,8 @@ export function StepArea({
   value, onChange, counts,
 }: { value: ProjectArea | ''; onChange: (a: ProjectArea) => void; counts: Record<string, number> }) {
   return (
-    <div>
-      <StepHead title="In quale area ricade?" hint="Determina i workstream disponibili al passo successivo." />
+    <div id="wiz-area" className="scroll-mt-2">
+      <StepHead title="In quale area ricade?" hint="Determina i servizi disponibili al passo successivo." />
       <div className="grid gap-3 sm:grid-cols-3">
         {AREAS.map(a => (
           <button key={a.key} type="button" onClick={() => onChange(a.key)} aria-pressed={value === a.key}

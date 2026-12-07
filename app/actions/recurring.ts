@@ -88,7 +88,7 @@ export async function createRecurring(input: {
      messa» senza che arrivi nulla. */
   const dove = [input.project_id, input.workstream_id, input.milestone_id]
   const adHoc = dove.every(v => !v)
-  if (!adHoc && !dove.every(Boolean)) throw new Error('Una ricorrente di progetto vuole progetto, workstream e milestone')
+  if (!adHoc && !dove.every(Boolean)) throw new Error('Una ricorrente di progetto vuole progetto e milestone')
   if (!input.title.trim()) throw new Error('La ricorrente ha bisogno di un titolo')
   /* §346 — senza responsabile la serie resta ferma. Su una di progetto la
      ritrova il pannello della corsia; una ad hoc senza responsabile non sta

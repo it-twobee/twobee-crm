@@ -178,3 +178,10 @@ rilascia token con `aud: authenticated`, validi per tutto il progetto, quindi
 persona con gli stessi permessi.
 
 Gate: `npx tsx lib/mcp/protocollo.check.ts`.
+
+## Agente opportunità su `/clienti` — 6 dicembre 2026
+
+Al posto di «Priorità oggi» (task, milestone, PED: erano del lavoro, non dei clienti) la lista clienti apre con l'**agente opportunità** (`components/clients/OpportunitaAgent.tsx`). Si divide in due parti, e non vanno confuse:
+
+- **Proattivo, senza modello.** `lib/opportunita.ts` (pura, `lib/opportunita.check.ts`) legge i dati e propone: *da quotare* (progetto attivo che nessun accordo paga), *rinnovo* (accordo ricorrente attivo che scade entro 60 giorni o è scaduto), *riattivare* (cliente in pending, con l'ultimo canone), *nuova area* (cliente attivo che compra solo Growth o solo Digital). Ogni voce porta la **prova** e un valore annuo **solo se si deduce da un numero scritto** (canone × 12, fatturato degli ultimi 12 mesi, IVA esclusa); altrimenti «valore n/d» e va in coda. Il lavoro non pagato viene prima di tutto. Lead, persi e interni non entrano. Solo per chi legge i conti.
+- **Chat con l'agente.** «Approfondisci» e il campo di testo non rispondono da sé: aprono l'assistente Ctrl+J (`AssistantLauncher`, evento `assistant-ask`) con la domanda già scritta e le prove nel messaggio. Quindi valgono gli stessi tre strati di permessi e gli stessi strumenti; richiede `GROQ_API_KEY` (nella copia di test non c'è).

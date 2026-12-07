@@ -24,7 +24,7 @@ export default function LabInvoiceArchiveList({ rows, query, page, more, size, s
   const selectionCount = Object.keys(selection).length
   const ready = review?.filter(row => row.draft && !row.invoiceId && confirmed[row.id]) ?? []
   const pages = total ? Math.max(1, Math.ceil(total / size)) : null
-  const href = (next: number, id?: string, rows = size, status: ArchiveState = state) => `/lab/fonti?${new URLSearchParams({
+  const href = (next: number, id?: string, rows = size, status: ArchiveState = state) => `/economics/fonti?${new URLSearchParams({
     ...(query ? { archivio: query } : {}), ...(status !== 'tutti' ? { stato: status } : {}), ...(next ? { pagina: String(next) } : {}), ...(rows !== ARCHIVE_PAGE_SIZES[0] ? { righe: String(rows) } : {}), ...(id ? { pdf: id } : {}),
   })}#${id ? 'acquisisci-pdf' : 'archivio-documenti'}`
 
@@ -139,9 +139,9 @@ export default function LabInvoiceArchiveList({ rows, query, page, more, size, s
                 {row.draft && <p className="text-2xs text-text-secondary">{row.draft.date} · {row.draft.vatId} · {row.draft.total} {row.draft.currency} · Imponibile {row.draft.net} · IVA {row.draft.vat}</p>}
                 {row.message && <p className={`text-2xs ${row.invoiceId ? 'text-success' : 'text-warning'}`}>{row.message}</p>}
               </div>
-              <a href={`/api/lab/invoice-archive/${row.id}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-2xs text-gold-text underline">Apri PDF</a>
-              {row.invoiceId && <Link href={`/lab/abbina?documento=${row.invoiceId}`} className={secondary}>Raccorda con la banca</Link>}
-              {row.manual && <Link href={`/lab/fonti?${new URLSearchParams({ archivio: row.filename, pdf: row.id })}#acquisisci-pdf`} className={secondary}>Compila singolarmente</Link>}
+              <a href={`/api/economics/invoice-archive/${row.id}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-2xs text-gold-text underline">Apri PDF</a>
+              {row.invoiceId && <Link href={`/economics/abbina?documento=${row.invoiceId}`} className={secondary}>Raccorda con la banca</Link>}
+              {row.manual && <Link href={`/economics/fonti?${new URLSearchParams({ archivio: row.filename, pdf: row.id })}#acquisisci-pdf`} className={secondary}>Compila singolarmente</Link>}
               {!row.invoiceId && row.draft && <button type="button" className={secondary} disabled={busy} onClick={() => {
                 setReview(current => current?.filter(item => item.id !== row.id) ?? null)
                 setSelection(current => {
@@ -173,8 +173,8 @@ export default function LabInvoiceArchiveList({ rows, query, page, more, size, s
                     <span className="text-2xs text-text-secondary">{row.uploadedAt?.slice(0, 10)} · {invoiceId ? 'Associato al registro' : 'PDF in archivio'}</span>
                   </span>
                 </label>
-                <a href={`/api/lab/invoice-archive/${row.id}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-2xs text-gold-text underline">Apri PDF</a>
-                <Link href={invoiceId ? `/lab/fatturazione?documento=${invoiceId}` : href(page, row.id)} className="inline-flex min-h-11 items-center rounded-lg bg-gold-dim px-3 text-2xs font-semibold text-gold-text">
+                <a href={`/api/economics/invoice-archive/${row.id}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-2xs text-gold-text underline">Apri PDF</a>
+                <Link href={invoiceId ? `/economics/fatturazione?documento=${invoiceId}` : href(page, row.id)} className="inline-flex min-h-11 items-center rounded-lg bg-gold-dim px-3 text-2xs font-semibold text-gold-text">
                   {invoiceId ? 'Apri fattura' : 'Acquisisci come fattura'}
                 </Link>
               </li>

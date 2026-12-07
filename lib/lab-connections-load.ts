@@ -3,6 +3,7 @@ import { loadLabReconciliationStore } from '@/lib/lab-reconciliations-store'
 import { requireLabAdmin } from '@/lib/lab-guard'
 import { readLabRows } from '@/lib/lab-read'
 import type { LabConnectionData } from '@/lib/lab-connections'
+import { loadInvoiceMarks } from '@/lib/lab-invoice-marks-load'
 
 export async function loadLabConnections(today: string): Promise<LabConnectionData | null> {
   await requireLabAdmin()
@@ -17,9 +18,10 @@ export async function loadLabConnections(today: string): Promise<LabConnectionDa
       readLabRows('f24_lines', 'id,doc_id,vat_settlement_id', today), readLabRows('vat_settlements', 'id,year,quarter', today),
       readLabRows('pl_payouts', 'id,month_id,person_label', today), loadLabReconciliationStore(today),
     ])
+    const invoiceMarks = await loadInvoiceMarks()
     if (reconciliations.error) throw new Error(reconciliations.error)
     const active = new Set(reconciliations.heads.filter(h => h.status === 'active').map(h => h.id))
-    return { invoiceShares: reconciliations.items.filter(i => active.has(i.reconciliation_id)), revenue, costs, months, allocations, legacy, slips, hrInvoices, pdfs, salaryLinks, people, f24, f24Lines, settlements, payouts }
+    return { invoiceShares: reconciliations.items.filter(i => active.has(i.reconciliation_id)), invoiceMarks, revenue, costs, months, allocations, legacy, slips, hrInvoices, pdfs, salaryLinks, people, f24, f24Lines, settlements, payouts }
   } catch {
     return null
   }

@@ -8,6 +8,8 @@ import {
 } from 'lucide-react'
 import { formatCurrency } from '@/lib/utils'
 import { ContractsPanel, type CatalogService } from '@/components/economics/ContractsPanel'
+import { NewAccordoPanel } from '@/components/economics/NewAccordoPanel'
+import { accordiDelProgetto, accordiIncoerenti, type Coverage, type Shares } from '@/lib/revenue'
 import { ProjectCostsPanel } from '@/components/economics/ProjectCostsPanel'
 import { projectDeal, type SubItem } from '@/lib/subcontracts'
 import type { RevenueStream, Installment } from '@/lib/revenue'
@@ -39,7 +41,7 @@ const aOrAd = (name: string) => (/^[aeiouàèéìòù]/i.test(name.trim()) ? 'ad
  */
 export function ClientDealsPanel({
   clientId, clientName, projects, streams, installments, subItems, actuals,
-  services, profiles, canEdit, defaultKind, defaultStart, defaultEnd, month,
+  services, profiles, canEdit, defaultKind, defaultStart, defaultEnd, month, copertura = [],
 }: {
   clientId: string
   clientName: string
@@ -57,8 +59,10 @@ export function ClientDealsPanel({
   defaultStart?: string | null
   defaultEnd?: string | null
   month: string
+  copertura?: { stream_id: string; project_id: string; share_pct: number | null }[]
 }) {
-  const [openId, setOpenId] = useState<string | null>(null)
+  // il primo lavoro senza accordo si apre da solo: è la cosa da fare
+  const [openId, setOpenId] = useState<string | null>(() => projects.find(p => !streams.some(s => s.project_id === p.id))?.id ?? null)
   const [q, setQ] = useState('')
 
   const known = useMemo(() => new Set(projects.map(p => p.id)), [projects])
@@ -68,11 +72,32 @@ export function ClientDealsPanel({
   const loose = useMemo(
     () => streams.filter(s => !s.project_id || !known.has(s.project_id)), [streams, known])
 
+  /* §531 — gli accordi su più progetti pesano su ognuno per la sua quota: il
+     margine si legge su `amount × quota`, mentre per modificare un accordo si
+     usa l'originale (`streams`), non la copia scalata. */
+  const coverage = useMemo<Coverage>(() => {
+    const m: Coverage = new Map()
+    for (const r of copertura) m.set(r.stream_id, [...(m.get(r.stream_id) ?? []), r.project_id])
+    return m
+  }, [copertura])
+  const shares = useMemo<Shares>(() => {
+    const m: Shares = new Map()
+    for (const r of copertura) {
+      const per = m.get(r.stream_id) ?? new Map<string, number | null>()
+      per.set(r.project_id, r.share_pct === null || r.share_pct === undefined ? null : Number(r.share_pct))
+      m.set(r.stream_id, per)
+    }
+    return m
+  }, [copertura])
+  const incoerenti = useMemo(() => accordiIncoerenti(streams, coverage, shares), [streams, coverage, shares])
+
   const cards = useMemo(() => projects.map(p => {
     const own = streams.filter(s => s.project_id === p.id)
     const items = subItems.filter(i => i.project_id === p.id)
-    return { project: p, streams: own, items, deal: projectDeal(own, items) }
-  }), [projects, streams, subItems])
+    const pesano = accordiDelProgetto(streams, p.id, coverage, shares)
+    const condivisi = pesano.filter(s => (coverage.get(s.id)?.length ?? 0) > 1).length
+    return { project: p, streams: own, items, deal: projectDeal(pesano.length ? pesano : own, items), condivisi }
+  }), [projects, streams, subItems, coverage, shares])
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase()
@@ -105,7 +130,8 @@ export function ClientDealsPanel({
     <div className="space-y-4">
       {/* ══ i quattro numeri che contano mentre si quota ══ */}
       <section className="bg-surface border border-border rounded-2xl shadow-soft overflow-hidden">
-        <div className="px-5 py-4 border-b border-border">
+        <div className="px-5 py-4 border-b border-border space-y-3">
+          {canEdit && <NewAccordoPanel clientId={clientId} clientName={clientName} projects={projects} services={services} defaultKind={defaultKind} />}
           <h2 className="flex items-center gap-2 text-sm font-bold text-text-primary">
             <CircleDollarSign className="w-4 h-4 text-gold-text" aria-hidden="true" />
             Economics di {clientName}
@@ -166,6 +192,13 @@ export function ClientDealsPanel({
         )}
       </section>
 
+      {incoerenti.length > 0 && (
+        <p role="alert" className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-dim px-3 py-2 text-2xs text-text-primary">
+          <span className="font-bold text-warning">Quote che non tornano:</span>
+          <span>{incoerenti.map(s => s.label).join(' · ')}. Il margine dei progetti che l&apos;accordo copre è <strong>non attribuibile</strong> finché le quote non fanno 100%: aprilo, «Dettagli», e correggi la ripartizione.</span>
+        </p>
+      )}
+
       {/* ══ un riquadro per lavoro ══ */}
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border p-8 text-center">
@@ -173,7 +206,7 @@ export function ClientDealsPanel({
             {q ? 'Nessun lavoro con questo nome.' : 'Questo cliente non ha progetti: l’economics nasce da un lavoro.'}
           </p>
         </div>
-      ) : filtered.map(({ project, streams: own, items, deal }) => {
+      ) : filtered.map(({ project, streams: own, items, deal, condivisi }) => {
         const open = openId === project.id
         return (
           <section key={project.id}
@@ -198,10 +231,11 @@ export function ClientDealsPanel({
                       {deal.suppliers.length > 0 && (
                         <> {aOrAd(deal.suppliers[0])} {deal.suppliers.join(', ')}</>
                       )}
+                      {condivisi > 0 && <span className="text-info"> · include la quota di {condivisi} accord{condivisi === 1 ? 'o condiviso' : 'i condivisi'}</span>}
                     </>
                   ) : (
                     <span className="text-warning font-semibold">
-                      Da quotare{deal.draft > 0 ? ` · ${eur(deal.draft)} in bozza` : ''}
+                      Da quotare{deal.draft > 0 ? ` · ${eur(deal.draft)} in bozza` : canEdit ? ' · apri e aggiungi l’accordo' : ''}
                     </span>
                   )}
                 </p>
@@ -235,6 +269,19 @@ export function ClientDealsPanel({
             {open && (
               <div className="border-t border-border p-4 space-y-4 bg-background/40">
                 {/* quello che il cliente paga */}
+                {canEdit && !deal.quoted && (
+                  <div className="rounded-xl border border-warning/40 bg-warning-dim px-4 py-3 space-y-2">
+                    <p className="text-2xs text-text-primary">
+                      {own.length ? <>Gli accordi di <strong>{project.name}</strong> sono ancora in bozza: validali qui sotto, o aggiungine uno.</> : <><strong>{project.name}</strong> non ha ancora un accordo: scrivi quanto paga il cliente e da quando, e da lì parte la fatturazione.</>}
+                    </p>
+                    <NewAccordoPanel clientId={clientId} clientName={clientName} projects={projects} services={services}
+                      defaultKind={project.kind ?? defaultKind} fixedProject={{ id: project.id, name: project.name }} />
+                  </div>
+                )}
+                {canEdit && deal.quoted && (
+                  <NewAccordoPanel clientId={clientId} clientName={clientName} projects={projects} services={services}
+                    defaultKind={project.kind ?? defaultKind} fixedProject={{ id: project.id, name: project.name }} />
+                )}
                 <ContractsPanel
                   scope={{ kind: 'project', projectId: project.id, clientId }}
                   streams={own}
@@ -247,7 +294,7 @@ export function ClientDealsPanel({
                   defaultStart={defaultStart ?? null}
                   defaultEnd={defaultEnd ?? null}
                   title="Accordi su questo lavoro"
-                  subtitle="Quanto paga il cliente e quando: le rate che cadono nel mese le materializza il conto economico"
+                  subtitle="Quanto paga il cliente e quando: dalle scadenze dell'accordo si emettono le fatture"
                 />
 
                 {/* quello che si dà via */}
@@ -306,15 +353,6 @@ export function ClientDealsPanel({
       {/* ══ gli accordi che un progetto non ce l'hanno ══ */}
       {loose.length > 0 && (
         <div className="space-y-2">
-          <div className="flex items-start gap-2 rounded-xl border border-border bg-surface px-4 py-2.5">
-            <AlertTriangle className="w-3.5 h-3.5 text-warning shrink-0 mt-0.5" aria-hidden="true" />
-            <p className="text-2xs text-text-secondary">
-              Questi accordi non stanno su nessun lavoro. Esistono per davvero — una quota
-              partner, un retainer di consulenza — ma <strong className="text-text-primary">non
-              entrano nel margine di nessun progetto</strong>: collegarli a un lavoro è quello che
-              rende il margine calcolabile
-            </p>
-          </div>
           <ContractsPanel
             scope={{ kind: 'client', clientId }}
             streams={loose}
@@ -330,18 +368,12 @@ export function ClientDealsPanel({
             defaultKind={defaultKind}
             defaultStart={defaultStart ?? null}
             defaultEnd={defaultEnd ?? null}
-            title="Accordi senza progetto"
-            subtitle="Quote, retainer, consulenze: fatturano ma non hanno un lavoro a cui appartenere"
+            title="Accordi storici"
+            subtitle="Senza un progetto di riferimento: restano per lo storico"
           />
         </div>
       )}
 
-      <p className="flex items-start gap-2 text-2xs text-text-tertiary">
-        <Truck className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
-        Il tempo del team interno non entra nei lavori affidati fuori: sta nel costo del lavoro
-        aziendale. Mescolarli darebbe un margine più corretto in teoria e inutilizzabile in pratica,
-        perché nessuno rileva le ore. Qui c&apos;è solo quello che esce verso qualcun altro
-      </p>
     </div>
   )
 }

@@ -193,3 +193,36 @@ async function unrouteRequest(requestId: string) {
   if (links.payslip_id) await admin.from('payslips').delete().eq('id', links.payslip_id)
   if (links.personal_document_id) await admin.from('personal_documents').delete().eq('id', links.personal_document_id)
 }
+
+/**
+ * §520 — la richiesta è appena stata inviata dal portale operativo: avvisa chi
+ * la deve decidere. Si rilegge la richiesta dal database e si controlla che sia
+ * **di chi chiama**, ancora in attesa: nessun corpo del client decide chi riceve.
+ */
+export async function avvisaRichiestaHr(requestId: string): Promise<void> {
+  const sb = await createClient()
+  const { data: { user } } = await sb.auth.getUser()
+  if (!user || !/^[0-9a-f-]{36}$/i.test(requestId)) return
+  const db = createAdminClient()
+  const { data: r } = await db.from('hr_requests').select('id, profile_id, type, status, start_date').eq('id', requestId).maybeSingle()
+  const riga = r as { profile_id: string; type: string; status: string; start_date: string | null } | null
+  if (!riga || riga.profile_id !== user.id || riga.status !== 'pending') return
+  try {
+    const [{ data: profili }, { data: unita }, { data: membri }, { data: chi }] = await Promise.all([
+      db.from('profiles').select('id, email, app_role, is_active'),
+      db.from('org_units').select('id, lead_id, parent_id'),
+      db.from('org_members').select('unit_id, profile_id'),
+      db.from('profiles').select('full_name').eq('id', user.id).single(),
+    ])
+    const { destinatariRichiesta } = await import('@/lib/hr-notify')
+    const dest = destinatariRichiesta(user.id, (profili ?? []) as never, (unita ?? []) as never, (membri ?? []) as never)
+    if (!dest.length) return
+    const quando = riga.start_date ? ` dal ${new Date(riga.start_date + 'T00:00:00').toLocaleDateString('it-IT')}` : ''
+    await db.from('notifications').insert(dest.map(id => ({
+      user_id: id, profile_id: id, type: 'task_assigned',
+      title: `Richiesta: ${TYPE_LABEL[riga.type] ?? riga.type}`,
+      body: `${(chi as { full_name?: string } | null)?.full_name ?? 'Un collega'}${quando}`,
+      link: '/hr',
+    })))
+  } catch { /* la richiesta è inviata lo stesso: l'elenco in HR c'è */ }
+}

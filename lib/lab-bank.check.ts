@@ -57,7 +57,7 @@ assert.equal(monthEnd('2028-02-01'), '2028-02-29')
 assert.equal(monthEnd('2026-02-01'), '2026-02-28')
 assert.equal(romeToday(new Date('2026-10-31T23:30:00Z')), '2026-11-01')
 assert.equal(romeToday(new Date('2026-03-29T22:30:00Z')), '2026-03-30')
-for (const path of ['lib/lab-read.ts', 'lib/lab-bank-load.ts', 'app/(dashboard)/lab/banca/page.tsx']) {
+for (const path of ['lib/lab-read.ts', 'lib/lab-bank-load.ts', 'app/(dashboard)/economics/(lab)/banca/page.tsx']) {
   const source = readFileSync(path, 'utf8')
   assert.match(source, /await requireLabAdmin\(\)/, `${path}: gate esplicito prima delle letture`)
   assert.doesNotMatch(source, /\.\s*(insert|update|upsert|delete|rpc)\s*\(/, `${path}: nessun comando mutante o RPC`)

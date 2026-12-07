@@ -75,7 +75,7 @@ export async function acquireArchivedInvoice(archiveId: string, input: ArchiveIn
       }
       id = data.id
     }
-    for (const path of ['/lab/fonti', '/lab/fatturazione', '/lab/raccordi', '/lab/verifiche', '/economics/fatturazione']) revalidatePath(path)
+    for (const path of ['/economics/fonti', '/economics/fatturazione', '/economics/raccordi', '/economics/verifiche', '/economics/fatturazione']) revalidatePath(path)
     return { ok: true as const, id: String(id), reused: !!existing, hasOtherOriginal: !!existing?.pdf_path && existing.pdf_path !== file.storage_key }
   } catch (error) {
     return { ok: false as const, message: error instanceof Error ? error.message : 'Acquisizione non completata.' }

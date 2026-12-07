@@ -136,7 +136,7 @@ export function TaskComposer({
     setLoadingWs(true)
     createBrowserClient().from('project_workstreams').select('id, name')
       .eq('project_id', projectId).order('sort_order')
-      .then(({ data }) => { setWs(data ?? []); setLoadingWs(false) })
+      .then(({ data }) => { setWs(data ?? []); setLoadingWs(false); if ((data ?? []).length === 1) setWsId(data![0].id) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, projectId])
 
@@ -397,10 +397,11 @@ export function TaskComposer({
             )}
           </Group>
 
-          {projectId && (
-            <Group label="Workstream">
+          {/* §519 — con una sola struttura (tutti i progetti nuovi) non si chiede: si va alle milestone */}
+          {projectId && (loadingWs || ws.length !== 1) && (
+            <Group label={ws.length > 1 ? 'Area di lavoro' : 'Milestone'}>
               {loadingWs ? <Skeleton /> : ws.length === 0 ? (
-                <Empty>Questo progetto non ha ancora workstream.</Empty>
+                <Empty>Questo progetto non ha ancora una struttura: crea prima una milestone.</Empty>
               ) : (
                 <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
                   {ws.map(w => (
@@ -414,7 +415,7 @@ export function TaskComposer({
 
           {wsId && (
             <Group label="Milestone">
-              {loadingMs ? <Skeleton /> : ms.length === 0 ? <Empty>Nessuna milestone in questa workstream.</Empty> : (
+              {loadingMs ? <Skeleton /> : ms.length === 0 ? <Empty>Nessuna milestone: creane una prima.</Empty> : (
                 <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
                   {ms.map(m => (
                     <PickRow key={m.id} selected={msId === m.id} onClick={() => setMsId(m.id)}

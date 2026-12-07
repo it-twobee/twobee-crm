@@ -2,27 +2,32 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Archive, BookOpen, RefreshCw, ListTodo, CalendarClock, Compass, LayoutDashboard, MessageSquare, Users, FileText } from 'lucide-react'
+import { Archive, RefreshCw, ListTodo, CalendarClock, Compass, LayoutDashboard, MessageSquare, Users, FileText } from 'lucide-react'
 import { meseValido } from '@/lib/social-ped'
 import type { DatiSocial } from '@/lib/social-ped-types'
-import { ListaPed, Panoramica, Scadenze, VistaFeedback } from './VistePed'
+import { ListaPed, Panoramica } from './VistePed'
+import { VistaFeedback } from './FeedbackPed'
+import { Calendario } from './Calendario'
 import { Clienti } from './VisteClienti'
 import { Direzione } from './Direzione'
-import { Calendario, Metodo } from './VisteGestione'
 import { Lavori } from './Lavori'
 import { Ciclo } from './Ciclo'
 import { PedScheda } from './PedScheda'
+import { SoloTu } from '@/components/shared/SoloTu'
 
+/* §516 — Panoramica, poi il PED: è la sezione principale */
 const VISTE = [
-  ['panoramica', 'Panoramica', LayoutDashboard], ['ciclo', 'Ciclo', RefreshCw], ['lavori', 'Lavori', ListTodo], ['ped', 'PED', FileText], ['clienti', 'Clienti', Users], ['scadenze', 'Scadenze', CalendarClock],
-  ['feedback', 'Feedback', MessageSquare], ['direzione', 'Direzione', Compass], ['metodo', 'Metodo', BookOpen],
+  ['panoramica', 'Panoramica', LayoutDashboard], ['ped', 'PED', FileText], ['lavori', 'Lavori', ListTodo], ['clienti', 'Clienti', Users],
+  ['feedback', 'Feedback', MessageSquare], ['direzione', 'Direzione', Compass], ['ciclo', 'Ciclo', RefreshCw], ['calendario', 'Calendario', CalendarClock],
 ] as const
+/** ancora in prova: le vede solo il super admin */
+const SPERIMENTALI: readonly string[] = ['ciclo', 'calendario']
 type Vista = typeof VISTE[number][0]
 const CHIAVI = ['vista', 'mese', 'cliente', 'q', 'stato', 'scheda', 'brand', 'ped', 'carica'] as const
 /** da quale portale si guarda: admin, workspace, o l'accesso «solo Social» */
 export type BaseSocial = '' | '/workspace' | '/smm'
 export type Stato = Record<typeof CHIAVI[number], string>
-export type Navigazione = Stato & { imposta: (s: Partial<Stato>) => void; apri: (cliente: string, periodo: string, carica?: boolean) => void }
+export type Navigazione = Stato & { base: BaseSocial; imposta: (s: Partial<Stato>) => void; apri: (cliente: string, periodo: string, carica?: boolean) => void }
 
 /* §508 — la sezione Social: una barra di viste dentro la pagina di TwoBee OS
    (menu, tema e sessione restano quelli). Quello che si guarda sta
@@ -38,9 +43,12 @@ export function SocialApp({ dati, base, iniziale }: { dati: DatiSocial; base: Ba
     window.history.replaceState(window.history.state, '', `${window.location.pathname}?${q}`)
   }, [stato])
   const viste = VISTE
+    .filter(([k]) => (k !== 'clienti' || dati.capacita.gestione) && (!SPERIMENTALI.includes(k) || dati.capacita.sperimentale))
+    .map(([k, nome, I]) => [k, k === 'lavori' && base === '/smm' ? 'Le mie attività' : nome, I] as const)
   const vista = (viste.find(v => v[0] === stato.vista)?.[0] ?? 'panoramica') as Vista
   const nav: Navigazione = {
     ...stato,
+    base,
     imposta: s => {
       setStato(p => ({ ...p, ...s }))
       // cambiando vista si riparte dall'alto: scorre `main`, non la finestra
@@ -56,7 +64,7 @@ export function SocialApp({ dati, base, iniziale }: { dati: DatiSocial; base: Ba
         {viste.map(([k, nome, I]) => (
           <button key={k} type="button" aria-current={vista === k ? 'page' : undefined} onClick={() => nav.imposta({ vista: k, scheda: '' })}
             className={`flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold ${vista === k ? 'bg-gold text-on-gold' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}>
-            <I className="h-4 w-4" aria-hidden />{nome}
+            <I className="h-4 w-4" aria-hidden />{nome}{SPERIMENTALI.includes(k) && <SoloTu className="h-3.5 w-3.5" />}
           </button>
         ))}
         {dati.archivio > 0 && <Link href={`${base}/social/archivio`} className="ml-auto flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-text-secondary hover:bg-surface-hover"><Archive className="h-4 w-4" aria-hidden />Archivio</Link>}
@@ -64,14 +72,13 @@ export function SocialApp({ dati, base, iniziale }: { dati: DatiSocial; base: Ba
       <div className="space-y-4 p-3 sm:p-6">
         <h1 className="sr-only">Social</h1>
         {vista === 'panoramica' && <Panoramica dati={dati} nav={nav} />}
-        {vista === 'ciclo' && <Ciclo dati={dati} nav={nav} />}
-        {vista === 'lavori' && <Lavori dati={dati} base={base} />}
         {vista === 'ped' && <ListaPed dati={dati} nav={nav} />}
+        {vista === 'lavori' && <Lavori dati={dati} base={base} />}
         {vista === 'clienti' && <Clienti dati={dati} nav={nav} />}
-        {vista === 'scadenze' && <><Scadenze dati={dati} nav={nav} />{dati.capacita.gestione && <Calendario dati={dati} nav={nav} />}</>}
         {vista === 'feedback' && <VistaFeedback dati={dati} nav={nav} />}
         {vista === 'direzione' && <Direzione dati={dati} nav={nav} />}
-        {vista === 'metodo' && <Metodo dati={dati} />}
+        {vista === 'ciclo' && <Ciclo dati={dati} nav={nav} />}
+        {vista === 'calendario' && <Calendario dati={dati} nav={nav} />}
       </div>
       {aperto && <PedScheda key={`${stato.ped}:${stato.carica}`} dati={dati} clienteId={clienteAperto} periodo={periodoAperto} carica={stato.carica === '1'}
         onChiudi={() => nav.imposta({ ped: '', carica: '' })} onApri={nav.apri} />}

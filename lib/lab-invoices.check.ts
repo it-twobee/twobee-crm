@@ -77,7 +77,7 @@ assert.equal(references.get('i')?.[2].month, null, 'Mese assente non dedotto dal
 assert.equal(references.get('i')?.[2].streamId, null, 'Un costo non riceve un accordo cliente implicito')
 assert.equal(references.size, 1, 'Nessun collegamento da un invoice_id mancante')
 
-for (const path of ['lib/lab-read.ts', 'lib/lab-invoices-load.ts', 'app/(dashboard)/lab/fatturazione/page.tsx']) {
+for (const path of ['lib/lab-read.ts', 'lib/lab-invoices-load.ts', 'app/(dashboard)/economics/(lab)/fatturazione/page.tsx']) {
   const source = readFileSync(path, 'utf8')
   assert.match(source, /await requireLabAdmin\(\)/)
   assert.doesNotMatch(source, /\.\s*(insert|update|upsert|delete|rpc)\s*\(/)

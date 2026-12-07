@@ -269,3 +269,26 @@ progetto, che è il ripiego giusto quando non si sa niente di meglio.
   come «senza contratto»). Il ripiego è per cliente, mai globale.
 
 
+
+## Un accordo su più progetti: la quota di ciascuno — §531
+
+Il ponte `revenue_stream_projects` (188) aveva già `share_pct`, ma nessuno lo scriveva
+né lo leggeva: il margine di un progetto con un accordo condiviso diceva **n/d**. Ora:
+
+- **si scrive** da «Dettagli» di un accordo, sezione «Progetti coperti»: si spuntano i
+  progetti e, se serve, la percentuale di ciascuno. Senza percentuali, **parti uguali**
+  (la regola della 188); scritte, devono fare 100% su tutti i progetti scelti (lo
+  controllano l'azione e un trigger del database). Un progetto solo = tutto lì;
+- **si legge** con `ripartoAccordo` e `accordiDelProgetto` (`lib/revenue.ts`): un accordo
+  condiviso pesa su ogni progetto per `importo × quota`, e la somma sui progetti è
+  l'importo, mai di più. Il margine del lavoro (scheda cliente → Economics, e Laboratorio →
+  Progetti) parte da lì, e il riquadro scrive «include la quota di N accordi condivisi»;
+- **se le quote non tornano** (scritte solo su alcuni progetti, o non fanno 100%) il motore
+  **non le riscala**: l'accordo non pesa su nessuno e un avviso lo dice, con il nome. Un
+  numero plausibile e sbagliato è peggio di un «non attribuibile»;
+- per **modificare** un accordo si usa sempre l'originale, mai la copia scalata.
+
+Non cambia il conto economico: la riga di ricavo di un accordo condiviso resta una e non
+porta nessun progetto (§188), e il margine digital toglie i subappalti di **tutti** i
+progetti coperti dall'intero ricavo — a livello di accordo la somma torna.
+Gate: `npx tsx lib/ripartizione.check.ts`.

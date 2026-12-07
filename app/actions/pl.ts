@@ -455,7 +455,7 @@ export async function prefillMonth(month: string): Promise<PrefillResult> {
   } catch (e) { note(e, 'Personale') }
 
   revalidatePath(PATH)
-  revalidatePath('/economics/costi')
+  revalidatePath('/economics/progetti')
   return out
 }
 
@@ -634,7 +634,7 @@ export async function setMonthStatus(month: string, status: 'aperto' | 'chiuso')
   if (error) throw new Error(error.message)
   await markCarried(monthId, month, status)
   revalidatePath(PATH)
-  revalidatePath('/economics/prospetto')
+  revalidatePath('/economics/conto-economico')
 }
 
 /**

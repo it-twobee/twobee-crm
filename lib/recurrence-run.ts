@@ -43,7 +43,7 @@ type TaskTemplate = {
   weekdays: number[] | null; day_of_month: number | null
   start_date: string; end_date: string | null
   generation_lead_days: number; owner_id: string | null
-  priority: string; estimated_hours: number | null; visibility: string
+  priority: string; visibility: string
   created_by: string | null
 }
 
@@ -176,8 +176,7 @@ export async function runRecurrences(db: Db, opts: {
         client_id: t.client_id, task_type: serieAdHoc(t) ? 'ad_hoc' : 'project',
         project_id: t.project_id, workstream_id: t.workstream_id, milestone_id: t.milestone_id,
         title: t.title, description: t.description, status: 'da_fare', priority: t.priority,
-        assignee_id: t.owner_id, due_date: date, estimated_hours: t.estimated_hours,
-        visibility: t.visibility, recurring_template_id: t.id, is_recurring_instance: true,
+        assignee_id: t.owner_id, due_date: date,         visibility: t.visibility, recurring_template_id: t.id, is_recurring_instance: true,
         generated_for_date: date, created_by: t.created_by,
       }))
       await insertChunks(db, 'tasks', rows)

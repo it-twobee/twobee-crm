@@ -27,9 +27,12 @@ export type SalesAccess = 'admin' | 'manager' | 'tutti' | 'owner' | null
 
 /* `all` (§502, `can_view_all_deals`): vede e modifica tutta la pipeline senza
    essere manager — non assegna gli owner, non elimina, non passa alla delivery. */
-export function salesAccess(role: string | null | undefined, enabled: boolean, active = true, all = false): SalesAccess {
+export function salesAccess(role: string | null | undefined, enabled: boolean, active = true, all = false, salesManager = false): SalesAccess {
   if (!active) return null
   if (isAdminRole(role)) return 'admin'
+  /* §523 — il manager vendite è un commerciale con il permesso `is_sales_manager`:
+     governa la pipeline come un manager, senza entrare in nient'altro */
+  if (salesManager && role === 'commerciale') return 'manager'
   if (!enabled || !isSalesEligible(role)) return null
   if (role === 'manager') return 'manager'
   return all ? 'tutti' : 'owner'

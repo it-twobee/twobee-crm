@@ -50,8 +50,14 @@ export async function deleteProject(projectId: string, clientId: string | null) 
   const admin = createActorClient(uid)
   const now = new Date().toISOString()
 
+  /* anche un accordo condiviso nel ponte (§531): eliminare il progetto ne cancella la quota a
+     cascata e le quote degli altri smettono di fare 100% */
+  const { data: nelPonte } = await admin.from('revenue_stream_projects').select('stream_id').eq('project_id', projectId)
+  const ponteIds = (nelPonte ?? []).map((r: { stream_id: string }) => r.stream_id)
   const { data: sold } = await admin.from('revenue_streams')
-    .select('label, status').eq('project_id', projectId).neq('status', 'bozza')
+    .select('label, status')
+    .or(ponteIds.length ? `project_id.eq.${projectId},id.in.(${ponteIds.join(',')})` : `project_id.eq.${projectId}`)
+    .neq('status', 'bozza')
   if (sold?.length) {
     const nomi = sold.slice(0, 3).map((s: { label: string }) => `«${s.label}»`).join(', ')
     throw new Error(

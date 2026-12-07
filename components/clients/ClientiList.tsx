@@ -7,11 +7,11 @@ import {
   ChevronUp, ChevronDown, ChevronsUpDown,
   Pin, GripVertical, X, SlidersHorizontal,
   LayoutGrid, List, Calendar, TrendingUp, TrendingDown, Minus, PauseCircle,
-  AlertTriangle, Loader2, EyeOff,
+  AlertTriangle, Loader2, EyeOff, GitBranch,
 } from 'lucide-react'
 import { formatCurrency, getPaymentBadge, clientName } from '@/lib/utils'
 import type { ClientBilling } from '@/lib/client-billing'
-import { needsQuote, segmentOf, SEGMENT_LABEL, SEGMENT_HINT, type ClientSegment } from '@/lib/clients'
+import { needsQuote, segmentOf, isLead, SEGMENT_LABEL, SEGMENT_HINT, type ClientSegment } from '@/lib/clients'
 import { pausedDays, paymentLabel } from '@/lib/clients'
 import type { RiskResult } from '@/lib/risk'
 import { createClient } from '@/lib/supabase/client'
@@ -22,7 +22,8 @@ import type { Client, PaymentStatus, ClientType, ClientLabel, Profile } from '@/
 import { NewClientModal } from './NewClientModal'
 import { SUPER_ADMIN_EMAILS, canCreateClients } from '@/lib/permissions'
 import { deleteClients, previewClientDeletion, type DeletionPreview } from '@/app/actions/delete-client'
-import { PrioritaOggi } from './PrioritaOggi'
+import { OpportunitaAgent } from './OpportunitaAgent'
+import type { Opportunity } from '@/lib/opportunita'
 import { VoceSezione } from '@/components/workspace/VoceSezione'
 import type { Sezione } from '@/lib/task-mood'
 
@@ -64,6 +65,8 @@ interface ClientiListProps {
    * realtime, che fa `{...c, ...payload.new}` e riporterebbe il NULL.
    */
   risks?: Record<string, RiskResult>
+  /** opportunità individuate dall'agente (solo chi vede i conti): `lib/opportunita.ts` */
+  opportunita?: Opportunity[]
   currentProfile?: Profile
   /** Portale operativo: oscura MRR, pagamenti, export ed elimina — solo vista clienti attivi */
   hideEconomics?: boolean
@@ -238,11 +241,12 @@ function SortValue(c: Client, key: SortKey, eco?: ClientEconomicsSummary, risk?:
 const STORAGE_PINS = 'twobee_pinned_clients'
 const STORAGE_PIN_ORDER = 'twobee_pinned_order'
 
-export function ClientiList({ clients: initialClients, currentProfile, hideEconomics = false, economics = {}, risks = {}, voce }: ClientiListProps & { voce?: Sezione }) {
+export function ClientiList({ clients: initialClients, currentProfile, hideEconomics = false, economics = {}, risks = {}, opportunita, voce }: ClientiListProps & { voce?: Sezione }) {
   const canSeeMrr = !hideEconomics && (!currentProfile || SUPER_ADMIN_EMAILS.includes(currentProfile.email) || ['admin', 'manager'].includes(currentProfile.app_role ?? ''))
   /* §317 — creare un cliente non è vedere i suoi numeri: il bottone non passa
      più da `hideEconomics`, che è il gate delle economics, ma dal ruolo. Stessa
      regola del server (`requireClientCreator`), da `lib/permissions.ts`. */
+  const canChain = !!currentProfile && (SUPER_ADMIN_EMAILS.includes(currentProfile.email) || currentProfile.app_role === 'super_admin')
   const canCreateClient = !currentProfile || SUPER_ADMIN_EMAILS.includes(currentProfile.email) || canCreateClients(currentProfile.app_role)
   const showPayments = !hideEconomics
   /* §211 — una base sola per tutte le rotte della lista. Erano scritte a mano
@@ -431,8 +435,12 @@ export function ClientiList({ clients: initialClients, currentProfile, hideEcono
   const SEGMENT_SHORT: Record<ClientSegment, string> = {
     cliente: 'Clienti', giro: 'Società collegate', interno: 'Interni TwoBee',
   }
+  /* i lead hanno una sezione loro: un'idea di partenza, si sta per partire, ma non c'è ancora un accordo */
+  type Banda = ClientSegment | 'lead'
+  const BANDE: Banda[] = ['cliente', 'lead', 'giro', 'interno']
+  const bandaOf = (c: Client): Banda => isLead(c) && segmentOf(c) === 'cliente' ? 'lead' : segmentOf(c)
   const segmentiPresenti = useMemo(
-    () => new Set(allFiltered.map(segmentOf)).size, [allFiltered])
+    () => new Set(allFiltered.map(bandaOf)).size, [allFiltered])
 
   /* §326 — lo scaduto di una sezione, per la banda. Passa dallo stesso
      `billing` delle righe: se la testata dicesse un totale che le righe sotto
@@ -826,7 +834,7 @@ export function ClientiList({ clients: initialClients, currentProfile, hideEcono
 
   return (
     <div className="p-4 sm:p-6 space-y-4">
-      {!hideEconomics && <PrioritaOggi billing={billingIds} clients={clients} risks={risks} />}
+      {!hideEconomics && opportunita && <OpportunitaAgent items={opportunita} />}
 
       {/* Header */}
       <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -867,6 +875,11 @@ export function ClientiList({ clients: initialClients, currentProfile, hideEcono
             <button onClick={exportCsv} className="flex items-center gap-2 px-3 py-2 text-sm text-text-secondary border border-border rounded-xl hover:text-text-primary hover:border-border-strong transition-colors press">
               <Download className="w-4 h-4" /> <span className="hidden sm:inline">Export CSV</span>
             </button>
+          )}
+          {canChain && (
+            <Link href="/economics/catena" className="flex items-center gap-2 px-4 py-2 text-sm font-semibold border border-border-interactive text-text-primary rounded-xl hover:bg-surface-hover transition-colors">
+              <GitBranch className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Raccorda tutto</span><span className="sm:hidden">Raccorda</span>
+            </Link>
           )}
           {canCreateClient && (
             <button onClick={() => setShowModal(true)} className="flex items-center gap-2 px-4 py-2 text-sm font-bold bg-gold text-on-gold rounded-xl shadow-soft hover:bg-gold/90 transition-colors press">
@@ -1053,8 +1066,8 @@ export function ClientiList({ clients: initialClients, currentProfile, hideEcono
                   secondo si chiede lo stato dei pagamenti e non c'è nessun
                   pagamento. La testata compare solo quando c'è più di un'area:
                   su una lista di soli clienti sarebbe rumore. */}
-              {SEGMENTS.map(seg => {
-                const rows = unpinnedClients.filter(c => segmentOf(c) === seg)
+              {BANDE.map(seg => {
+                const rows = unpinnedClients.filter(c => bandaOf(c) === seg)
                 if (!rows.length) return null
                 return (
                   <Fragment key={seg}>
@@ -1074,19 +1087,21 @@ export function ClientiList({ clients: initialClients, currentProfile, hideEcono
                             colpo d'occhio in quale delle tre stai leggendo. */}
                         <td colSpan={12} className={`px-4 py-2.5 border-t-2 border-l-4 bg-surface-active ${
                           seg === 'giro' ? 'border-l-orange border-t-orange/30'
+                            : seg === 'lead' ? 'border-l-accent border-t-accent/30'
                             : seg === 'interno' ? 'border-l-info border-t-info/30'
                             : 'border-l-gold border-t-border-strong'}`}>
                           <div className="flex items-baseline gap-2 flex-wrap">
                             <span className={`inline-flex items-baseline gap-1.5 rounded-md px-2 py-0.5 text-2xs font-bold uppercase tracking-widest whitespace-nowrap ${
                               seg === 'giro' ? 'bg-orange-dim text-orange'
+                                : seg === 'lead' ? 'bg-accent-dim text-accent'
                                 : seg === 'interno' ? 'bg-info-dim text-info'
                                 : 'bg-gold-dim text-gold-text'}`}>
                               {seg === 'cliente' && pinnedClients.length > 0 && segmentiPresenti === 1
                                 ? 'Altri clienti'
-                                : SEGMENT_LABEL[seg]}
+                                : seg === 'lead' ? 'Lead' : SEGMENT_LABEL[seg]}
                               <span className="tabular font-semibold opacity-70">{rows.length}</span>
                             </span>
-                            <span className="text-2xs text-text-tertiary truncate">{SEGMENT_HINT[seg]}</span>
+                            <span className="text-2xs text-text-tertiary truncate">{seg === 'lead' ? 'un’idea di partenza, stiamo per partire ma non c’è ancora un accordo' : SEGMENT_HINT[seg]}</span>
                             {/* Il numero che conta cambia da sezione a sezione:
                                 per i clienti è quanto devono, per i giri quanto
                                 è passato di lì, per gli interni non esiste. */}

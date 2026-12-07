@@ -1,3 +1,4 @@
+import { richiediConsenso } from '@/lib/privacy-gate'
 import { redirect } from 'next/navigation'
 import { headers } from 'next/headers'
 import { getViewer } from '@/lib/auth'
@@ -10,6 +11,7 @@ import { NavMemory } from '@/components/shared/BackLink'
 import { PresenceBeat } from '@/components/shared/PresenceBeat'
 import { isPortalRole } from '@/lib/portal/model'
 import { sezioneUnica } from '@/lib/permissions'
+import { ProfiloIncompleto } from '@/components/shared/ProfiloIncompleto'
 
 export default async function DashboardLayout({
   children,
@@ -32,6 +34,7 @@ export default async function DashboardLayout({
   // che la sidebar del workspace linka, e il middleware la lascia passare.
   const pathname = (await headers()).get('x-pathname') ?? ''
   if (isWorkspace && pathname !== '/impostazioni/profilo') redirect('/workspace')
+  await richiediConsenso(user.id)
 
   return (
     <div className="flex h-screen bg-background overflow-hidden">
@@ -42,6 +45,7 @@ export default async function DashboardLayout({
         <main className="relative flex-1 overflow-y-auto overflow-x-hidden">
           <Suspense fallback={null}><NavMemory /></Suspense>
           <PresenceBeat />
+          <ProfiloIncompleto profile={profile} href="/impostazioni/profilo" />
           {children}
         </main>
       </div>

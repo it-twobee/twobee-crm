@@ -289,6 +289,10 @@ export function ownerOf(l: RevenueLine): {
   return { id: null, name: null, source: null }
 }
 
+/** I nomi dei commerciali di un cliente: uno, o più separati da «+», «,», «;», «/», «&» o «e». */
+export const splitOwners = (name: string | null | undefined): string[] =>
+  (name ?? '').split(/\s*(?:\+|,|;|\/|&|\be\b)\s*/i).map(n => n.trim()).filter(Boolean)
+
 /** Nessuno ha portato questo cliente: la provvigione va divisa fra i soci. */
 export const isInbound = (l: RevenueLine) =>
   l.sales_origin === 'inbound' || ownerOf(l).source === null
@@ -834,14 +838,21 @@ export function computeMonth(
   for (const x of split) {
     if (!x.s.sales || splitsSales(x.line)) continue
     const o = ownerOf(x.line)
-    const key = o.id ?? o.name ?? '—'
-    const cur = salesByOwner.get(key)
-    salesByOwner.set(key, {
-      label: cur?.label ?? o.name ?? 'Assegnato',
-      amount: r2((cur?.amount ?? 0) + x.s.sales),
-      fromRegistry: (cur?.fromRegistry ?? false) || o.source === 'anagrafica',
-      rows: [...(cur?.rows ?? []), rowOf(x, x.s.sales, pct.sales(config, x.line.kind), 'provvigione')],
-    })
+    /* Più commerciali sullo stesso cliente («Walter Giacobbe + Marco Lucci»): la provvigione
+       si divide in parti uguali fra i nominati, al centesimo, col resto al primo. */
+    const names = splitOwners(o.name)
+    const parts = names.length > 1
+      ? names.map((n, k) => ({ key: n, name: n, amount: r2(x.s.sales / names.length) + (k === 0 ? r2(x.s.sales - r2(x.s.sales / names.length) * names.length) : 0) }))
+      : [{ key: o.id ?? o.name ?? '—', name: o.name, amount: x.s.sales }]
+    for (const part of parts) {
+      const cur = salesByOwner.get(part.key)
+      salesByOwner.set(part.key, {
+        label: cur?.label ?? part.name ?? 'Assegnato',
+        amount: r2((cur?.amount ?? 0) + part.amount),
+        fromRegistry: (cur?.fromRegistry ?? false) || o.source === 'anagrafica',
+        rows: [...(cur?.rows ?? []), rowOf(x, part.amount, pct.sales(config, x.line.kind), 'provvigione')],
+      })
+    }
   }
 
   /* Le righe che finiscono nel pool, col perché di ciascuna: quali clienti non

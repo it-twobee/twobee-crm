@@ -20,12 +20,12 @@ const tools = [
 export default function LabNavigation() {
   const pathname = usePathname(), journey = useLabJourney()
   const selected = labModule(pathname), month = journey?.month
-  const home = `/lab${month ? `?m=${month}` : ''}`
-  const href = (key: string) => `/lab/${key}${month ? `?m=${month}` : ''}`
+  const home = `/economics${month ? `?m=${month}` : ''}`
+  const href = (key: string) => `/economics/${key}${month ? `?m=${month}` : ''}`
   const returnHref = journey?.origin ? (() => { const u = new URL(journey.origin, 'https://lab.invalid'); if (journey.root && journey.root !== journey?.origin) u.searchParams.set('origine', journey.root); return `${u.pathname}${u.search}${u.hash}` })() : null
   const returnLabel = journey?.origin ? labPageTitle(journey.origin.split(/[?#]/)[0]) : null
   const root = journey?.root
-  const originHref = root && root !== journey?.origin && root.split(/[?#]/)[0] !== '/lab' ? root : null
+  const originHref = root && root !== journey?.origin && root.split(/[?#]/)[0] !== '/economics' ? root : null
   const menu = useRef<HTMLDetailsElement>(null)
 
   useEffect(() => {
@@ -41,7 +41,7 @@ export default function LabNavigation() {
   return (
     <nav aria-label="Economics Laboratorio" className="mx-auto w-full max-w-7xl px-4 pt-3 sm:px-6">
       <div className="relative flex flex-wrap items-center gap-x-3 rounded-2xl border border-border bg-surface px-2 py-1">
-        <Link href={home} aria-current={pathname === '/lab' ? 'page' : undefined} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-1.5 text-sm font-semibold text-text-primary hover:bg-surface-hover">
+        <Link href={home} aria-current={pathname === '/economics' ? 'page' : undefined} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-1.5 text-sm font-semibold text-text-primary hover:bg-surface-hover">
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-gold-dim text-gold-text"><Home className="h-4 w-4" aria-hidden /></span>
           <span>Economics<span className="sr-only sm:not-sr-only"> · riepilogo</span></span>
         </Link>
@@ -81,10 +81,10 @@ export default function LabNavigation() {
             </div>
             <div className="flex flex-wrap gap-x-1 border-t border-border px-2 py-1 sm:px-3">
               {tools.map(([key, title]) => {
-                const path = `/lab/${key}`
+                const path = `/economics/${key}`
                 const Icon = labSectionIcons[key]
                 const active = pathname === path
-                return <JourneyLink key={path} href={path === '/lab/verifiche' ? href('verifiche') : path} aria-current={active ? 'page' : undefined} className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-2xs font-medium hover:bg-surface-hover ${active ? 'bg-gold-dim text-gold-text' : 'text-text-secondary'}`}>
+                return <JourneyLink key={path} href={path === '/economics/verifiche' ? href('verifiche') : path} aria-current={active ? 'page' : undefined} className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-2xs font-medium hover:bg-surface-hover ${active ? 'bg-gold-dim text-gold-text' : 'text-text-secondary'}`}>
                   <Icon className="h-4 w-4 shrink-0" aria-hidden />{title}
                 </JourneyLink>
               })}
@@ -94,7 +94,7 @@ export default function LabNavigation() {
                 <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden /> Origine · {labPageTitle(originHref.split(/[?#]/)[0])}
               </Link>}
               {selected && <JourneyLink href={href(selected.next)} className="ml-auto inline-flex min-h-11 items-center gap-2 text-2xs font-semibold text-gold-text hover:underline">
-                Prosegui a {labModule(`/lab/${selected.next}`)?.title}<ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
+                Prosegui a {labModule(`/economics/${selected.next}`)?.title}<ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
               </JourneyLink>}
             </div>}
           </div>

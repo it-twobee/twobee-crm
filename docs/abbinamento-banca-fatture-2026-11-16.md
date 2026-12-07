@@ -4,7 +4,7 @@
 
 ## Esperienza
 
-`/lab/abbina`, raggiungibile dal movimento in Banca, dalla fattura e dalla navigazione comune. Due modalità: un movimento→più fatture; una fattura→più movimenti. Punto di partenza, selezione e riepilogo in tre passi. Ricerca che conserva i selezionati, fonti compatibili, disponibilità e residui visibili; dettagli e ritorni alle fonti esistenti. CSV della bozza con identificativi della coppia e quota. Non modifica importi economici a tastiera.
+`/economics/abbina`, raggiungibile dal movimento in Banca, dalla fattura e dalla navigazione comune. Due modalità: un movimento→più fatture; una fattura→più movimenti. Punto di partenza, selezione e riepilogo in tre passi. Ricerca che conserva i selezionati, fonti compatibili, disponibilità e residui visibili; dettagli e ritorni alle fonti esistenti. CSV della bozza con identificativi della coppia e quota. Non modifica importi economici a tastiera.
 
 Un movimento di 300 può coprire due residui documentali di 100 e 200. Una fattura di 300 può ricevere due movimenti da 100 e 200, oppure rimanere parziale dopo un solo movimento da 100. Quote già attribuite a fatture o ad altri destinatari sono riservate; gli incassi già noti riducono il residuo della fattura. Le fonti non vengono abbinate per somiglianza del nome.
 

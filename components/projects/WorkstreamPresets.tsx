@@ -165,7 +165,7 @@ export function WorkstreamPresets({
         </p>
       ) : lista.length === 0 ? (
         nuovo ? null : (
-          <Empty>Nessun workstream a catalogo: scrivi qui sopra come si chiama questo.</Empty>
+          <Empty>Nessun servizio a catalogo: scrivi qui sopra come si chiama.</Empty>
         )
       ) : (
         <div className={`space-y-1.5 overflow-y-auto pr-1 ${maxH}`}>
@@ -336,7 +336,7 @@ export function SuggerimentiModello({ voci, etichetta, onPick, max = 8 }: {
       <div className="flex flex-wrap gap-1.5">
         {mostrate.map(v => (
           <button key={v.key} type="button" onClick={() => onPick(v)}
-            title={[v.descrizione, v.ruolo, v.ore ? `${v.ore}h` : null].filter(Boolean).join(' · ') || undefined}
+            title={[v.descrizione, v.ruolo].filter(Boolean).join(' · ') || undefined}
             className="flex items-center gap-1 px-2 py-1 rounded-lg border border-border text-2xs font-semibold text-text-primary hover:bg-surface-hover press">
             <Plus className="w-3 h-3 text-gold-text shrink-0" />
             {v.nome}

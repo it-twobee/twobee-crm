@@ -75,6 +75,10 @@ function signal(m: MatchMovement, d: MatchDocument, cache: Map<string, string[]>
   let amountPoints = 0
   if (exact) { amountPoints = 45; reasons.push('Importo disponibile uguale al residuo fattura') }
   else if (delta <= Math.min(500, Math.max(100, cents(d.remaining!) * .01))) { amountPoints = 12; reasons.push('Importi vicini'); warnings.push('Gli importi differiscono: verifica eventuali residui, senza dedurre commissioni.') }
+  /* §553 — pagata senza IVA: il bonifico è pari all'imponibile, e l'IVA si salda dopo (di solito dentro un pagamento
+     successivo). È una prova più forte di «importi vicini»: l'importo spiegato al centesimo da un componente del documento. */
+  const vatLeft = d.taxable != null && cents(d.taxable) === cents(m.available!) && cents(d.remaining!) > cents(d.taxable) ? Math.round((d.remaining! - d.taxable) * 100) / 100 : 0
+  if (!exact && vatLeft > 0) { amountPoints = 34; reasons.push('Importo uguale all’imponibile della fattura: pagata senza IVA'); warnings.push(`Resta da saldare l’IVA: ${vatLeft.toFixed(2).replace('.', ',')} €. Il residuo resta sulla fattura.`) }
   if (!exact && amountPoints === 0 && (identity >= .8 || reference) && Math.min(m.available!, d.remaining!) / Math.max(m.available!, d.remaining!) >= .1) { amountPoints = 8; reasons.push('Possibile pagamento parziale o cumulativo') }
   if (name.compact) reasons.push('Nome riconosciuto anche senza spazi o con punteggiatura diversa')
   else if (name.value >= .95) reasons.push('Nome riconosciuto nella controparte o nella causale')
@@ -94,7 +98,7 @@ function signal(m: MatchMovement, d: MatchDocument, cache: Map<string, string[]>
   return { movement: m, invoice: d, name: identity, reference, score, reasons, warnings, datePoints, strongIdentity: !name.approximate && name.value >= .9 && (name.brand || words(entityName(d)).length >= 2 || reference) }
 }
 /** Ranking hints, not calibrated probabilities. Every proposal must still pass the canonical share planner. */
-export function suggestReconciliations(movements: MatchMovement[], invoices: MatchDocument[], anchorMovements: string[] = [], anchorInvoices: string[] = [], history: SuggestionHistory[] = []) {
+export function suggestReconciliations(movements: MatchMovement[], invoices: MatchDocument[], anchorMovements: string[] = [], anchorInvoices: string[] = [], history: SuggestionHistory[] = [], limit = 40, payslips: { id: string; label: string; date: string; net: number }[] = []) {
   const eligibleM = movements.filter(m => !m.why && m.available != null && Number.isFinite(m.available) && m.available > 0)
   const eligibleD = invoices.filter(d => !d.why && d.remaining != null && Number.isFinite(d.remaining) && d.remaining > 0)
   const selectedM = new Set(anchorMovements), selectedD = new Set(anchorInvoices)
@@ -169,6 +173,53 @@ export function suggestReconciliations(movements: MatchMovement[], invoices: Mat
   }
   if (selectedM.size <= 1) for (const m of ms.filter(m => !selectedM.size || selectedM.has(m.id))) combinations(signals.filter(s => s.movement.id === m.id), s => cents(s.invoice.remaining!), cents(m.available!))
   if (selectedD.size <= 1) for (const d of ds.filter(d => !selectedD.size || selectedD.has(d.id))) combinations(signals.filter(s => s.invoice.id === d.id), s => cents(s.movement.available!), cents(d.remaining!))
+  /* §548 — La distinta di bonifici. «Beneficiari vari distinta» è un solo movimento che paga più persone insieme
+     (stipendi e collaboratori): il nome non dice a chi, quindi i suggerimenti per nome non la vedono. Quello che
+     la tradisce è la somma: se alcune ricevute di collaboratori, emesse nelle settimane prima, sommano
+     esattamente l'importo, la distinta le paga. Si propone solo con somma esatta, e il peso dice quanto è unica. */
+  const DISTINTA = /beneficiari vari|vari beneficiari|\bdistinta\b|bonifici? multipl/i
+  type Voce = { id: string; v: number; label: string; date: string; doc?: MatchDocument }
+  for (const m of ms.filter(x => x.signedAmount < 0 && DISTINTA.test(`${x.label} ${x.description ?? ''}`))) {
+    if (selectedM.size && !selectedM.has(m.id)) continue
+    const target = cents(m.available!)
+    const t0 = Date.parse(`${m.date}T00:00:00Z`)
+    const gap = (date: string) => (t0 - Date.parse(`${date}T00:00:00Z`)) / 86400000
+    // una distinta paga collaboratori (ricevute, al netto della ritenuta) e dipendenti (buste paga): le piattaforme si pagano con carta
+    const docs: Voce[] = ds.filter(d => d.direction === -1 && d.currency === m.currency && d.remaining != null && cents(d.remaining) >= 10000 && cents(d.remaining) <= target && !recognizedSupplier(d.counterpartyName ?? d.label)
+      && gap(d.date) >= 0 && gap(d.date) <= 75).map(d => ({ id: d.id, v: cents(d.remaining!), label: d.counterpartyName ?? d.number ?? d.id, date: d.date, doc: d }))
+    const slips: Voce[] = payslips.filter(x => cents(x.net) >= 10000 && cents(x.net) <= target && gap(x.date) >= 0 && gap(x.date) <= 75).map(x => ({ id: `slip:${x.id}`, v: cents(x.net), label: x.label, date: x.date }))
+    const pool = [...docs, ...slips].sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id)).slice(0, 45)
+    if (!pool.some(x => x.doc) || pool.length < 2) continue
+    const found: Voce[][] = []
+    let visited = 0
+    const suffix = pool.map((_, i) => pool.slice(i).reduce((n, x) => n + x.v, 0))
+    const walk = (i: number, total: number, chosen: Voce[]) => {
+      if (found.length >= 6 || ++visited > 250000) return
+      if (total === target) { if (chosen.length >= 2 && chosen.length <= 10 && chosen.some(x => x.doc)) found.push([...chosen]); return }
+      if (i >= pool.length || total > target || total + suffix[i] < target || chosen.length >= 10) return
+      chosen.push(pool[i]); walk(i + 1, total + pool[i].v, chosen); chosen.pop()
+      walk(i + 1, total, chosen)
+    }
+    walk(0, 0, [])
+    if (!found.length) continue
+    if (visited > 250000) limited = true
+    const unique = found.length === 1
+    // a parità di somma si preferisce chi ha più persone diverse e voci più vicine al pagamento
+    const ranked = found.map(g => ({ g, who: new Set(g.map(x => x.label)).size, avg: g.reduce((n, x) => n + gap(x.date), 0) / g.length }))
+      .sort((a, b) => b.who - a.who || a.avg - b.avg).slice(0, 3)
+    for (const r of ranked) {
+      const dids = r.g.filter(x => x.doc).map(x => x.id).sort(), mids = [m.id]
+      const plan = matchingPlan(ms, ds, mids, dids)
+      if (plan.issues.length) continue
+      const id = `${mids.join(',')}|${dids.join(',')}`
+      if (results.has(id)) continue
+      const withSlips = r.g.filter(x => !x.doc)
+      const rest = withSlips.reduce((n, x) => n + x.v, 0) / 100
+      results.set(id, { id, movements: mids, invoices: dids, score: unique ? 76 : 58, level: 'media', total: plan.total, currency: m.currency, exact: plan.movementRemainders.every(x => x.amount === 0),
+        reasons: [`Distinta di pagamenti: ${r.g.map(x => x.label).join(' + ')} sommano esattamente l'importo`, ...(withSlips.length ? [`Le ricevute spiegano ${(plan.total).toFixed(2).replace('.', ',')} €; il resto (${rest.toFixed(2).replace('.', ',')} €) sono buste paga: ${withSlips.map(x => x.label).join(', ')}`] : []), `Voci emesse in media ${Math.round(r.avg)} giorni prima del pagamento`],
+        warnings: [unique ? 'Controlla nella distinta che i beneficiari siano proprio questi: qui conta la somma.' : `Esistono altre ${found.length - 1} combinazioni con la stessa somma: confronta con la distinta della banca.`, ...(withSlips.length ? ['Il resto resta sul movimento: sono stipendi, non fatture.'] : [])] })
+    }
+  }
   const proposals = Array.from(results.values())
   const original = new Map(proposals.map(p => [p.id, p.score]))
   const rawCompeting = new Map<string, Signal[]>()
@@ -180,7 +231,34 @@ export function suggestReconciliations(movements: MatchMovement[], invoices: Mat
     const rawRival = [...p.movements.map(id => `m:${id}`), ...p.invoices.map(id => `d:${id}`)].some(key => rawCompeting.get(key)?.some(s => s.score >= original.get(p.id)! - 8 && (!p.movements.includes(s.movement.id) || !p.invoices.includes(s.invoice.id))))
     if (rival || rawRival) { p.warnings.push('Esistono altri abbinamenti plausibili, anche fuori dalla selezione corrente.'); p.score = Math.min(p.score, 69); p.level = p.score >= 60 ? 'media' : 'bassa' }
   }
-  return { suggestions: proposals.sort((a, b) => b.score - a.score || Number(b.exact) - Number(a.exact) || (a.movements.length + a.invoices.length) - (b.movements.length + b.invoices.length) || a.id.localeCompare(b.id)).slice(0, 40), limited: limited || proposals.length > 40 }
+  /* §551 — Pagamenti uguali per fatture uguali (un canone mensile: tre addebiti da 177,88 € e tre fatture da
+     177,88 €). Per importo e nome sono indistinguibili, e ognuno sembrava «in concorrenza» con gli altri.
+     Ma se, messi in ordine di data, ogni pagamento segue la sua fattura (da 0 a 60 giorni dopo), l'abbinamento
+     è uno solo: si propone quello, senza avviso di concorrenza, e gli incroci restano deboli. */
+  const equalGroups = new Map<string, MatchSuggestion[]>()
+  for (const p of proposals) {
+    if (p.movements.length !== 1 || p.invoices.length !== 1 || !p.exact) continue
+    const d = ds.find(x => x.id === p.invoices[0]), key = `${cents(d?.remaining ?? 0)}|${normalize(entityName(d!)).split(' ')[0] ?? ''}|${p.currency}`
+    const list = equalGroups.get(key); if (list) list.push(p); else equalGroups.set(key, [p])
+  }
+  equalGroups.forEach(list => {
+    const mids = Array.from(new Set(list.map(p => p.movements[0]))), dids = Array.from(new Set(list.map(p => p.invoices[0])))
+    if (mids.length !== dids.length || mids.length < 2) return
+    const mdate = (id: string) => ms.find(m => m.id === id)?.date ?? '', ddate = (id: string) => ds.find(d => d.id === id)?.date ?? ''
+    const sm = [...mids].sort((a, b) => mdate(a).localeCompare(mdate(b)) || a.localeCompare(b)), sd = [...dids].sort((a, b) => ddate(a).localeCompare(ddate(b)) || a.localeCompare(b))
+    const paired = new Set(sm.map((m, i) => `${m}|${sd[i]}`))
+    const gaps = sm.map((m, i) => (Date.parse(`${mdate(m)}T00:00:00Z`) - Date.parse(`${ddate(sd[i])}T00:00:00Z`)) / 86400000)
+    if (gaps.some(g => !Number.isFinite(g) || g < 0 || g > 60)) return
+    for (const p of list) {
+      const inOrder = paired.has(`${p.movements[0]}|${p.invoices[0]}`)
+      if (inOrder) {
+        p.warnings = p.warnings.filter(w => !w.startsWith('Esistono altri abbinamenti plausibili'))
+        p.reasons = [`${mids.length} pagamenti uguali per ${mids.length} fatture uguali: in ordine di data ogni pagamento segue la sua fattura`, ...p.reasons]
+        p.score = Math.max(p.score, 84); p.level = 'media'
+      } else { p.score = Math.min(p.score, 45); p.level = 'bassa'; p.warnings.push('Fuori dall’ordine di data fra pagamenti e fatture uguali.') }
+    }
+  })
+  return { suggestions: proposals.sort((a, b) => b.score - a.score || Number(b.exact) - Number(a.exact) || (a.movements.length + a.invoices.length) - (b.movements.length + b.invoices.length) || a.id.localeCompare(b.id)).slice(0, limit), limited: limited || proposals.length > limit }
 }
 
 /** Automatic scope is deliberately stricter than ranked suggestions: full 1:1, unique both ways. */
@@ -206,3 +284,18 @@ export function certainReconciliationPairs(movements: MatchMovement[], invoices:
 export const counterpartyMatchStrength = (name: string, text: string) => nameSignal(name, text, new Map()).value
 
 export const recognizedSupplier = (text: string) => { const tokens = words(text); return brands.find(group => tokens.some(t => group.includes(t)))?.[0] ?? null }
+
+/** §539 — quanto regge un collegamento già fatto: gli stessi indizi dei suggerimenti, applicati a una coppia esistente. */
+export type LinkAssessment = { score: number; level: 'alta' | 'media' | 'bassa'; reasons: string[]; warnings: string[] }
+export const linkAliases = (movements: MatchMovement[], invoices: MatchDocument[], history: SuggestionHistory[]) => verifiedAliases(movements, invoices, history)
+export function assessLink(movement: MatchMovement, invoice: MatchDocument, share: number, aliases: Map<string, number>): LinkAssessment {
+  // il residuo di oggi tiene conto delle quote già salvate: per un collegamento esistente si confronta la quota con il totale della fattura
+  const m: MatchMovement = { ...movement, available: share }
+  const d: MatchDocument = { ...invoice, remaining: invoice.total ?? share }
+  const s = signal(m, d, new Map(), aliases)
+  const warnings = [...s.warnings]
+  if (Math.sign(movement.signedAmount) !== invoice.direction) warnings.push('Il verso non torna: entrate con fatture emesse, uscite con ricevute.')
+  if (movement.currency !== invoice.currency) warnings.push('Valuta diversa fra movimento e fattura.')
+  const score = warnings.some(w => /verso non torna|Valuta diversa/.test(w)) ? Math.min(s.score, 20) : s.score
+  return { score, level: score >= 80 ? 'alta' : score >= 60 ? 'media' : 'bassa', reasons: s.reasons, warnings: Array.from(new Set(warnings)) }
+}

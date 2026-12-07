@@ -112,7 +112,7 @@ export function MilestoneBand({
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <Link href={hrefOf(r)} title="Apri la workstream"
+                    <Link href={hrefOf(r)} title="Apri la milestone"
                       className={`truncate text-sm after:absolute after:inset-0 hover:text-gold-text transition-colors ${
                         r.aperta ? 'text-text-primary' : 'text-text-tertiary'
                       }`}>{r.title}</Link>

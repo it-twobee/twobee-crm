@@ -9,22 +9,27 @@ type Account = { id: string; currency: string; label: string }
 export type InvoiceBankLink = { invoiceId: string; amount: number | null; via: string; issues: string[] }
 export type BankDocumentProof = { txId: string; amount: number; currency: string | null; bank: boolean; links: InvoiceBankLink[]; attributed: number | null; unassigned: number | null; issues: string[] }
 export type InvoiceBankProof = { invoiceId: string; currency: string; expected: number | null; paidKnown: number | null; residual: number | null;
-  state: 'senza_riscontro' | 'da_verificare' | 'parziale' | 'coperta' | 'eccedente'; issues: string[];
+  state: 'senza_riscontro' | 'da_verificare' | 'parziale' | 'coperta' | 'eccedente' | 'pagata_esterna' | 'in_attesa' | 'importo_zero'; mark: InvoiceBankMark | null; issues: string[];
   entries: { txId: string; accountId: string; account: string; date: string; amount: number; signedAmount: number; via: string }[]; referencedTxIds: string[]; references: { txId: string; accountId: string; account: string; date: string; amount: number; currency: string }[] }
+/** §538 — lo stato di una fattura che in banca non ha (ancora) un movimento */
+export type InvoiceBankMark = { invoice_id: string; status: 'pagata_esterna' | 'in_attesa'; source: string; note: string; marked_at: string }
 export type SavedInvoiceShare = { id: string; reconciliation_id: string; tx_id: string; invoice_id: string; amount: number }
 export type InvoiceBankResult = { transactions: Map<string, BankDocumentProof>; invoices: Map<string, InvoiceBankProof> }
 const cents = (n: number) => Math.round(n * 100)
 const sum = (xs: number[]) => xs.reduce((s, n) => s + cents(n), 0) / 100
 /** La prova di pagamento nasce da un movimento bancario e da un riferimento esplicito alla fattura. */
-export function invoiceBankReconciliation(documents: LabInvoice[], txs: DocumentBankTx[], accounts: Account[], refs: Pick<LabConnectionData, 'invoiceShares'>, today: string): InvoiceBankResult {
+export function invoiceBankReconciliation(documents: LabInvoice[], txs: DocumentBankTx[], accounts: Account[], refs: Pick<LabConnectionData, 'invoiceShares' | 'invoiceMarks'>, today: string): InvoiceBankResult {
   const documentsById = new Map(documents.map(i => [i.id, i]))
   const transactions = new Map<string, BankDocumentProof>(), invoices = new Map<string, InvoiceBankProof>()
   for (const doc of documents) {
     const issues: string[] = []
-    if (doc.withholding !== 0) issues.push('Ritenute: saldo documentale da raccordare, nessuna sottrazione automatica')
+    /* §552 — una fattura ricevuta con ritenuta si paga al netto: lordo − ritenuta. È l'unico caso in cui il dovuto
+       non è il totale; le ritenute sulle emesse (o incoerenti) restano da raccordare a mano. */
+    const netOfWithholding = doc.direction === 'ricevuta' && doc.sign > 0 && doc.withholding > 0 && doc.withholding < doc.total
+    if (doc.withholding !== 0 && !netOfWithholding) issues.push('Ritenute: saldo documentale da raccordare, nessuna sottrazione automatica')
     if (isVoided(doc) || partlyVoided(doc) || doc.excludedReason) issues.push('Documento rettificato o escluso: residuo da ricostruire, fatti bancari conservati')
-    const expected = !issues.length && Number.isFinite(doc.total) && doc.total >= 0 ? doc.total : null
-    invoices.set(doc.id, { invoiceId: doc.id, currency: doc.currency, expected, paidKnown: null, residual: null, state: 'senza_riscontro', issues, entries: [], referencedTxIds: [], references: [] })
+    const expected = !issues.length && Number.isFinite(doc.total) && doc.total >= 0 ? Math.round((doc.total - (netOfWithholding ? doc.withholding : 0)) * 100) / 100 : null
+    invoices.set(doc.id, { invoiceId: doc.id, currency: doc.currency, expected, paidKnown: null, residual: null, state: 'senza_riscontro', mark: (refs.invoiceMarks ?? []).find(m => m.invoice_id === doc.id) ?? null, issues, entries: [], referencedTxIds: [], references: [] })
   }
   for (const tx of txs) {
     const account = accounts.find(a => a.id === tx.account_id)
@@ -73,7 +78,9 @@ export function invoiceBankReconciliation(documents: LabInvoice[], txs: Document
     const allocs: Allocation[] = proof.entries.map((e, n) => ({ id: String(n), txId: e.txId, target: 'ricavo', targetId: doc.id, amount: e.amount, evidence: 'certificata' }))
     const coverage = proof.expected == null ? null : targetCoverage(proof.expected, 'ricavo', doc.id, allocs)
     proof.residual = proof.paidKnown != null && coverage && !proof.issues.length && coverage.state !== 'eccedente' ? coverage.remaining : null
-    proof.state = proof.issues.length ? 'da_verificare' : !proof.entries.length ? 'senza_riscontro' : !coverage ? 'da_verificare' : coverage.state === 'coperto' ? 'coperta' : coverage.state === 'eccedente' ? 'eccedente' : 'parziale'
+    /* senza un movimento in banca, lo stato scelto a mano dice com'è la fattura; con un raccordo vince la banca */
+    // una fattura da 0,00 € (crediti, omaggi) non aspetta nessun pagamento: non è «senza riscontro» né «coperta»
+    proof.state = proof.issues.length ? 'da_verificare' : proof.expected === 0 && !proof.entries.length ? 'importo_zero' : !proof.entries.length ? (proof.mark?.status ?? 'senza_riscontro') : !coverage ? 'da_verificare' : coverage.state === 'coperto' ? 'coperta' : coverage.state === 'eccedente' ? 'eccedente' : 'parziale'
   }
   return { transactions, invoices }
 }
@@ -85,7 +92,7 @@ export function invoiceBankCash(result: InvoiceBankResult, ids: string[]) {
   return { incoming: entries.some(e => e.signedAmount > 0) ? sum(entries.filter(e => e.signedAmount > 0).map(e => e.amount)) : null,
     outgoing: entries.some(e => e.signedAmount < 0) ? sum(entries.filter(e => e.signedAmount < 0).map(e => e.amount)) : null,
     rows: months.map(month => ({ id: month, date: month, label: month.slice(0, 7),
-      href: `/lab/banca?m=${month}#dati-prove`, values: {
+      href: `/economics/banca?m=${month}#dati-prove`, values: {
         incoming: sum(entries.filter(e => e.date.startsWith(month.slice(0, 7)) && e.signedAmount > 0).map(e => e.amount)),
         outgoing: sum(entries.filter(e => e.date.startsWith(month.slice(0, 7)) && e.signedAmount < 0).map(e => e.amount)),
       } })) }

@@ -1,3 +1,4 @@
+import { richiediConsenso } from '@/lib/privacy-gate'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getViewer } from '@/lib/auth'
@@ -14,6 +15,7 @@ import { isAdminRole, isWorkspaceRole, canPreviewClientPortal, sezioneUnica } fr
 import { Suspense } from 'react'
 import { NavMemory } from '@/components/shared/BackLink'
 import { PresenceBeat } from '@/components/shared/PresenceBeat'
+import { ProfiloIncompleto } from '@/components/shared/ProfiloIncompleto'
 import { AssistantLauncher } from '@/components/ai/AssistantLauncher'
 import { MessaggiTwoBee } from '@/components/workspace/MessaggiTwoBee'
 import { giornoAzienda, leggiFatti, valida } from '@/lib/person-copy'
@@ -34,6 +36,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   // lettura invece di richiedere identità e profilo una seconda volta.
   const { user, profile, isSuperAdmin } = await getViewer()
   if (!user) redirect('/login')
+  await richiediConsenso(user.id)
   if (isPortalRole(profile)) redirect('/portale')
   const casa = sezioneUnica(profile?.app_role)
   if (casa) redirect(casa)
@@ -115,9 +118,6 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   if (venditeAccesso) visibleSections.push({
     id: 'commerciale', key: 'commerciale', label: 'Commerciale', route: '/workspace/commerciale',
     icon: 'TrendingUp', sort_order: 25, group_key: 'clienti', group_order: 2,
-  }, {
-    id: 'vendite', key: 'vendite', label: 'Vendite', route: '/vendite',
-    icon: 'PhoneCall', sort_order: 26, group_key: 'clienti', group_order: 2,
   })
 
   return (
@@ -168,6 +168,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
               `samePortal` garantisce che quello che registra resti dentro. */}
           <Suspense fallback={null}><NavMemory /></Suspense>
           <PresenceBeat />
+          <ProfiloIncompleto profile={profile} href="/workspace/profilo" />
           {children}
         </main>
       </div>

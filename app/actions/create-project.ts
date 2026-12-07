@@ -14,7 +14,6 @@ export interface WizardTaskInput {
   priority?: string
   assignee_id?: string | null
   due_date?: string | null
-  estimated_hours?: number | null
   visibility?: string
   sort_order?: number
 }
@@ -43,7 +42,6 @@ export interface WizardRecurringInput {
   generation_lead_days?: number
   owner_id?: string | null
   priority?: string
-  estimated_hours?: number | null
   visibility?: string
 }
 export interface WizardWorkstreamInput {

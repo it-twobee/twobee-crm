@@ -1,11 +1,11 @@
 'use client'
 
-import { useMemo, useState, useTransition } from 'react'
+import { useEffect, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import {
-  Plus, Trash2, Repeat, Package, CalendarRange, Play, Lock, Tag, Briefcase, Unlink, AlertTriangle, Check,
+  Link2, Plus, Trash2, Repeat, Package, CalendarRange, Play, Lock, Tag, Briefcase, Unlink, AlertTriangle, Check,
 } from 'lucide-react'
 import { formatCurrency } from '@/lib/utils'
 import {
@@ -16,9 +16,11 @@ import { canValidate, stateNote } from '@/lib/stream-validation'
 import {
   addStream, updateStream, deleteStream,
   generateInstallments, addInstallment, updateInstallment, deleteInstallment, activateStream,
+  collegaProgettoAccordo, scollegaProgettoAccordo, leggiRipartizione, progettiDelCliente,
   type RevCtx,
 } from '@/app/actions/revenue'
 import { Draft, Money } from './fields'
+import { Ripartizione } from './Ripartizione'
 import { CustomPlan } from './CustomPlan'
 
 export type CatalogService = {
@@ -73,6 +75,7 @@ export function ContractsPanel({
   const router = useRouter()
   const [pending, start] = useTransition()
   const [open, setOpen] = useState<string | null>(null)
+  const [linking, setLinking] = useState(false)
 
   const byClient = scope.kind === 'client'
 
@@ -89,16 +92,11 @@ export function ContractsPanel({
    */
   const groups = useMemo(() => {
     if (!byClient) return [{ id: null as string | null, name: '', status: undefined as string | undefined, rows: streams }]
+    // i progetti con le loro quote stanno nelle schede sopra: qui solo gli accordi che un progetto non ce l'hanno
     const known = new Set(projects.map(p => p.id))
-    const out = projects.map(p => ({
-      id: p.id as string | null, name: p.name, status: p.status,
-      rows: streams.filter(s => s.project_id === p.id),
-    }))
-    // §178: un contratto senza progetto — o su un progetto eliminato — non
-    // entra nella marginalità di nessun lavoro. Non è una categoria, è un
-    // errore da riparare, e va in cima perché è la prima cosa da sistemare.
     const loose = streams.filter(s => !s.project_id || !known.has(s.project_id))
-    if (loose.length) out.unshift({ id: null, name: 'Da collegare a un progetto', status: undefined, rows: loose })
+    const storico = loose.length > 0 && loose.every(s => s.status === 'concluso')
+    const out = loose.length ? [{ id: null as string | null, name: storico ? 'Senza progetto · storico' : 'Da collegare a un progetto', status: undefined as string | undefined, rows: loose }] : []
     return out
   }, [byClient, projects, streams])
 
@@ -133,36 +131,27 @@ export function ContractsPanel({
             <span className="text-text-tertiary"> · tutti gli importi sono IVA esclusa</span>
           </p>
         </div>
-        {canEdit && (byClient ? (
-          /* §178: si quota dentro un progetto. L'accordo slegato esiste — una
-             quota partner, una consulenza — ma è l'eccezione, non la porta
-             principale: da qui esce solo se non c'è nessun progetto a cui
-             appenderlo, e lo dice. */
+        {canEdit && !byClient && (
           <span className="flex items-center gap-2 flex-wrap">
-            {projects.length > 0 && (
-              <span className="text-2xs text-text-tertiary">
-                Quota dentro un progetto ↓
-              </span>
+            {scope.clientId && streams.length > 0 && (
+              <button type="button" onClick={() => setLinking(v => !v)} disabled={pending} aria-expanded={linking}
+                className="flex items-center gap-1.5 text-2xs font-semibold border border-border rounded-xl px-3 py-2 text-text-secondary hover:text-text-primary hover:bg-surface-hover press disabled:opacity-40">
+                <Link2 className="w-3.5 h-3.5" />Collega progetto
+              </button>
             )}
-            <button onClick={() => addFromService(null, null)} disabled={pending}
-              title="Contratto non legato a un progetto: quota partner, consulenza, retainer puro"
-              className="flex items-center gap-1.5 text-2xs font-semibold border border-border rounded-xl px-3 py-2 text-text-secondary hover:text-text-primary hover:bg-surface-hover press disabled:opacity-40">
-              <Unlink className="w-3.5 h-3.5" />Accordo senza progetto
-            </button>
           </span>
-        ) : (
-          <Add services={services} pending={pending}
-            label="Accordo custom" selectLabel="Aggiungi da listino…"
-            onAdd={svc => addFromService(svc, scope.projectId)} />
-        ))}
+        )}
       </div>
+
+      {linking && scope.kind === 'project' && scope.clientId && streams.length > 0 && (
+        <LinkProjectForm streams={streams} projectId={scope.projectId} clientId={scope.clientId} pending={pending} run={run} onClose={() => setLinking(false)} />
+      )}
 
       {groups.length === 0 ? (
         <div className="p-5">
           <div className="text-center py-8 border border-dashed border-border rounded-xl">
             <p className="text-2xs text-text-tertiary">
-              Nessun contratto. Prendi un servizio dal listino — il prezzo parte da lì e lo correggi qui —
-              oppure scrivi un accordo custom.
+              Nessun accordo. Aggiungine uno: servizio, importo e durata si scrivono qui.
             </p>
           </div>
         </div>
@@ -172,7 +161,7 @@ export function ContractsPanel({
             <div key={g.id ?? 'none'}>
               {byClient && (
                 <div className={`flex items-center gap-2 px-5 py-2.5 flex-wrap ${
-                  g.id ? 'bg-background/40' : 'bg-warning-dim/40 border-y border-warning/30'
+                  g.id || g.rows.every(r => r.status === 'concluso') ? 'bg-background/40' : 'bg-warning-dim/40 border-y border-warning/30'
                 }`}>
                   {g.id ? <Briefcase className="w-3.5 h-3.5 text-gold-text shrink-0" />
                         : <Unlink className="w-3.5 h-3.5 text-warning shrink-0" />}
@@ -182,7 +171,7 @@ export function ContractsPanel({
                       {g.name}
                     </Link>
                   ) : (
-                    <span className="text-2xs font-semibold text-warning">{g.name}</span>
+                    <span className={`text-2xs font-semibold ${g.rows.every(r => r.status === 'concluso') ? 'text-text-secondary' : 'text-warning'}`}>{g.name}</span>
                   )}
                   {g.status && g.status !== 'active' && (
                     <span className="text-2xs text-text-tertiary">· {PROJECT_STATUS[g.status] ?? g.status}</span>
@@ -205,22 +194,19 @@ export function ContractsPanel({
                   )}
                   {!g.id && (
                     <span className="text-2xs text-text-secondary w-full mt-1">
-                      Questi contratti non appartengono a nessun progetto attivo: la marginalità non li vede e il
-                      conto economico non sa a quale lavoro riferirli.{' '}
-                      {projects.length > 0
-                        ? 'Aprili e scegli il progetto in «Dettagli».'
-                        : 'Questo cliente non ha progetti attivi: creane uno e poi collegali da «Dettagli».'}
+                      {g.rows.every(r => r.status === 'concluso')
+                        ? 'Accordi di prima di TwoBee OS: non hanno un progetto di riferimento e restano per lo storico.'
+                        : 'Questi accordi non appartengono a nessun progetto attivo: collegali da «Dettagli», altrimenti il margine non li vede.'}
                     </span>
                   )}
                 </div>
               )}
 
               {g.rows.length === 0 ? (
-                byClient && (
-                  <p className="px-5 py-3 text-2xs text-text-tertiary">
-                    Nessuna quotazione su questo progetto: finché non c&apos;è, il lavoro non porta ricavo nel conto economico.
-                  </p>
-                )
+                <p className="px-5 py-3 text-2xs text-text-tertiary">
+                  {byClient ? 'Nessuna quotazione su questo progetto: finché non c\u2019è, il lavoro non porta ricavo nel conto economico.'
+                    : 'Nessun accordo su questo lavoro: finché non c\u2019è, non ci sono scadenze da fatturare.'}
+                </p>
               ) : (
                 <div className="divide-y divide-border/60">
                   {g.rows.map(s => (
@@ -243,7 +229,88 @@ const PROJECT_STATUS: Record<string, string> = {
   draft: 'bozza', on_hold: 'in pausa', completed: 'concluso', archived: 'archiviato',
 }
 
-/** Le due strade per quotare: prezzo di listino o accordo scritto a mano. */
+/** I progetti collegati a un accordo, con la quota di ognuno e «Scollega»: si legge dal ponte, quindi vale uguale dalla scheda progetto e da quella cliente. */
+function ProgettiCollegati({ streamId, clientId, currentProjectId, canEdit, pending, run }: {
+  streamId: string; clientId: string | null; currentProjectId: string | null; canEdit: boolean; pending: boolean; run: (fn: () => Promise<unknown>, ok?: string) => void
+}) {
+  const [rows, setRows] = useState<{ id: string; name: string; percent: number | null }[] | null>(null)
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    let vivo = true
+    void Promise.all([leggiRipartizione(streamId), clientId ? progettiDelCliente(clientId) : Promise.resolve([])]).then(([cov, ps]) => {
+      if (!vivo) return
+      const name = new Map(ps.map(p => [p.id, p.name]))
+      setRows(cov.map(c => ({ id: c.project_id, name: name.get(c.project_id) ?? 'Progetto', percent: c.percent })))
+    }).catch(() => vivo && setRows([]))
+    return () => { vivo = false }
+  }, [streamId, clientId, tick])
+  if (!rows || rows.length < 2) return null
+  return (
+    <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-border bg-background/40 p-3">
+      <p className="mb-2 text-2xs font-semibold text-text-secondary">Progetti collegati a questo accordo</p>
+      <ul className="space-y-1.5">{rows.map(r => (
+        <li key={r.id} className="flex flex-wrap items-center gap-2 text-xs text-text-primary">
+          <span className="min-w-0 flex-1 truncate">{r.name}{r.id === currentProjectId && <span className="ml-1.5 text-2xs text-text-tertiary">(questo)</span>}</span>
+          <span className="text-2xs text-text-secondary">{r.percent === null ? 'parti uguali' : r.percent === 0 ? 'incluso nel pacchetto' : `${r.percent}% del prezzo`}</span>
+          {canEdit && <button type="button" disabled={pending}
+            onClick={() => run(async () => { await scollegaProgettoAccordo(r.id, streamId); setTick(t => t + 1) }, 'Progetto scollegato dall\'accordo')}
+            className="min-h-11 rounded-lg border border-border px-2.5 text-2xs font-semibold text-text-secondary hover:bg-surface-hover disabled:opacity-40">Scollega</button>}
+        </li>))}</ul>
+    </div>
+  )
+}
+
+/** «Collega progetto»: un altro progetto dello stesso cliente rientra in questo accordo (quote uguali; le diverse si scrivono in Dettagli → Ripartizione). */
+function LinkProjectForm({ streams, projectId, clientId, pending, run, onClose }: {
+  streams: RevenueStream[]; projectId: string; clientId: string; pending: boolean; run: (fn: () => Promise<unknown>, ok?: string) => void; onClose: () => void
+}) {
+  const [streamId, setStreamId] = useState(streams[0]?.id ?? '')
+  const [all, setAll] = useState<{ id: string; name: string; status: string | null }[] | null>(null)
+  const [covered, setCovered] = useState<string[]>([projectId])
+  const [pick, setPick] = useState('')
+  const [incluso, setIncluso] = useState(true)
+  const load = async (sid: string) => {
+    setPick('')
+    const [ps, cov] = await Promise.all([all ? Promise.resolve(all) : progettiDelCliente(clientId), sid ? leggiRipartizione(sid) : Promise.resolve([])])
+    setAll(ps); setCovered([projectId, ...cov.map(c => c.project_id)])
+  }
+  useEffect(() => { void load(streamId) }, [])  // eslint-disable-line react-hooks/exhaustive-deps
+  const choices = (all ?? []).filter(p => !covered.includes(p.id))
+  const sel = 'mt-1 w-full min-h-11 rounded-xl border border-border-interactive bg-surface px-2 text-sm text-text-primary'
+  return (
+    <div className="border-b border-border bg-surface-hover/40 px-5 py-4 space-y-3">
+      <p className="text-2xs text-text-secondary">Collega un altro progetto dello stesso cliente a questo accordo economico.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block text-2xs text-text-secondary">Accordo
+          <select value={streamId} onChange={e => { setStreamId(e.target.value); void load(e.target.value) }} className={sel}>
+            {streams.map(s => <option key={s.id} value={s.id}>{s.label}{s.billing === 'recurring' ? ' · mensile' : ''}</option>)}
+          </select>
+        </label>
+        <label className="block text-2xs text-text-secondary">Progetto da collegare
+          <select value={pick} onChange={e => setPick(e.target.value)} className={sel}>
+            <option value="">{all === null ? 'Carico…' : choices.length ? 'Scegli un progetto' : 'Nessun altro progetto da collegare'}</option>
+            {choices.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>
+      </div>
+      <fieldset className="space-y-1.5">
+        <legend className="text-2xs text-text-secondary">Come entra nell'accordo</legend>
+        {[[true, 'Incluso nel pacchetto', "Il prezzo resta com'è (es. 1.200 €/mese): il progetto è già pagato dall'accordo e non ne divide l'importo."], [false, 'Dividi il prezzo', "L'importo si divide in parti uguali fra i progetti (quote diverse: Dettagli → Ripartizione)."]].map(([v, t, d]) => (
+          <label key={String(v)} className="flex min-h-11 cursor-pointer items-start gap-2 rounded-xl border border-border bg-surface p-2.5">
+            <input type="radio" name="come" checked={incluso === v} onChange={() => setIncluso(v as boolean)} className="mt-0.5" />
+            <span className="text-2xs text-text-secondary"><span className="block text-sm font-medium text-text-primary">{t as string}</span>{d as string}</span>
+          </label>))}
+      </fieldset>
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={onClose} className="min-h-11 rounded-xl border border-border px-3 text-2xs text-text-secondary hover:bg-surface-hover">Annulla</button>
+        <button type="button" disabled={!pick || !streamId || pending} onClick={() => run(async () => { await collegaProgettoAccordo(pick, streamId, undefined, incluso); onClose() }, "Progetto collegato all'accordo")}
+          className="min-h-11 rounded-xl bg-gold px-3 text-2xs font-semibold text-on-gold disabled:opacity-40">Collega</button>
+      </div>
+    </div>
+  )
+}
+
+/** §519 — un accordo si scrive a mano: il prezzo di listino non è più una porta d'ingresso. */
 function Add({ services, pending, label, selectLabel, compact, onAdd }: {
   services: CatalogService[]
   pending: boolean
@@ -255,16 +322,6 @@ function Add({ services, pending, label, selectLabel, compact, onAdd }: {
   const pad = compact ? 'px-2 py-1' : 'px-2 py-2'
   return (
     <span className="flex items-center gap-2 flex-wrap">
-      <select value="" aria-label={selectLabel ?? 'Aggiungi da listino'} disabled={pending}
-        onChange={e => { const s = services.find(x => x.id === e.target.value); if (s) onAdd(s) }}
-        className={`bg-background border border-border-interactive rounded-xl ${pad} text-2xs text-text-secondary max-w-[220px]`}>
-        <option value="">{selectLabel ?? 'Aggiungi da listino…'}</option>
-        {services.map(s => (
-          <option key={s.id} value={s.id}>
-            {s.label}{s.standard_price != null ? ` — ${eur(s.standard_price)}/${s.price_unit === 'mese' ? 'mese' : 'una tantum'}` : ' — senza listino'}
-          </option>
-        ))}
-      </select>
       <button onClick={() => onAdd(null)} disabled={pending}
         className={`flex items-center gap-1.5 text-2xs font-semibold border border-border rounded-xl ${compact ? 'px-2 py-1' : 'px-3 py-2'} text-text-secondary hover:text-text-primary hover:bg-surface-hover press`}>
         <Plus className="w-3.5 h-3.5" />{label}
@@ -416,6 +473,16 @@ function Row({
                 <option value="one_off">A corpo</option>
               </select>
             </Field>
+            {s.billing === 'recurring' && (
+              <Field label="Fattura ogni">
+                {/* §528 — il lavoro resta mensile: qui si dice solo quando esce il documento */}
+                <select value={s.invoice_every ?? 1} disabled={!canEdit} aria-label="Frequenza di fatturazione"
+                  onChange={e => run(() => updateStream(s.id, { invoice_every: Number(e.target.value) as never }, ctx))} className={inp}>
+                  <option value={1}>Ogni mese</option><option value={2}>Ogni 2 mesi</option><option value={3}>Ogni trimestre</option>
+                  <option value={6}>Ogni semestre</option><option value={12}>Ogni anno</option>
+                </select>
+              </Field>
+            )}
             <Field label="Inizio">
               <Draft type="date" value={s.start_date ?? ''} disabled={!canEdit} label="Inizio"
                 onSave={v => run(() => updateStream(s.id, { start_date: v || null }, ctx))} className={inp} />
@@ -430,6 +497,10 @@ function Row({
                 placeholder="30gg d.f.f.m." disabled={!canEdit}
                 onSave={v => run(() => updateStream(s.id, { payment_terms: v || null }, ctx))} />
             </Field>
+            <ProgettiCollegati streamId={s.id} clientId={ctx.clientId ?? null} currentProjectId={byClient ? null : (ctx.projectId ?? null)} canEdit={canEdit} pending={false} run={run} />
+            {projects.length > 1 && (
+              <div className="sm:col-span-2 lg:col-span-3"><Ripartizione stream={s} projects={projects} canEdit={canEdit} ctx={ctx} /></div>
+            )}
             <Field label="Commerciale">
               {/* §343 — **chi porta un cliente può non avere un account.** Un
                   segnalatore, un partner, un consulente esterno esistono e

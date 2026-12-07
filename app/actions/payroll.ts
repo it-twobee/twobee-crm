@@ -10,9 +10,9 @@ import { PAYROLL_CENTER } from '@/lib/costs'
 const str = (v: unknown) => (v == null ? null : String(v).slice(0, 10))
 
 function rev() {
-  revalidatePath('/economics/personale')
+  revalidatePath('/economics/risorse')
   revalidatePath('/economics')
-  revalidatePath('/economics/costi')
+  revalidatePath('/economics/progetti')
 }
 
 export type PersonPatch = Partial<{

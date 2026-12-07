@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { coarseRole, sezioneUnica, isPortalAccount } from './permissions'
 import { salesAccess } from './sales'
 import {
-  PED_STATI, PDF_MAX_BYTES, azioniDisponibili, briefMancante, capacitaDi, giornoValido, linkCanva,
+  PED_FLUSSO, PED_STATI, PDF_MAX_BYTES, problemiPunti, azioniDisponibili, briefMancante, capacitaDi, giornoValido, linkCanva,
   meseValido, nomeBrand, puoConsegnare, puoVedere, rifiutaPdf,
 } from './social-ped'
 
@@ -45,11 +45,15 @@ is('gestione in revisione', azioniDisponibili('in_revisione', manager, false), [
 is('invio solo dopo approvazione', azioniDisponibili('approvato', manager, false), ['invio_cliente', 'modifiche'])
 is('decisione cliente solo in attesa', azioniDisponibili('cliente', manager, false), ['approva_cliente', 'modifiche'])
 is('brief incompleto', briefMancante({ obiettivo: 'Aumentare le richieste' }).length, 4)
+is('brainstorming: lo chiude chi coordina', [azioniDisponibili('brainstorming', manager, false), azioniDisponibili('brainstorming', smm, true)], [['brainstorming'], []])
+is('il flusso ha cinque colonne e copre ogni stato', [PED_FLUSSO.length, PED_STATI.filter(s => !PED_FLUSSO.some(c => c.stati.includes(s)))], [5, []])
+is('punto senza indicazione', !!problemiPunti([{ numero: '3', titolo: 'Reel', testo: ' ' }]), true)
+is('sperimentale solo al super admin', [capacitaDi({ role: 'admin', app_role: 'super_admin' }).sperimentale, admin.sperimentale], [true, false])
 is('brand da progetto', nomeBrand('Sartoria Condotti · Marketing · Social Media Management · Condotti & Co', 'Sartoria Condotti'), 'Condotti & Co')
 is('brand senza coda', nomeBrand('Visionark (Costruisci & Arreda) · Marketing · Social Media Management', 'Visionark'), 'Visionark')
 
 const esterna = { role: 'guest', app_role: 'smm' }
-is('solo Social: né staff né direzione', capacitaDi(esterna), { gestione: false, direzione: false, sola_lettura: false })
+is('solo Social: né staff né direzione', capacitaDi(esterna), { gestione: false, direzione: false, sola_lettura: false, sperimentale: false })
 is('solo Social: per la RLS è guest', coarseRole('smm'), 'guest')
 is('solo Social: la sua casa', [sezioneUnica('smm'), sezioneUnica('commerciale'), sezioneUnica('manager')], ['/smm', '/vendite', null])
 is('solo Social: niente commerciale', salesAccess('smm', true, true, true), null)
@@ -60,7 +64,9 @@ is('la migration dell’accesso chiude le altre tabelle', ['smm_fuori', 'AS REST
 
 /* il database dice le stesse cose: stati uguali, tabelle chiuse al browser */
 const file = readdirSync('supabase/migrations').find(f => f.endsWith('_social_ped.sql'))
-const sql = file ? readFileSync(`supabase/migrations/${file}`, 'utf8') : ''
+const flusso = readdirSync('supabase/migrations').find(f => f.endsWith('_social_flusso.sql'))
+const regole = readdirSync('supabase/migrations').find(f => f.endsWith('_social_regole.sql'))
+const sql = [file, flusso, regole].map(f => f ? readFileSync(`supabase/migrations/${f}`, 'utf8') : '').join('\n')
 is('la migration c’è', !!file, true)
 is('stati uguali in SQL', PED_STATI.filter(s => !sql.includes(`'${s}'`)), [])
 const tabelle = Array.from(sql.matchAll(/CREATE TABLE IF NOT EXISTS public\.(social_\w+)/g)).map(m => m[1])

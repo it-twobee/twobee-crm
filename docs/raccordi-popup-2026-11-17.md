@@ -6,7 +6,7 @@ L’utente richiede esplicitamente ricerca e filtri dei due archivi in popup, co
 
 ## Percorso
 
-In Banca «Collega fatture» apre il popup sul movimento; in Fatture «Collega movimenti» apre sul documento. «Raccordi banca e fatture» nella navigazione comune apre `/lab/raccordi`, con «Nuovo raccordo». Il vecchio `/lab/abbina` conserva gli ingressi e indirizza al popup, senza mantenere due interfacce.
+In Banca «Collega fatture» apre il popup sul movimento; in Fatture «Collega movimenti» apre sul documento. «Raccordi banca e fatture» nella navigazione comune apre `/economics/raccordi`, con «Nuovo raccordo». Il vecchio `/economics/abbina` conserva gli ingressi e indirizza al popup, senza mantenere due interfacce.
 
 Dialogo nativo con focus modale, Escape e conferma di scarto, due elenchi ricercabili separatamente per nome/causale/numero/importi, conto, date, verso e tipo di documento. Su telefono i due elenchi hanno tab nella stessa finestra. Le selezioni restano visibili durante i filtri; ricaricare le fonti conserva le scelte ancora disponibili. Fonti apribili in un’altra scheda. Riepilogo delle quote e residui, nota facoltativa e «Salva e conferma». Durante il salvataggio i controlli sono bloccati.
 

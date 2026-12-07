@@ -7,17 +7,22 @@ import { formatDistanceToNow } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { ChevronUp, Filter, Plus, X, Loader2, ImagePlus } from 'lucide-react'
 import { getInitials } from '@/lib/utils'
-import { createFeedback, voteFeedback, setFeedbackStatus } from '@/app/actions/feedback'
+import { createFeedback, voteFeedback, setFeedbackStatus, creaTaskDaFeedback, impostaItManager } from '@/app/actions/feedback'
 import { ImagePicker, AttachmentThumbs, uploadFeedbackImages, MAX_IMAGES } from './attachments'
 import { FeedbackItem, FeedbackSection, FeedbackKind, FeedbackStatus, STATUS_LABELS, STATUS_STYLE, KIND_LABELS, IMPACT_LABELS } from './types'
 
-const STATUSES: FeedbackStatus[] = ['nuovo', 'in_valutazione', 'pianificato', 'in_corso', 'realizzato', 'archiviato']
+const STATUSES: FeedbackStatus[] = ['nuovo', 'in_valutazione', 'chiarimento', 'pianificato', 'in_corso', 'da_verificare', 'realizzato', 'archiviato']
 const inputCls = 'w-full bg-background border border-border-interactive rounded-lg px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-gold'
 
-export function FeedbackAdminClient({ sections, feedback, votedIds }: {
+type Staff = { id: string; full_name: string; admin: boolean }
+
+export function FeedbackAdminClient({ sections, feedback, votedIds, staff = [], itManagerId = null }: {
   sections: FeedbackSection[]
   feedback: FeedbackItem[]
   votedIds: string[]
+  /** §520 — le persone a cui si può dare una task; gli admin possono essere IT Manager */
+  staff?: Staff[]
+  itManagerId?: string | null
 }) {
   const router = useRouter()
   const [statusFilter, setStatusFilter] = useState<FeedbackStatus | 'tutti'>('tutti')
@@ -40,9 +45,10 @@ export function FeedbackAdminClient({ sections, feedback, votedIds }: {
       || (sectionFilter === '__new__' ? f.kind === 'new_section' : f.target_section_key === sectionFilter)),
   )
 
-  const changeStatus = async (id: string, status: FeedbackStatus) => {
+  const changeStatus = async (id: string, status: FeedbackStatus, nota?: string) => {
     setBusy(id)
-    const r = await setFeedbackStatus(id, status, feedback.find(f => f.id === id)?.admin_note ?? undefined)
+    // la risposta scritta e non ancora salvata viaggia col cambio di stato: serve all'esito
+    const r = await setFeedbackStatus(id, status, (nota && nota.trim()) || feedback.find(f => f.id === id)?.admin_note || undefined)
     setBusy(null)
     if (!r.ok) { toast.error(r.error ?? 'Errore'); return }
     router.refresh()
@@ -79,6 +85,18 @@ export function FeedbackAdminClient({ sections, feedback, votedIds }: {
         </button>
       </header>
 
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm">
+        <span className="font-semibold text-text-primary">IT Manager</span>
+        <span className="text-xs text-text-tertiary">riceve i feedback nuovi e li trasforma in task con una data</span>
+        <select value={itManagerId ?? ''} aria-label="IT Manager" onChange={async e => {
+          const r = await impostaItManager(e.target.value || null)
+          if (!r.ok) toast.error(r.error ?? 'Errore'); else { toast.success('IT Manager aggiornato'); router.refresh() }
+        }} className="ml-auto rounded-lg border border-border-interactive bg-background px-2 py-1 text-xs text-text-primary">
+          <option value="">Nessuno (il super admin)</option>
+          {staff.filter(p => p.admin).map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+        </select>
+      </div>
+
       {/* KPI stato */}
       <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
         {STATUSES.map(s => (
@@ -110,9 +128,9 @@ export function FeedbackAdminClient({ sections, feedback, votedIds }: {
       {/* Lista */}
       <div className="space-y-2">
         {list.map(f => (
-          <AdminRow key={f.id} f={f} sectionLabel={sectionLabel}
+          <AdminRow key={f.id} f={f} sectionLabel={sectionLabel} staff={staff}
             voted={votedSet.has(f.id)} busy={busy === f.id}
-            onVote={() => vote(f.id)} onStatus={s => changeStatus(f.id, s)} onSaveNote={(note, s) => saveNote(f.id, note, s)} />
+            onVote={() => vote(f.id)} onStatus={(s, nota) => changeStatus(f.id, s, nota)} onSaveNote={(note, s) => saveNote(f.id, note, s)} />
         ))}
         {list.length === 0 && <p className="text-sm text-text-tertiary text-center py-12">Nessun feedback con questi filtri.</p>}
       </div>
@@ -125,16 +143,18 @@ export function FeedbackAdminClient({ sections, feedback, votedIds }: {
   )
 }
 
-function AdminRow({ f, sectionLabel, voted, busy, onVote, onStatus, onSaveNote }: {
+function AdminRow({ f, sectionLabel, staff, voted, busy, onVote, onStatus, onSaveNote }: {
+  staff: Staff[]
   f: FeedbackItem
   sectionLabel: Record<string, string>
   voted: boolean
   busy: boolean
   onVote: () => void
-  onStatus: (s: FeedbackStatus) => void
+  onStatus: (s: FeedbackStatus, nota?: string) => void
   onSaveNote: (note: string, s: FeedbackStatus) => void
 }) {
   const [expanded, setExpanded] = useState(false)
+  const [taskAperta, setTaskAperta] = useState(false)
   const [note, setNote] = useState(f.admin_note ?? '')
 
   return (
@@ -174,6 +194,15 @@ function AdminRow({ f, sectionLabel, voted, busy, onVote, onStatus, onSaveNote }
             </span>
           </div>
 
+          <div className="mt-2">
+            {f.task_id
+              ? <span className="inline-block rounded-full bg-success-dim px-2 py-0.5 text-2xs font-semibold text-success">Task già creata</span>
+              : <button type="button" onClick={() => setTaskAperta(v => !v)} className="text-xs font-semibold text-gold-text hover:opacity-80">
+                  {taskAperta ? 'Chiudi' : 'Trasforma in task'}
+                </button>}
+            {taskAperta && !f.task_id && <div className="mt-2"><TaskDaFeedback id={f.id} staff={staff} /></div>}
+          </div>
+
           {expanded && (
             <div className="mt-3 space-y-2">
               <textarea value={note} onChange={e => setNote(e.target.value)} rows={2}
@@ -186,13 +215,40 @@ function AdminRow({ f, sectionLabel, voted, busy, onVote, onStatus, onSaveNote }
 
         <div className="shrink-0">
           <span className={`inline-block text-2xs font-semibold px-2 py-0.5 rounded-full mb-1.5 ${STATUS_STYLE[f.status]}`}>{STATUS_LABELS[f.status]}</span>
-          <select value={f.status} onChange={e => onStatus(e.target.value as FeedbackStatus)} disabled={busy}
+          <select value={f.status} onChange={e => onStatus(e.target.value as FeedbackStatus, note)} disabled={busy}
             className="block bg-background border border-border-interactive rounded-lg px-2 py-1 text-2xs text-text-primary focus:outline-none focus:border-gold">
             {STATUSES.map(s => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
           </select>
         </div>
       </div>
     </article>
+  )
+}
+
+/** §520 — una task con la data, dal feedback: l'autore riceve «pianificato» con il giorno */
+function TaskDaFeedback({ id, staff }: { id: string; staff: Staff[] }) {
+  const router = useRouter()
+  const [chi, setChi] = useState('')
+  const [giorno, setGiorno] = useState('')
+  const [busy, setBusy] = useState(false)
+  return (
+    <div className="flex flex-wrap items-end gap-2 border-t border-border pt-2">
+      <label className="text-2xs font-semibold text-text-secondary">Assegna a
+        <select value={chi} onChange={e => setChi(e.target.value)} className="mt-0.5 block rounded-lg border border-border-interactive bg-background px-2 py-1 text-xs text-text-primary">
+          <option value="">Me</option>{staff.map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+        </select>
+      </label>
+      <label className="text-2xs font-semibold text-text-secondary">Entro il
+        <input type="date" value={giorno} onChange={e => setGiorno(e.target.value)} className="mt-0.5 block rounded-lg border border-border-interactive bg-background px-2 py-1 text-xs text-text-primary" />
+      </label>
+      <button type="button" disabled={busy || !giorno} onClick={async () => {
+        setBusy(true)
+        const r = await creaTaskDaFeedback(id, { assigneeId: chi || null, dueDate: giorno })
+        setBusy(false)
+        if (!r.ok) { toast.error(r.error ?? 'Errore'); return }
+        toast.success('Task creata, l’autore è avvisato'); router.refresh()
+      }} className="rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-on-gold disabled:opacity-40">Crea task</button>
+    </div>
   )
 }
 

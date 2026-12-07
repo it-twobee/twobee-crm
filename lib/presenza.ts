@@ -333,7 +333,9 @@ export function etichettaAccesso(ultimoAccesso: string | null, ora: number): str
 }
 
 /** Il portale da cui arriva il battito, dedotto dall'indirizzo. */
-export function portaleDi(pathname: string): 'admin' | 'workspace' | 'portale' | 'risorsa' {
+export function portaleDi(pathname: string): 'admin' | 'workspace' | 'portale' | 'risorsa' | 'altro' {
+  // §526 — Social e Vendite non sono il portale admin: finivano lì e gonfiavano il suo conto
+  if (pathname === '/smm' || pathname.startsWith('/smm/') || pathname === '/vendite' || pathname.startsWith('/vendite/')) return 'altro'
   if (pathname.startsWith('/workspace')) return 'workspace'
   if (pathname.startsWith('/portale')) return 'portale'
   if (pathname.startsWith('/risorsa')) return 'risorsa'
@@ -346,7 +348,7 @@ export function portaleDi(pathname: string): 'admin' | 'workspace' | 'portale' |
  * tempo si conta lo stesso, ma la sezione resta quella del portale.
  */
 export function rottaDaRegistrare(pathname: string): string {
-  const m = pathname.match(/^\/(workspace\/)?lavagna(\/|$)/)
+  const m = pathname.match(/^\/(workspace\/|smm\/)?lavagna(\/|$)/)
   if (!m) return pathname
-  return m[1] ? '/workspace' : '/'
+  return m[1] === 'smm/' ? '/smm' : m[1] ? '/workspace' : '/'
 }

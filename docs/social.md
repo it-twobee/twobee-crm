@@ -141,3 +141,33 @@ browser); senza, il resto di Social funziona e queste parti dicono «da attivare
 - Il registro sta in `social_cycle_log`.
 - Le idee mensili generate dall'AI sono rimandate a quando brief e reference
   sono compilati.
+
+## Flusso, feedback a punti, calendario — §516
+
+Sviluppato nella copia di test (`docs/ambiente-test.md`). Dove contraddice i
+paragrafi sopra, vale questo.
+
+- **Stati.** Brainstorming interno → Da consegnare → In verifica → Da revisionare
+  → Approvato (`PED_FLUSSO`). Un mese senza riga è in brainstorming; lo chiudono
+  admin e manager con la **scadenza di consegna obbligatoria**. «Approvato» è
+  l'ok interno: invio e ok del cliente sono due registrazioni nella stessa colonna.
+- **Un file solo.** A ogni consegna i PDF superati si eliminano dallo storage; la
+  versione resta con `removed_at`. Prima si cancellano i byte, poi si segna la
+  riga: se lo storage non risponde si ritenta alla consegna dopo. Supera il §508.
+- **Feedback** (`social_ped_feedback`): un punto per post (numero, titolo, cosa
+  correggere). La SMM prende in carico, segna fatto o **rigetta con motivo**;
+  admin e manager riaprono. Chiedere modifiche e scrivere i punti è una funzione
+  sola (`social_feedback_chiedi`).
+- **Sperimentali** (`capacita.sperimentale`, solo super admin): Ciclo — richieste
+  ADV comprese — e Calendario. Il gate è nelle action
+  (`requireSocialSperimentale`), non solo nel menu.
+- **Calendario** (`lib/social-calendario.ts`): le date si generano per ogni mese
+  dalla regola delle quattro settimane, contate dal primo lunedì; i festivi
+  scivolano avanti. In `social_calendar` si salva solo ciò che si sposta, si
+  spunta o si annota.
+- **Viste.** PED subito dopo Panoramica; «Lavori» per le SMM è «Le mie attività»;
+  Clienti solo admin e manager, solo con un progetto social attivo e col
+  collegamento al progetto; Scadenze e Metodo tolte.
+- **Per l'AI** (`lib/social-contesto-ai.ts`): contesto, memoria `.md` e prompt dal
+  brief, dalle reference e dai contributi verificati. Si copia o si scarica: il
+  gestionale non invia niente a servizi esterni.

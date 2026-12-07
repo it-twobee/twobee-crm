@@ -19,6 +19,8 @@ ARG NEXT_PUBLIC_SUPABASE_URL
 ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
 ARG NEXT_PUBLIC_APP_URL
 ARG NEXT_PUBLIC_SITE_URL
+# vuota in produzione; `test` nella copia di test (docs/ambiente-test.md)
+ARG NEXT_PUBLIC_AMBIENTE
 # Serve a build-time: alcune route (asana, invite, admin) creano il client
 # service-role a livello di modulo, valutato durante `next build` (collect page data).
 # Resta confinato al builder stage: non finisce nell'immagine runner nè nel bundle.

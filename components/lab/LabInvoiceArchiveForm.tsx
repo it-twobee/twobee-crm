@@ -30,7 +30,7 @@ export default function LabInvoiceArchiveForm({ id, filename }: { id: string; fi
   const [ai, setAi] = useState<InvoiceExtraction | null>(null)
   const [aiBusy, setAiBusy] = useState(false)
   const [reviewed, setReviewed] = useState(false)
-  const pdfUrl = `/api/lab/invoice-archive/${id}`
+  const pdfUrl = `/api/economics/invoice-archive/${id}`
 
   useEffect(() => {
     let active = true
@@ -65,7 +65,7 @@ export default function LabInvoiceArchiveForm({ id, filename }: { id: string; fi
         setAiBusy(true); setReadError(''); setResult(null)
         try {
           const source = await readArchivedInvoiceText(id)
-          const response = await fetch(`/api/lab/invoice-archive/${id}/extract`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(source), signal: AbortSignal.timeout(150000) })
+          const response = await fetch(`/api/economics/invoice-archive/${id}/extract`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(source), signal: AbortSignal.timeout(150000) })
           const data = await response.json()
           if (!response.ok) throw Error(data.message || 'Lettura AI non disponibile.')
           setAi(data); setDraft(data.draft); setBlocked(data.blocked); setReviewed(false)
@@ -76,8 +76,8 @@ export default function LabInvoiceArchiveForm({ id, filename }: { id: string; fi
       {result?.ok ? <div className="space-y-2 text-sm">
         <p role="status" className="text-text-primary">{result.reused ? 'Fattura già presente nel registro.' : 'Fattura acquisita con il PDF originale.'} {result.hasOtherOriginal && 'L’allegato già presente è conservato.'}</p>
         <div className="flex flex-wrap gap-3">
-          <Link href={`/lab/fatturazione?documento=${result.id}`} className="inline-flex min-h-11 items-center text-gold-text underline">Apri fattura</Link>
-          <Link href={`/lab/abbina?documento=${result.id}`} className="inline-flex min-h-11 items-center rounded-xl bg-gold px-3 font-semibold text-on-gold">Raccorda con la banca</Link>
+          <Link href={`/economics/fatturazione?documento=${result.id}`} className="inline-flex min-h-11 items-center text-gold-text underline">Apri fattura</Link>
+          <Link href={`/economics/abbina?documento=${result.id}`} className="inline-flex min-h-11 items-center rounded-xl bg-gold px-3 font-semibold text-on-gold">Raccorda con la banca</Link>
         </div>
       </div> : !reading && !blocked && <form onSubmit={async event => {
         event.preventDefault()

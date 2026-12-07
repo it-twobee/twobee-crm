@@ -289,7 +289,7 @@ console.log('\n— Il riepilogo dice anche quanti non sa —')
   is('il perso non conta come «non valutabile»', s.notReady, 1)
 }
 
-console.log('\n— Dalle righe del database —')
+console.log('\n— Dalle fatture e dai contratti —')
 {
   const out = risksFor({
     clients: [
@@ -306,18 +306,11 @@ console.log('\n— Dalle righe del database —')
       { stream_id: 's1', amount: '1500', paid: true, due_month: '2026-07-01' },
       { stream_id: 's3', amount: '4000', paid: false, due_month: '2026-04-01' },
     ],
-    lines: [
-      { client_id: 'c1', amount_net: '1500', paid: true, pl_months: { month: '2026-02-01' } },
-      { client_id: 'c1', amount_net: '1500', paid: true, pl_months: { month: '2026-03-01' } },
-      { client_id: 'c1', amount_net: '1500', paid: true, pl_months: { month: '2026-04-01' } },
-      { client_id: 'c1', amount_net: '1500', paid: true, pl_months: { month: '2026-05-01' } },
-      { client_id: 'c1', amount_net: '1500', paid: true, pl_months: { month: '2026-06-01' } },
-      { client_id: 'c1', amount_net: '1500', paid: true, pl_months: { month: '2026-07-01' } },
-      // due righe nello stesso mese si sommano, e la spunta vale per riga
-      { client_id: 'c2', amount_net: '1000', paid: true, pl_months: { month: '2026-07-01' } },
-      { client_id: 'c2', amount_net: '500', paid: false, pl_months: { month: '2026-07-01' } },
-      { client_id: null, amount_net: '900', paid: false, pl_months: { month: '2026-07-01' } },
-    ],
+    history: {
+      c1: ['02', '03', '04', '05', '06', '07'].map(m => ({ month: `2026-${m}-01`, amount: 1500, paid: 1500 })),
+      // fatture dello stesso mese si sommano: 1.500 emessi, 1.000 incassati
+      c2: [{ month: '2026-07-01', amount: 1500, paid: 1000 }],
+    },
   }, TODAY)
 
   is('Alfa: sano e coperto', out.c1.score, 0)
@@ -330,7 +323,7 @@ console.log('\n— Dalle righe del database —')
   is('Beta: insoluto vecchio + scadenza', out.c2.score, 55)
   is('e la banda è media', out.c2.band, 'medio')
   is('l\'importo somma rata e riga', out.c2.factors.find(x => x.key === 'insoluto')?.msg, '€4.500 scoperti da 4 mesi')
-  is('una riga senza cliente non finisce a nessuno', Object.keys(out).sort(), ['c1', 'c2', 'c3'])
+  is('ogni cliente ha il suo punteggio', Object.keys(out).sort(), ['c1', 'c2', 'c3'])
 }
 
 console.log('\n— La mappa per il badge —')

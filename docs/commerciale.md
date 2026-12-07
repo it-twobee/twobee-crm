@@ -1239,7 +1239,7 @@ numero), poi periodo, lead arrivati, primo contatto, tempo alla prima chiamata
 per persona, conversione (`CrmAnalytics`, stesso periodo), ultimi movimenti.
 Conti in `lib/sales-dashboard.ts`, gate in `lib/sales-flusso.check.ts`.
 
-«Vendite» è nel menu laterale: agli admin e, nel workspace, a chi ha l'area.
+«Vendite» (`/vendite`) è solo di admin e commerciali (§517): chi del team ha `can_view_deals` lavora dal Commerciale del workspace, non da qui.
 
 ## Vendite chiara, due porte grandi, filtri chiusi — §507
 

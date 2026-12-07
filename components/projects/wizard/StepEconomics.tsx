@@ -1,14 +1,23 @@
 'use client'
 
 import { useMemo } from 'react'
-import { Repeat, Package, Truck, Info, CheckCircle2 } from 'lucide-react'
+import { Repeat, Package, Truck, Info, CheckCircle2, FilePlus2, Link2, Clock } from 'lucide-react'
+import type { AccordoDelCliente } from '@/app/actions/revenue'
 import { formatCurrency } from '@/lib/utils'
 import { monthLabel } from '@/lib/pl'
 import { buildSchedule, type ScheduleSpec } from '@/lib/revenue'
 
 const eur = (n: number) => formatCurrency(Math.round(n))
 
+/** nuovo = un accordo a parte · esistente = il progetto rientra in un accordo del cliente · dopo = da quotare */
+export type EcoChoice = 'nuovo' | 'esistente' | 'dopo'
+
 export type EconomicsState = {
+  scelta: EcoChoice
+  /** accordo esistente scelto, e le quote (in %) di tutti i suoi progetti più il nuovo (`NEW_KEY`) */
+  streamId: string
+  customShares: boolean
+  quote: Record<string, string>
   enabled: boolean
   label: string
   billing: 'recurring' | 'one_off'
@@ -31,6 +40,7 @@ export type EconomicsState = {
 }
 
 export const emptyEconomics = (startMonth: string): EconomicsState => ({
+  scelta: 'nuovo', streamId: '', customShares: false, quote: {},
   enabled: true, label: '', billing: 'one_off', amount: '', status: 'bozza', payment_terms: '',
   mode: 'deposit', depositPct: '30', count: '5', everyMonths: '1', percents: '40, 30, 30',
   startMonth,
@@ -69,10 +79,23 @@ export function specOf(e: EconomicsState): ScheduleSpec | null {
  * Visibile solo ad admin e super admin: i progetti li crea anche un manager,
  * i numeri no.
  */
-export function StepEconomics({ value, onChange, clientName }: {
+export const NEW_KEY = '__nuovo'
+
+/** quote in % che sommano a 100 sul centesimo di punto: l'ultima prende il resto */
+export function equalShares(keys: string[]): Record<string, string> {
+  const base = Math.floor(10000 / keys.length) / 100
+  const out: Record<string, string> = {}
+  keys.forEach((k, i) => { out[k] = String(i === keys.length - 1 ? Math.round((100 - base * (keys.length - 1)) * 100) / 100 : base) })
+  return out
+}
+
+export function StepEconomics({ value, onChange, clientName, accordi, projectName }: {
   value: EconomicsState
   onChange: (v: EconomicsState) => void
   clientName: string
+  /** gli accordi che il cliente ha già; null = ancora in caricamento */
+  accordi: AccordoDelCliente[] | null
+  projectName: string
 }) {
   const set = <K extends keyof EconomicsState>(k: K, v: EconomicsState[K]) => onChange({ ...value, [k]: v })
   const total = Number(value.amount.replace(',', '.')) || 0
@@ -95,6 +118,34 @@ export function StepEconomics({ value, onChange, clientName }: {
           l&apos;IVA si calcola in Fiscale &amp; Tasse
         </p>
       </div>
+
+      <div className="grid gap-2 sm:grid-cols-3">
+        {([
+          ['nuovo', 'Accordo a parte', 'Quota, durata e rate propri per questo progetto', FilePlus2],
+          ['esistente', 'Dentro un accordo esistente', accordi && accordi.length ? `${accordi.length} accordi di ${clientName}` : 'Il cliente non ha ancora accordi', Link2],
+          ['dopo', 'Da quotare dopo', 'Il progetto nasce senza numeri, e compare «da quotare»', Clock],
+        ] as const).map(([k, title, hint, Icon]) => {
+          const off = k === 'esistente' && !!accordi && accordi.length === 0
+          return (
+            <button key={k} type="button" disabled={off} onClick={() => set('scelta', k)} aria-pressed={value.scelta === k}
+              className={`text-left rounded-xl border p-3 press disabled:opacity-50 ${
+                value.scelta === k ? 'border-gold bg-gold-dim' : 'border-border hover:bg-surface-hover'
+              }`}>
+              <span className="flex items-center gap-2">
+                <Icon className={`w-4 h-4 ${value.scelta === k ? 'text-gold-text' : 'text-text-tertiary'}`} />
+                <span className="text-2xs font-bold text-text-primary">{title}</span>
+              </span>
+              <span className="block text-2xs text-text-tertiary mt-1">{hint}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      {value.scelta === 'esistente' && (
+        <JoinAccordo value={value} onChange={onChange} accordi={accordi} projectName={projectName} />
+      )}
+
+      {value.scelta === 'nuovo' && (<>
 
       {/* ── canone o a corpo ── */}
       <div className="grid gap-2 sm:grid-cols-2">
@@ -288,6 +339,7 @@ export function StepEconomics({ value, onChange, clientName }: {
           Nasce già attivo: entra subito nel conto economico e nell&apos;MRR del cliente.
         </p>
       )}
+      </>)}
     </div>
   )
 }
@@ -300,5 +352,87 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       <span className="block text-2xs font-semibold text-text-secondary mb-1">{label}</span>
       {children}
     </label>
+  )
+}
+
+function JoinAccordo({ value, onChange, accordi, projectName }: {
+  value: EconomicsState
+  onChange: (v: EconomicsState) => void
+  accordi: AccordoDelCliente[] | null
+  projectName: string
+}) {
+  const chosen = accordi?.find(a => a.id === value.streamId) ?? null
+  const keys = chosen ? [...chosen.projects.map(p => p.id), NEW_KEY] : []
+  const forced = !!chosen && chosen.projects.some(p => p.percent !== null)
+  const custom = value.customShares || forced
+  const sum = keys.reduce((t, k) => t + (Number((value.quote[k] ?? '').replace(',', '.')) || 0), 0)
+  const perUnit = chosen ? chosen.amount / keys.length : 0
+
+  const pick = (a: AccordoDelCliente) => {
+    const ks = [...a.projects.map(p => p.id), NEW_KEY]
+    const declared = a.projects.some(p => p.percent !== null)
+    const q = declared
+      ? { ...Object.fromEntries(a.projects.map(p => [p.id, String(p.percent ?? 0)])), [NEW_KEY]: '' }
+      : equalShares(ks)
+    onChange({ ...value, streamId: a.id, customShares: declared, quote: q })
+  }
+
+  if (accordi === null) return <p className="text-2xs text-text-tertiary">Carico gli accordi del cliente…</p>
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-2">
+        {accordi.map(a => (
+          <button key={a.id} type="button" onClick={() => pick(a)} aria-pressed={value.streamId === a.id}
+            className={`text-left rounded-xl border p-3 press ${value.streamId === a.id ? 'border-gold bg-gold-dim' : 'border-border hover:bg-surface-hover'}`}>
+            <span className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-2xs font-bold text-text-primary">{a.label}</span>
+              <span className="text-2xs text-text-secondary tabular">
+                {a.billing === 'recurring' ? `${eur(a.amount)} / mese` : `${eur(a.amount)} una tantum`}
+                <span className="text-text-tertiary"> · {a.status}</span>
+              </span>
+            </span>
+            <span className="block text-2xs text-text-tertiary mt-1">
+              {a.projects.length ? `Copre: ${a.projects.map(p => p.name).join(' · ')}` : 'Nessun progetto collegato'}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {chosen && (
+        <div className="rounded-xl border border-border p-3 space-y-2">
+          <p className="text-2xs text-text-secondary">
+            «{projectName || 'Il progetto'}» entra in <strong className="font-semibold text-text-primary">{chosen.label}</strong>, che
+            passa a coprire {keys.length} progett{keys.length === 1 ? 'o' : 'i'}.
+            {!custom && keys.length > 1 && <> Parti uguali: circa <strong className="font-semibold text-text-primary">{eur(perUnit)}</strong>{chosen.billing === 'recurring' ? ' al mese' : ''} a progetto.</>}
+          </p>
+          {keys.length > 1 && (
+            <label className="flex items-center gap-2 text-2xs text-text-secondary">
+              <input type="checkbox" checked={custom} disabled={forced} className="accent-gold"
+                onChange={e => onChange({ ...value, customShares: e.target.checked, quote: equalShares(keys) })} />
+              Quote diverse{forced ? ' — l\'accordo ha già quote scritte' : ''}
+            </label>
+          )}
+          {custom && keys.length > 1 && (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {keys.map(k => (
+                <label key={k} className="flex items-center justify-between gap-2 text-2xs text-text-secondary">
+                  <span className="truncate">{k === NEW_KEY ? (projectName || 'Nuovo progetto') : chosen.projects.find(p => p.id === k)?.name}</span>
+                  <input value={value.quote[k] ?? ''} inputMode="decimal" aria-label={`Quota % di ${k === NEW_KEY ? 'questo progetto' : chosen.projects.find(p => p.id === k)?.name}`}
+                    onChange={e => onChange({ ...value, quote: { ...value.quote, [k]: e.target.value } })}
+                    className={`${inp} w-20 text-right tabular`} />
+                </label>
+              ))}
+              <p className={`sm:col-span-2 text-2xs ${Math.abs(sum - 100) > 0.5 ? 'text-error' : 'text-success'}`}>
+                Somma {Math.round(sum * 100) / 100}% {Math.abs(sum - 100) > 0.5 ? '— deve fare 100%' : ''}
+              </p>
+            </div>
+          )}
+          <p className="flex items-start gap-2 text-2xs text-text-tertiary">
+            <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+            L&apos;importo e le rate restano quelli dell&apos;accordo: qui si decide solo da quale progetto è coperto e per quanto. Un subappalto si aggiunge poi dalla scheda Economics del progetto.
+          </p>
+        </div>
+      )}
+    </div>
   )
 }

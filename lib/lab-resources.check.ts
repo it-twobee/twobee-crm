@@ -69,7 +69,7 @@ assert.equal(privateResourceKey('personale', 'payslips/profile/month.pdf'), fals
 assert.equal(privateResourceKey('economico', 'economics/../private/file'), false)
 assert.equal(privateResourceKey('cedolino', 'https://example.test/file'), false)
 
-for (const path of ['lib/lab-resources-load.ts', 'app/(dashboard)/lab/risorse/page.tsx', 'app/api/lab/risorse/documenti/[id]/route.ts']) {
+for (const path of ['lib/lab-resources-load.ts', 'app/(dashboard)/economics/(lab)/risorse/page.tsx', 'app/api/economics/risorse/documenti/[id]/route.ts']) {
   const source = readFileSync(path, 'utf8')
   assert.match(source, /await requireLabAdmin\(\)/)
   assert.doesNotMatch(source, /\.\s*(insert|update|upsert|delete|rpc)\s*\(/)

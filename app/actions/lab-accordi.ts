@@ -14,7 +14,7 @@ import { cleanIds, cleanPatch, isIsoDate, isUuid } from '@/lib/lab-deals-view'
    economico), la validazione degli ingressi e il resoconto elemento per elemento — una massiva che si ferma al
    primo errore lascia metà dei progetti cambiati senza dirlo. */
 type Esito = { ok: true; fatti: number; saltati: { id: string; errore: string }[] } | { ok: false; errore: string }
-const ricarica = () => { revalidatePath('/lab/accordi'); revalidatePath('/lab/progetti'); revalidatePath('/economics') }
+const ricarica = () => { revalidatePath('/economics/accordi'); revalidatePath('/economics/progetti'); revalidatePath('/economics') }
 const messaggio = (e: unknown) => e instanceof Error ? e.message : 'Operazione non riuscita'
 
 async function applica(ids: string[], patch: ReturnType<typeof cleanPatch> & object): Promise<Esito> {
@@ -86,10 +86,7 @@ export async function pacchettoAccordo(streamId: unknown, scelte: unknown): Prom
     if (!s) return { ok: false, errore: 'Accordo non trovato' }
     const ctx = { clientId: s.client_id as string | null, projectId: s.project_id as string | null }
     await salvaRipartizione(streamId, pulite, ctx)
-    /* §531 — con un solo progetto, `coveredProjects` torna a leggere `project_id`: deve coincidere con la scelta.
-       Con più progetti, il principale resta quello scritto purché sia fra i coperti. */
     const ids = pulite.map(p => p.project_id)
-    if (!ctx.projectId || !ids.includes(ctx.projectId)) await updateStream(streamId, { project_id: ids[0] }, ctx)
     ricarica()
     return { ok: true, fatti: ids.length, saltati: [] }
   } catch (e) { return { ok: false, errore: messaggio(e) } }

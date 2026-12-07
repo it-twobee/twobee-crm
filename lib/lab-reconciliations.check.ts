@@ -43,7 +43,7 @@ const documentOnly = matchingSources([], [], refundedDocs, { ...refs, invoiceSha
 assert.equal(documentOnly.invoices.find(d => d.id === 'credit')?.remaining, null)
 const cashRefund = matchingSources([], [], refundedDocs, refs, refund, '2026-11-17')
 assert.equal(cashRefund.invoices.find(d => d.id === 'credit')?.paid, 100)
-for (const path of ['app/api/lab/reconciliations/route.ts']) {
+for (const path of ['app/api/economics/reconciliations/route.ts']) {
  const source = readFileSync(path, 'utf8'); assert.match(source, /requireEconomicsAdmin/); assert.match(source, /requireLabAdmin/); assert.match(source, /createActorClient\(actor\)/); assert.match(source, /no-store/); assert.match(source, /data.basis !== input.basis/)
 }
 console.log('Tutti i controlli passano')

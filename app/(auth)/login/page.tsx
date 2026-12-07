@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
@@ -14,6 +14,23 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [resetMode, setResetMode] = useState(false)
+  // §525 — il secondo passaggio: il codice dell'app di autenticazione
+  const [fattore, setFattore] = useState<string | null>(null)
+  const [codice, setCodice] = useState('')
+
+  /* dopo la password: se c'è un codice da dare si chiede qui, altrimenti si entra.
+     Il controllo vero sta nel middleware; questo è il modo di superarlo. */
+  const dopoAccesso = useCallback(async () => {
+    const supabase = createClient()
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+    if (aal?.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
+      const { data: f } = await supabase.auth.mfa.listFactors()
+      const totp = f?.totp?.[0]
+      if (totp) { setFattore(totp.id); setLoading(false); return }
+    }
+    router.push(portalLoginDestination(window.location.search))
+    router.refresh()
+  }, [router])
 
   useEffect(() => {
     const supabase = createClient()
@@ -21,12 +38,27 @@ export default function LoginPage() {
       if (session && event === 'PASSWORD_RECOVERY') {
         router.replace('/reset-password')
       } else if (session && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
-        router.push(portalLoginDestination(window.location.search))
-        router.refresh()
+        void dopoAccesso()
       }
     })
+    // arrivati qui dal middleware con la password già data: si chiede subito il codice
+    if (new URLSearchParams(window.location.search).has('mfa')) {
+      void supabase.auth.getSession().then(({ data }) => { if (data.session) void dopoAccesso() })
+    }
     return () => subscription.unsubscribe()
-  }, [router])
+  }, [router, dopoAccesso])
+
+  const handleCodice = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!fattore) return
+    setLoading(true)
+    const { error } = await createClient().auth.mfa.challengeAndVerify({ factorId: fattore, code: codice.replace(/\s/g, '') })
+    if (error) { toast.error('Codice non valido o scaduto. Riprova.'); setCodice(''); setLoading(false); return }
+    router.push(portalLoginDestination(window.location.search))
+    router.refresh()
+  }
+
+  const esci = async () => { await createClient().auth.signOut(); setFattore(null); setCodice(''); setPassword('') }
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -41,8 +73,7 @@ export default function LoginPage() {
       return
     }
 
-    router.push(portalLoginDestination(window.location.search))
-    router.refresh()
+    await dopoAccesso()
   }
 
   const handleReset = async (e: React.FormEvent) => {
@@ -80,7 +111,23 @@ export default function LoginPage() {
 
         {/* Card */}
         <div className="glass-strong rounded-3xl p-8 shadow-pop animate-scale-in">
-          {!resetMode ? (
+          {fattore ? (
+            <>
+              <h2 className="text-xl font-bold mb-2 text-center font-heading">Codice di verifica</h2>
+              <p className="text-overlay/40 text-sm text-center mb-6">Apri l’app di autenticazione e scrivi il codice a sei cifre di TwoBee.</p>
+              <form onSubmit={handleCodice} className="space-y-4">
+                <input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} autoFocus required
+                  value={codice} onChange={e => setCodice(e.target.value)} aria-label="Codice di verifica"
+                  className="w-full bg-overlay/[0.03] border border-overlay/[0.08] rounded-xl px-4 py-3 text-center text-2xl tracking-[0.4em] text-text-primary focus:outline-none focus:border-gold/40" placeholder="000000" />
+                <button type="submit" disabled={loading || codice.replace(/\s/g, '').length < 6}
+                  className="w-full gold-gradient text-on-gold font-bold py-3 rounded-xl hover:brightness-110 transition-all disabled:opacity-50 flex items-center justify-center gap-2">
+                  {loading && <Loader2 className="w-4 h-4 animate-spin" />}Verifica
+                </button>
+              </form>
+              <button onClick={() => void esci()} className="w-full text-center text-sm text-overlay/30 hover:text-gold-text mt-4 transition-colors">← Esci</button>
+              <p className="text-center text-2xs text-overlay/30 mt-3">Hai perso il telefono? Un amministratore può azzerare il codice.</p>
+            </>
+          ) : !resetMode ? (
             <>
               <h2 className="text-xl font-bold mb-6 text-center font-heading">Accedi</h2>
               <form onSubmit={handleLogin} className="space-y-4">

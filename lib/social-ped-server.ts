@@ -42,6 +42,13 @@ export async function requireSocialDirezione() {
   return chi
 }
 
+/** §516 — ciò che è ancora in prova lo usa solo il super admin */
+export async function requireSocialSperimentale() {
+  const chi = await requireSocial()
+  if (!chi.capacita.sperimentale) throw new Error('Riservato: sezione sperimentale')
+  return chi
+}
+
 /** l'SMM del cliente, letta adesso; `undefined` se la tabella non c'è */
 export async function smmDi(clientId: string): Promise<string | null> {
   const { data, error } = await createAdminClient().from('social_assignments').select('smm_id').eq('client_id', clientId).maybeSingle()
@@ -98,6 +105,21 @@ async function caricaCiclo(clienti: string[], brand: string[]): Promise<DatiSoci
   }
 }
 
+/** §516 — in disparte come il ciclo: senza la migration il resto vive */
+async function caricaFlusso(chi: ChiSocial, ped: string[]): Promise<DatiSocial['flusso']> {
+  try {
+    const [feedback, calendario] = await Promise.all([
+      tutte<NonNullable<DatiSocial['flusso']>['feedback'][number]>('social_ped_feedback', 'id, ped_id, version, post_number, post_title, body, status, reply, replied_by, replied_at, created_by, created_at', ['created_at', 'id'], { colonna: 'ped_id', valori: ped }),
+      // il calendario è sperimentale: non esce dal server per chi non lo vede
+      chi.capacita.sperimentale ? tutte<NonNullable<DatiSocial['flusso']>['calendario'][number]>('social_calendar', 'period, kind, subject_id, day, done, note', ['period', 'kind', 'subject_id']) : Promise.resolve([]),
+    ])
+    return { feedback, calendario: calendario.map(c => ({ ...c, period: c.period.slice(0, 7) })) }
+  } catch (e) {
+    if (SENZA_SCHEMA.includes((e as { code?: string }).code ?? '')) return null
+    throw e
+  }
+}
+
 export type EsitoSocial = { ok: true; dati: DatiSocial } | { ok: false; errore: string; daAttivare: boolean }
 
 export async function caricaSocial(chi: ChiSocial, soloCliente?: string): Promise<EsitoSocial> {
@@ -123,7 +145,9 @@ export async function caricaSocial(chi: ChiSocial, soloCliente?: string): Promis
       // solo i nomi: niente economics nel payload (§211)
       tutte<{ id: string; company_name: string; display_name: string | null; is_internal: boolean | null }>(
         'clients', 'id, company_name, display_name, is_internal', ['company_name'], { colonna: 'id', valori: ids }),
-      tutte<Versione>('social_ped_versions', 'id, ped_id, number, kind, canva_url, file_name, size, brands, notes, author_id, created_at', ['ped_id', 'number'], { colonna: 'ped_id', valori: idPed }),
+      tutte<Versione>('social_ped_versions', '*', ['ped_id', 'number'], { colonna: 'ped_id', valori: idPed })
+        // la chiave dello storage e l'impronta non escono dal server
+        .then(r => r.map(({ storage_key: _k, sha256: _s, idempotency_key: _i, ...v }: Versione & { storage_key?: string; sha256?: string; idempotency_key?: string }) => v as Versione)),
       tutte<Evento>('social_ped_events', 'id, ped_id, version, kind, note, actor_id, created_at', ['created_at', 'id'], { colonna: 'ped_id', valori: idPed }),
       tutte<DatiSocial['brief'][number]>('social_briefs', 'project_id, version, fields, author_id, created_at, approved_by, approved_at', ['project_id', 'version'], { colonna: 'project_id', valori: idBrand }),
       tutte<DatiSocial['segnali'][number]>('social_signals', 'id, project_id, text, source, author_id, created_at, verified_by, verified_at', ['created_at'], { colonna: 'project_id', valori: idBrand }),
@@ -156,6 +180,7 @@ export async function caricaSocial(chi: ChiSocial, soloCliente?: string): Promis
         versioni: versioni.filter(v => v.ped_id === p.id), eventi: eventi.filter(e => e.ped_id === p.id) })),
       brief, segnali,
       ciclo: await caricaCiclo(ids, mieiProgetti.map(p => p.id)),
+      flusso: await caricaFlusso(chi, idPed),
       lavori: await caricaLavori(chi.userId, mieiProgetti, nomeCliente),
       passaggi: passaggi.map(p => ({ ...p, period: p.period.slice(0, 7) })),
       cambi,

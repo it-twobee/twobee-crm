@@ -47,13 +47,14 @@ assert.equal(acc.soci[2].matured, 150, 'Toto Piacente corrisponde al socio Toto,
 assert.equal(acc.soci[2].eligible, 150)
 assert.equal(acc.soci[0].settled, null)
 assert.equal(acc.soci[0].remaining, null)
-const seed = { id: 'seed', center_id: 'payroll', label: 'Voce Personale del vecchio piano', supplier: null, amount: 9999, frequency: 'mensile', is_active: true, project_id: null }
+const seed = { id: 'seed', center_id: 'payroll', label: 'Voce Personale del vecchio piano', supplier: null, amount: 9999, frequency: 'mensile', is_active: true, project_id: 'p-esterno' }
 const registeredPayroll = { id: 'actual-payroll', month_id: 'm', actual: 300, budget: 300, vat_applied: false, vat_rate: 0 }
 const payrollInput = { ...input, items: [seed], costs: [registeredPayroll], costCenters: [{ id: 'payroll', name: 'Personale' }] }
 assert.equal(economicAccrual(payrollInput).missingCosts.length, 0, 'Il residuo a piano Personale non è una seconda occorrenza del costo HR')
 assert.equal(economicAccrual(payrollInput).costsKnown, 300, 'Il costo realmente registrato resta nel conto economico')
 assert.equal(economicAccrual({ ...payrollInput, costCenters: [] }).missingCosts.length, 1, 'Senza identità dell’area non si elimina un costo dal piano')
 assert.equal(economicAccrual({ ...payrollInput, costCenters: [{ id: 'payroll', name: 'Altra area' }] }).missingCosts.length, 1)
+assert.equal(economicAccrual({ ...payrollInput, items: [{ ...seed, project_id: null }], costCenters: [] }).missingCosts.length, 0, 'Il piano costi di struttura non è più atteso: solo gli esterni di progetto')
 const withPartnerCost = economicAccrual({ ...input, costs: [{ id: 'pc', month_id: 'm', actual: 42, budget: 42, vat_applied: false, vat_rate: 0, partner_id: 'p0' }] })
 assert.equal(withPartnerCost.costsKnown, withPartnerCost.totals?.costs.actual, 'Stesso totale costi del motore, anche con spese imputate ai soci')
 assert.equal(economicAccrual({ ...input, today: '2026-11-09' }).soci[0].eligible, 0, 'Nessun incasso futuro presunto')
@@ -117,7 +118,7 @@ assert.equal(readEconomicsReport(signed.payload, signed.signature, 'manager', 's
 assert.equal(readEconomicsReport(signed.payload.replace('150', '999'), signed.signature, 'admin', 'secret-for-test', now), null)
 assert.equal(readEconomicsReport(signed.payload, signed.signature, 'admin', 'secret-for-test', now + 16*60000), null)
 assert.equal(readEconomicsReport(signed.payload, signed.signature, 'admin', 'wrong-secret', now), null)
-for (const path of ['lib/lab-economics-load.ts', 'app/(dashboard)/lab/conto-economico/page.tsx', 'app/api/lab/economics/compensi/route.ts']) {
+for (const path of ['lib/lab-economics-load.ts', 'app/(dashboard)/economics/(lab)/conto-economico/page.tsx', 'app/api/economics/economics/compensi/route.ts']) {
   const source = readFileSync(path, 'utf8')
   assert.match(source, /await requireLabAdmin\(\)/)
   assert.doesNotMatch(source, /\.\s*(insert|update|upsert|delete|rpc)\s*\(/)

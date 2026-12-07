@@ -1,6 +1,6 @@
 'use server'
 
-import { createAdminClient } from '@/lib/supabase/admin'
+import { createAdminClient, createActorClient } from '@/lib/supabase/admin'
 import { revalidatePath } from 'next/cache'
 import { requireEconomicsAdmin as requireAdmin } from '@/lib/economics-guard'
 import { buildSchedule, type RevenueStream, type ScheduleSpec } from '@/lib/revenue'
@@ -38,6 +38,8 @@ export type StreamInput = {
   billing?: 'recurring' | 'one_off'
   amount?: number
   vat_rate?: number
+  /** §528 — ogni quanti mesi si fattura un canone */
+  invoice_every?: 1 | 2 | 3 | 6 | 12
   start_date?: string | null
   end_date?: string | null
   status?: 'bozza' | 'attivo' | 'sospeso' | 'concluso'
@@ -88,6 +90,15 @@ export async function updateStream(id: string, patch: Partial<StreamInput>, ctx:
   const extra = patch.project_id === null && !patch.client_id && ctx.clientId
     ? { client_id: ctx.clientId }
     : {}
+  /* Una sola porta per «quali progetti copre»: se il progetto cambia, la copertura
+     multipla del ponte non vale più — resterebbe un accordo che dice due cose. */
+  if (patch.project_id !== undefined) {
+    const { data: cur } = await createAdminClient().from('revenue_streams').select('project_id').eq('id', id).maybeSingle()
+    if ((cur?.project_id ?? null) !== (patch.project_id ?? null)) {
+      const d = await createAdminClient().from('revenue_stream_projects').delete().eq('stream_id', id)
+      if (d.error) throw new Error(d.error.message)
+    }
+  }
   const { error } = await createAdminClient().from('revenue_streams')
     .update({ ...patch, ...extra, updated_at: new Date().toISOString() }).eq('id', id)
   if (error) throw new Error(error.message)
@@ -365,3 +376,171 @@ export async function setServicePrice(id: string, price: number | null, unit: 'm
 }
 
 export type { RevenueStream }
+
+/* §531 — la ripartizione di un accordo su più progetti, nel ponte che il motore legge
+   già (`revenue_stream_projects`). Si scelgono i progetti coperti; le quote sono
+   percentuali e, se scritte, devono fare 100% su tutti i progetti scelti. Nessuna
+   quota = parti uguali. Un solo progetto = l'accordo sta lì per intero. */
+/** I progetti di un cliente (non eliminati): per scegliere quale collegare a un accordo. */
+export async function progettiDelCliente(clientId: string): Promise<{ id: string; name: string; status: string | null }[]> {
+  await requireAdmin()
+  if (!/^[0-9a-f-]{36}$/i.test(clientId)) return []
+  const { data, error } = await createAdminClient().from('projects').select('id, name, status').eq('client_id', clientId).is('deleted_at', null).order('name')
+  return error ? [] : ((data ?? []) as { id: string; name: string; status: string | null }[])
+}
+
+export async function leggiRipartizione(streamId: string): Promise<{ project_id: string; percent: number | null }[]> {
+  await requireAdmin()
+  const { data, error } = await createAdminClient().from('revenue_stream_projects').select('project_id, share_pct').eq('stream_id', streamId)
+  if (error) return []
+  return ((data ?? []) as { project_id: string; share_pct: number | string | null }[])
+    .map(r => ({ project_id: r.project_id, percent: r.share_pct === null ? null : Math.round(Number(r.share_pct) * 10000) / 100 }))
+}
+
+export async function salvaRipartizione(streamId: string, scelte: { project_id: string; percent: number | null }[], ctx: RevCtx) {
+  await requireAdmin()
+  const uuidOk = (v: string) => /^[0-9a-f-]{36}$/i.test(v)
+  if (!uuidOk(streamId)) throw new Error('Accordo non valido')
+  if (!scelte.length) throw new Error('Scegli almeno un progetto')
+  if (scelte.some(q => !uuidOk(q.project_id))) throw new Error('Progetto non valido')
+  if (new Set(scelte.map(q => q.project_id)).size !== scelte.length) throw new Error('Un progetto compare due volte')
+  const scritte = scelte.filter(q => q.percent !== null)
+  if (scritte.length && scritte.length !== scelte.length) throw new Error('Scrivi la quota di tutti i progetti scelti, o di nessuno (parti uguali)')
+  if (scritte.some(q => !Number.isFinite(q.percent) || (q.percent as number) < 0 || (q.percent as number) > 100)) throw new Error('Quota non valida')
+  if (scritte.length && Math.abs(scritte.reduce((t, q) => t + (q.percent as number), 0) - 100) > 0.51) throw new Error('Le quote devono fare 100%')
+  await applicaCopertura(createAdminClient(), streamId, scelte)
+  rev(ctx)
+}
+
+
+type Db = ReturnType<typeof createAdminClient>
+type Scelta = { project_id: string; percent: number | null }
+
+/* La copertura si scrive in un posto solo: un progetto → `project_id` e il ponte
+   vuoto; più progetti → il ponte, e `project_id` resta uno dei coperti (il primo se
+   quello di prima è uscito). Senza questo i due campi si contraddicevano e il
+   motore leggeva uno, il margine l'altro. */
+async function applicaCopertura(db: Db, streamId: string, scelte: Scelta[]) {
+  const { data: cur } = await db.from('revenue_streams').select('project_id').eq('id', streamId).maybeSingle()
+  const del = await db.from('revenue_stream_projects').delete().eq('stream_id', streamId)
+  if (del.error) throw new Error('Salvataggio non riuscito')
+  if (scelte.length > 1) {
+    const ins = await db.from('revenue_stream_projects').insert(scelte.map(q => ({
+      stream_id: streamId, project_id: q.project_id,
+      share_pct: q.percent !== null ? Math.round(q.percent * 100) / 10000 : null,
+    })) as never)
+    if (ins.error) throw new Error(ins.error.message)
+  }
+  const principale = scelte.some(q => q.project_id === cur?.project_id) ? cur?.project_id : scelte[0].project_id
+  if (principale !== cur?.project_id) {
+    const up = await db.from('revenue_streams').update({ project_id: principale, updated_at: new Date().toISOString() }).eq('id', streamId)
+    if (up.error) throw new Error(up.error.message)
+  }
+}
+
+/**
+ * Il contrario di «collega»: il progetto esce dall'accordo. Non si tocca il prezzo di nessun altro:
+ * se il progetto aveva una quota > 0 e le altre sono scritte, le quote andrebbero rifatte e lo chiede
+ * (Dettagli → Ripartizione). L'ultimo progetto di un accordo non si scollega: l'accordo resterebbe orfano.
+ */
+export async function scollegaProgettoAccordo(projectId: string, streamId: string) {
+  const uid = await requireAdmin()
+  const uuidOk = (v: string) => /^[0-9a-f-]{36}$/i.test(v)
+  if (!uuidOk(projectId) || !uuidOk(streamId)) throw new Error('Riferimento non valido')
+  const db = createActorClient(uid)
+  const [{ data: s }, { data: bridge }] = await Promise.all([
+    db.from('revenue_streams').select('client_id, project_id').eq('id', streamId).maybeSingle(),
+    db.from('revenue_stream_projects').select('project_id, share_pct').eq('stream_id', streamId),
+  ])
+  if (!s) throw new Error('Accordo non trovato')
+  const cur = (bridge ?? []) as { project_id: string; share_pct: number | string | null }[]
+  const coperti = cur.length > 1 ? cur.map(r => r.project_id) : s.project_id ? [s.project_id] : []
+  if (!coperti.includes(projectId)) throw new Error('Il progetto non è collegato a questo accordo')
+  if (coperti.length < 2) throw new Error('È l\'unico progetto dell\'accordo: per toglierlo sposta o elimina l\'accordo')
+  const quota = (id: string) => { const v = cur.find(r => r.project_id === id)?.share_pct; return v == null ? null : Number(v) }
+  const restano = coperti.filter(id => id !== projectId)
+  const scritte = cur.some(r => r.share_pct !== null)
+  if (scritte && (quota(projectId) ?? 0) > 0) throw new Error('Il progetto ha una quota del prezzo: rifai le quote in Dettagli → Ripartizione prima di scollegarlo')
+  await applicaCopertura(db, streamId, restano.map(id => ({ project_id: id, percent: scritte && quota(id) !== null ? Math.round((quota(id) as number) * 10000) / 100 : null })))
+  rev({ projectId, clientId: s.client_id })
+  return { progetti: restano.length }
+}
+
+export type AccordoDelCliente = {
+  id: string; label: string; billing: 'recurring' | 'one_off'; amount: number; status: string
+  projects: { id: string; name: string; percent: number | null }[]
+}
+
+/** Gli accordi del cliente che un progetto nuovo può raggiungere (non i conclusi), con i progetti già coperti. */
+export async function accordiDelCliente(clientId: string): Promise<AccordoDelCliente[]> {
+  await requireAdmin()
+  if (!/^[0-9a-f-]{36}$/i.test(clientId)) return []
+  const db = createAdminClient()
+  const { data: streams } = await db.from('revenue_streams')
+    .select('id, label, billing, amount, status, project_id')
+    .eq('client_id', clientId).neq('status', 'concluso').order('created_at')
+  const list = (streams ?? []) as { id: string; label: string; billing: 'recurring' | 'one_off'; amount: number | string; status: string; project_id: string | null }[]
+  if (!list.length) return []
+  const { data: bridge } = await db.from('revenue_stream_projects')
+    .select('stream_id, project_id, share_pct').in('stream_id', list.map(s => s.id))
+  const rows = (bridge ?? []) as { stream_id: string; project_id: string; share_pct: number | string | null }[]
+  const ids = Array.from(new Set([...rows.map(r => r.project_id), ...list.map(s => s.project_id).filter((x): x is string => !!x)]))
+  const names = new Map<string, string>()
+  if (ids.length) {
+    const { data: ps } = await db.from('projects').select('id, name').in('id', ids)
+    for (const p of (ps ?? []) as { id: string; name: string }[]) names.set(p.id, p.name)
+  }
+  return list.map(s => {
+    const own = rows.filter(r => r.stream_id === s.id)
+    const projects = own.length > 1
+      ? own.map(r => ({ id: r.project_id, name: names.get(r.project_id) ?? 'Progetto', percent: r.share_pct === null ? null : Math.round(Number(r.share_pct) * 10000) / 100 }))
+      : s.project_id ? [{ id: s.project_id, name: names.get(s.project_id) ?? 'Progetto', percent: null }] : []
+    return { id: s.id, label: s.label, billing: s.billing, amount: Number(s.amount), status: s.status, projects }
+  })
+}
+
+/**
+ * Un progetto rientra in un accordo che il cliente ha già.
+ *
+ * Senza `quote` le parti sono uguali; ma se l'accordo ha già quote scritte, aggiungere
+ * un progetto le farebbe sballare e il motore le rifiuterebbe (§531): in quel caso le
+ * quote di tutti vanno dichiarate. Il progetto e l'accordo devono essere dello stesso cliente.
+ */
+export async function collegaProgettoAccordo(projectId: string, streamId: string, quote?: Scelta[], incluso = false) {
+  const uid = await requireAdmin()
+  const uuidOk = (v: string) => /^[0-9a-f-]{36}$/i.test(v)
+  if (!uuidOk(projectId) || !uuidOk(streamId)) throw new Error('Riferimento non valido')
+  const db = createActorClient(uid)
+  const [{ data: p }, { data: s }] = await Promise.all([
+    db.from('projects').select('client_id').eq('id', projectId).maybeSingle(),
+    db.from('revenue_streams').select('client_id, project_id').eq('id', streamId).maybeSingle(),
+  ])
+  if (!p?.client_id || p.client_id !== s?.client_id) throw new Error('Il progetto e l\'accordo devono essere dello stesso cliente')
+
+  const { data: bridge } = await db.from('revenue_stream_projects').select('project_id, share_pct').eq('stream_id', streamId)
+  const cur = (bridge ?? []) as { project_id: string; share_pct: number | string | null }[]
+  const esistenti = cur.length > 1 ? cur.map(r => r.project_id) : s?.project_id ? [s.project_id] : []
+  const tutti = esistenti.includes(projectId) ? esistenti : [...esistenti, projectId]
+
+  let scelte: Scelta[]
+  if (quote?.length) {
+    if (quote.length !== tutti.length || tutti.some(id => !quote.some(q => q.project_id === id))) throw new Error('Le quote devono coprire tutti i progetti dell\'accordo')
+    const scritte = quote.filter(q => q.percent !== null)
+    if (scritte.length !== quote.length || Math.abs(quote.reduce((t, q) => t + (q.percent as number), 0) - 100) > 0.51) throw new Error('Le quote devono fare 100%')
+    scelte = quote
+  } else if (incluso) {
+    // incluso nel pacchetto: il prezzo resta ai progetti già coperti, il nuovo entra con quota 0
+    const scritte = cur.length > 1 && cur.every(r => r.share_pct !== null)
+    const base = esistenti.filter(id => id !== projectId)
+    if (!base.length) throw new Error('L\'accordo non ha un progetto a cui lasciare il prezzo')
+    const pct = (id: string, i: number) => scritte ? Math.round(Number(cur.find(r => r.project_id === id)?.share_pct ?? 0) * 10000) / 100
+      : i === base.length - 1 ? Math.round((100 - Math.floor(10000 / base.length) / 100 * (base.length - 1)) * 100) / 100 : Math.floor(10000 / base.length) / 100
+    scelte = [...base.map((project_id, i) => ({ project_id, percent: pct(project_id, i) })), { project_id: projectId, percent: 0 }]
+  } else {
+    if (cur.some(r => r.share_pct !== null)) throw new Error('L\'accordo ha quote scritte: indica la quota di ogni progetto')
+    scelte = tutti.map(project_id => ({ project_id, percent: null }))
+  }
+  await applicaCopertura(db, streamId, scelte)
+  rev({ projectId, clientId: p.client_id })
+  return { progetti: tutti.length }
+}

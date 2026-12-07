@@ -8,6 +8,7 @@ import type { DashAlert, AlertSeverity } from '@/components/dashboard/AlertCente
 import type { FocusItem } from '@/components/dashboard/DailyFocus'
 import { SUPER_ADMIN_EMAILS } from '@/lib/permissions'
 import { countsInStats, isLost, isPaused, pausedDays } from '@/lib/clients'
+import { loadClientInvoiceHistory } from '@/lib/client-invoice-history'
 import { risksFor, type RiskResult, type RiskRows } from '@/lib/risk'
 import { Crown } from 'lucide-react'
 import { PROFILE_COLUMNS } from '@/lib/profile-columns'
@@ -85,7 +86,7 @@ export default async function DashboardPage() {
   const todayStr = new Date().toISOString().slice(0, 10)
   const in7Str = (() => { const d = new Date(); d.setDate(d.getDate() + 7); return d.toISOString().slice(0, 10) })()
 
-  const [liveProjects, allMilestones, allTasks, myAssignments, riskStreams, riskInst, riskLines] = await Promise.all([
+  const [liveProjects, allMilestones, allTasks, myAssignments, riskStreams, riskInst, riskHistory] = await Promise.all([
     safeData(supabase.from('projects').select('id, name, client_id, status')
       .in('status', ['active', 'draft', 'on_hold']).is('deleted_at', null), 'liveProjects'),
     safeData(supabase.from('milestones')
@@ -100,7 +101,7 @@ export default async function DashboardPage() {
        «alto rischio» e «in deterioramento» non si accendono mai. */
     isAdminLevel ? safeData(supabase.from('revenue_streams').select('id, client_id, status, end_date'), 'riskStreams') : Promise.resolve([]),
     isAdminLevel ? safeData(supabase.from('revenue_installments').select('stream_id, amount, paid, due_month'), 'riskInst') : Promise.resolve([]),
-    isAdminLevel ? safeData(supabase.from('pl_revenue_lines').select('client_id, amount_net, paid, pl_months!inner(month)'), 'riskLines') : Promise.resolve([]),
+    isAdminLevel ? loadClientInvoiceHistory(new Date().toISOString().slice(0, 10)).catch(() => null) : Promise.resolve(null),
   ])
 
   type P = { id: string; name: string; client_id: string | null; status: string }
@@ -200,7 +201,7 @@ export default async function DashboardPage() {
     clients: [...externalClients, ...pausedClients] as RiskRows['clients'],
     streams: riskStreams as RiskRows['streams'],
     installments: riskInst as RiskRows['installments'],
-    lines: riskLines as unknown as RiskRows['lines'],
+    history: riskHistory?.history ?? {},
   })
   const clientsLost   = lostClients.length
   const allProfiles   = (allProfilesResult.data ?? []) as Profile[]

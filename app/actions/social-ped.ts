@@ -2,8 +2,9 @@
 
 import { revalidatePath } from 'next/cache'
 import { createActorClient } from '@/lib/supabase/admin'
-import { requireBrand, requireSocial, requireSocialGestione } from '@/lib/social-ped-server'
-import { CAMPI_BRIEF, giornoValido, meseValido, type Azione, type Brief } from '@/lib/social-ped'
+import { requireBrand, requireSocial, requireSocialGestione, requireSocialSperimentale } from '@/lib/social-ped-server'
+import { CAMPI_BRIEF, STATI_FEEDBACK, giornoValido, meseValido, problemiPunti, type Azione, type Brief, type Punto, type StatoFeedback } from '@/lib/social-ped'
+import { TAPPE } from '@/lib/social-calendario'
 import { isStorageUuid } from '@/lib/storage/access'
 
 /* §508 — le scritture di Social. Il permesso lo controlla l'azione e lo
@@ -59,10 +60,58 @@ export async function assegnaClienti(cambi: CambioAssegnazione[]): Promise<{ sal
   return { salvati, falliti }
 }
 
+export async function chiudiBrainstorming(clientId: string, periodo: string, scadenza: string) {
+  return prova(async () => {
+    const chi = await requireSocialGestione()
+    if (!giornoValido(scadenza)) throw new Error('La scadenza di consegna è obbligatoria')
+    return createActorClient(chi.userId).rpc('social_ped_brainstorming', { p_actor: chi.userId, p_client: uuid(clientId), p_period: mese(periodo), p_due: scadenza })
+  })
+}
+
+export async function chiediModifiche(pedId: string, versioneAttesa: number, punti: Punto[]) {
+  return prova(async () => {
+    const chi = await requireSocialGestione()
+    const puliti = (Array.isArray(punti) ? punti : []).map(p => ({ numero: String(p?.numero ?? '').trim(), titolo: String(p?.titolo ?? '').trim(), testo: String(p?.testo ?? '').trim() }))
+    const no = problemiPunti(puliti)
+    if (no) throw new Error(no)
+    return createActorClient(chi.userId).rpc('social_feedback_chiedi', { p_actor: chi.userId, p_ped: uuid(pedId), p_attesa: versioneAttesa, p_punti: puliti })
+  })
+}
+
+export async function rispondiFeedback(id: string, stato: StatoFeedback, risposta: string) {
+  return prova(async () => {
+    const chi = await requireSocial()
+    if (chi.capacita.sola_lettura) throw new Error('Accesso in sola lettura')
+    if (!(STATI_FEEDBACK as readonly string[]).includes(stato)) throw new Error('Stato non valido')
+    const t = testo(risposta, 2000, 'Risposta')
+    if (stato === 'rigettato' && t.length < 3) throw new Error('Per rigettare un feedback spiega il motivo')
+    return createActorClient(chi.userId).rpc('social_feedback_rispondi', { p_actor: chi.userId, p_id: uuid(id), p_stato: stato, p_risposta: t || null })
+  })
+}
+
+/* §530 — il rigetto di un feedback non lo chiude: lo decide chi aveva chiesto la modifica */
+export async function decidiRigetto(id: string, accetta: boolean) {
+  return prova(async () => {
+    const chi = await requireSocialGestione()
+    return createActorClient(chi.userId).rpc('social_feedback_decidi_rigetto', { p_actor: chi.userId, p_id: uuid(id), p_accetta: accetta === true })
+  })
+}
+
+export async function salvaTappa(periodo: string, tappa: string, soggetto: string, v: { giorno: string; fatto: boolean; nota: string }) {
+  return prova(async () => {
+    const chi = await requireSocialSperimentale()
+    if (!(TAPPE as readonly string[]).includes(tappa) || !giornoValido(v?.giorno)) throw new Error('Richiesta non valida')
+    return createActorClient(chi.userId).from('social_calendar').upsert({
+      period: mese(periodo), kind: tappa, subject_id: uuid(soggetto), day: v.giorno, done: v.fatto === true, note: testo(v.nota, 1000, 'Nota'),
+      updated_by: chi.userId, updated_at: new Date().toISOString(),
+    })
+  })
+}
+
 export async function decidiPed(pedId: string, azione: Azione, versioneAttesa: number, nota?: string) {
   return prova(async () => {
     const chi = await requireSocial()
-    if (!['invia', 'modifiche', 'approva', 'invio_cliente', 'approva_cliente'].includes(azione)) throw new Error('Azione non prevista')
+    if (!['invia', 'modifiche', 'approva', 'invio_cliente', 'approva_cliente', 'pubblica'].includes(azione)) throw new Error('Azione non prevista')
     if (!Number.isInteger(versioneAttesa)) throw new Error('Richiesta non valida')
     return createActorClient(chi.userId).rpc('social_ped_decidi', {
       p_actor: chi.userId, p_ped: uuid(pedId), p_azione: azione, p_attesa: versioneAttesa, p_nota: testo(nota, 2000, 'Testo') || null,
@@ -113,23 +162,5 @@ export async function verificaSegnale(id: string) {
     const chi = await requireSocialGestione()
     return createActorClient(chi.userId).from('social_signals')
       .update({ verified_by: chi.userId, verified_at: new Date().toISOString() }).eq('id', uuid(id)).is('verified_at', null)
-  })
-}
-
-export async function aggiungiPassaggio(periodo: string, v: { giorno: string; titolo: string; dettaglio: string; chi: string }) {
-  return prova(async () => {
-    const attore = await requireSocialGestione()
-    const titolo = testo(v?.titolo, 160, 'Titolo')
-    if (!titolo || !giornoValido(v?.giorno)) throw new Error('Servono data e titolo')
-    return createActorClient(attore.userId).from('social_cycle_steps').insert({
-      period: mese(periodo), day: v.giorno, title: titolo, detail: testo(v.dettaglio, 1000, 'Dettaglio'), owner: testo(v.chi, 120, 'Responsabile'), created_by: attore.userId,
-    })
-  })
-}
-
-export async function togliPassaggio(id: string) {
-  return prova(async () => {
-    const chi = await requireSocialGestione()
-    return createActorClient(chi.userId).from('social_cycle_steps').delete().eq('id', uuid(id))
   })
 }

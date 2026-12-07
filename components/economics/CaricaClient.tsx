@@ -38,7 +38,7 @@ import {
 import { xmlDaP7m } from '@/lib/p7m'
 import { detectDialect } from '@/lib/bank-import'
 import { leggiCedolino, leggiF24, stessaPersona, type CedolinoLetto, type F24Letto } from '@/lib/pdf-paghe'
-import { pezziDaPagina } from '@/lib/pdf-pezzi'
+import { pagineDelPdf } from '@/lib/pdf-pagine'
 import { leggiExcel } from '@/components/shared/leggiExcel'
 
 type Stato = 'pronto' | 'da_confermare' | 'solo_archivio' | 'gia' | 'caricato' | 'errore'
@@ -54,6 +54,8 @@ type Voce = {
   cedolino?: CedolinoLetto
   persona?: string | null
   f24?: F24Letto
+  /** come si è pagato il modello: l'addebito in banca (default) o la compensazione con i crediti d'imposta */
+  pagatoCon?: 'banca' | 'crediti'
   /** l'originale, per l'archivio; uno zip archivia i suoi file, non sé stesso */
   file: File
   sha: string
@@ -80,18 +82,6 @@ function aBlocchi<T>(xs: T[], peso: (x: T) => number, max: number): T[][] {
 
 const meseIt = (m: string) => new Date(`${m.slice(0, 7)}-15`).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
 const tipoArchivio = (t: TipoFile) => t === 'fattura' ? 'fattura' : t.startsWith('banca') ? 'estratto' : t === 'cedolino' ? 'cedolino' : t === 'f24' ? 'f24' : 'altro'
-
-async function pagineDelPdf(f: File) {
-  const pdfjs = await import('pdfjs-dist/build/pdf.min.mjs')
-  // Da `public/`, copiato prima di dev e build (scripts/copia-pdfjs.mjs), come in PdfViewer.
-  pdfjs.GlobalWorkerOptions.workerSrc = `/pdfjs/${pdfjs.version}/pdf.worker.min.mjs`
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false }).promise
-  try {
-    const out = []
-    for (let i = 1; i <= Math.min(doc.numPages, 60); i++) out.push(await pezziDaPagina(await doc.getPage(i)))
-    return out
-  } finally { void doc.destroy() }
-}
 
 export function CaricaClient({ conti, persone, fonti }: { conti: Conto[]; persone: Persona[]; fonti: Fonte[] }) {
   const [voci, setVoci] = useState<Voce[]>([])
@@ -275,8 +265,8 @@ export function CaricaClient({ conti, persone, fonti }: { conti: Conto[]; person
       if (ced.length) righe.push(`Cedolini: ${cedOk} salvati da soli (quadrano al centesimo)`)
       for (const v of pronte.filter(v => v.tipo === 'f24' && v.f24)) {
         try {
-          const r = await salvaF24Letto(v.f24!)
-          const e = r.gia ? 'F24 già registrato' : r.pagato ? 'F24 registrato e già visto in banca: versato' : 'F24 registrato, da versare'
+          const r = await salvaF24Letto(v.f24!, v.pagatoCon ?? 'banca')
+          const e = r.gia ? 'F24 già registrato' : v.pagatoCon === 'crediti' ? 'F24 registrato e pagato con i crediti d’imposta' : r.pagato ? 'F24 registrato e già visto in banca: versato' : 'F24 registrato, da versare'
           righe.push(`F24 di ${meseIt(v.f24!.competenza!)}: ${e}`)
           dopo(await archivia(v, e, { f24_id: r.id }))
           aggiorna(v.id, { stato: 'caricato', nota: e })
@@ -354,6 +344,14 @@ export function CaricaClient({ conti, persone, fonti }: { conti: Conto[]; person
                     {ETICHETTA_TIPO[v.tipo]}{v.nota ? ` · ${v.nota}` : ''}
                   </p>
                 </div>
+                {v.tipo === 'f24' && v.stato === 'pronto' && (
+                  <select value={v.pagatoCon ?? 'banca'} aria-label={`Come è stato pagato ${v.nome}`}
+                    onChange={e => aggiorna(v.id, { pagatoCon: e.target.value === 'crediti' ? 'crediti' : 'banca' })}
+                    className="text-2xs bg-background border border-border-interactive rounded-lg px-2 py-1 text-text-primary">
+                    <option value="banca">Pagato in banca</option>
+                    <option value="crediti">Pagato con i crediti d’imposta</option>
+                  </select>
+                )}
                 {v.tipo.startsWith('banca') && v.stato === 'pronto' && (
                   <select value={v.conto ?? ''} aria-label={`Conto per ${v.nome}`}
                     onChange={e => aggiorna(v.id, { conto: e.target.value || null })}

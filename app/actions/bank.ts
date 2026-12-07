@@ -850,7 +850,7 @@ export async function linkPayslipsToTx(
   }
 
   rev()
-  revalidatePath('/economics/personale')
+  revalidatePath('/economics/risorse')
   return { collegati: righe.length, totale, distinta }
 }
 
@@ -860,5 +860,5 @@ export async function unlinkPayslipsFromTx(txId: string) {
   const { error } = await createAdminClient().from('bank_tx_payslips').delete().eq('tx_id', txId)
   if (error) throw new Error(error.message)
   rev()
-  revalidatePath('/economics/personale')
+  revalidatePath('/economics/risorse')
 }

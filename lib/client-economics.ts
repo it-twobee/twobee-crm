@@ -63,12 +63,12 @@ export function billing(c: ClientInput, today = monthKey(new Date())) {
 
   return {
     /** quanto ha fatturato in tutto lo storico registrato */
-    lifetime: months.length ? ok(total, `${months.length} mesi registrati`) : na('nessun mese di conto economico registrato'),
+    lifetime: months.length ? ok(total, `${months.length} mesi registrati · IVA esclusa`) : na('nessun mese di conto economico registrato'),
     collected: months.length ? ok(collected, `${Math.round((collected / (total || 1)) * 100)}% del fatturato`) : na('—'),
     unpaid: months.length ? ok(r2(total - collected), 'differenza fra maturato e incassato') : na('—'),
-    last12: last12.some(h => h.amount > 0) ? ok(last12Total, 'ultimi 12 mesi') : na('meno di un mese di storico'),
+    last12: last12.some(h => h.amount > 0) ? ok(last12Total, 'ultimi 12 mesi · IVA esclusa') : na('meno di un mese di storico'),
     avgMonth: months.length >= 2
-      ? ok(r2(total / months.length), `media su ${months.length} mesi`)
+      ? ok(r2(total / months.length), `media su ${months.length} mesi · IVA esclusa`)
       : na('serve almeno un secondo mese per una media'),
     monthsBilled: months.length,
   }
@@ -124,7 +124,8 @@ export function relationship(c: ClientInput, today = new Date().toISOString().sl
  */
 export function forecast(c: ClientInput, months = 6, from = monthKey(new Date())) {
   const rows = Array.from({ length: months }, (_, i) => {
-    const m = shiftMonth(from, i + 1)
+    // dal mese in corso: un acconto che entra questo mese non può mancare dal previsionale
+    const m = shiftMonth(from, i)
     const amount = r2(linesForMonth(c.streams, c.installments, m).reduce((s, l) => s + l.amount_net, 0))
     return { month: m, amount }
   })
@@ -135,7 +136,8 @@ export function forecast(c: ClientInput, months = 6, from = monthKey(new Date())
     total: hasContracts ? ok(total, `${months} mesi dai contratti attivi`) : na('nessun contratto attivo registrato'),
     /** contratti che scadono dentro l'orizzonte: il previsionale cala lì */
     expiring: c.streams.filter(s =>
-      s.status === 'attivo' && s.end_date && s.end_date <= shiftMonth(from, months) + '-31'),
+      // la scadenza di un lavoro a corpo è la sua consegna, non un rinnovo: solo i canoni calano
+      s.status === 'attivo' && s.billing === 'recurring' && s.end_date && s.end_date <= shiftMonth(from, months - 1) + '-31'),
   }
 }
 

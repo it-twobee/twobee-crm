@@ -21,7 +21,8 @@ database vero, e riscoprirle costa più che leggerle.
 | workspace, workload, ferie, sezione Task (`lib/task-board.ts`), ricorrenti (`lib/recurrence*.ts`), widget dashboard, progetti/workstream/milestone | `docs/operativita.md` |
 | `lib/tracking/**`, tab Tracking/Report/Chiavi/Accessi, QA giornaliero | `docs/tracking.md` |
 | `lib/ai/**`, assistente Ctrl+J, tool e azioni rischiose, connettore di Claude (`lib/mcp/**`, `/api/mcp`, `/oauth/consent`) | `docs/ai-assistant.md` |
-| `/asana` (sezione temporanea, da togliere a travaso finito) | `docs/asana.md` |
+| copia di test, ramo `test`, `lib/ambiente.ts` | `docs/ambiente-test.md` |
+| il rassettaggio chiesto il 1° dicembre 2026 | `docs/rassettaggio-2026-12.md` |
 | «a che punto siamo», cosa è applicato, cosa è aperto | `docs/stato.md` |
 | commerciale, opportunità, lead commerciali, esiti, passaggio alla delivery | `docs/commerciale.md` |
 | portale cliente, inviti, accessi azienda/progetto e recupero password | `docs/portale-cliente.md` |
@@ -30,7 +31,7 @@ database vero, e riscoprirle costa più che leggerle.
 | `/social`, PED mensile, `lib/social-ped*.ts`, assegnazioni SMM, brief, archivio social (`lib/social.ts`) | `docs/social.md` |
 | sfida LinkedIn del team, `/linkedin`, `lib/linkedin.ts`, l'estensione in `public/estensione-linkedin/` | `docs/sfida-linkedin.md` |
 | lavagna del team, `/lavagna`, `lib/lavagna*.ts`, sticker e galleria, anonimato | `docs/lavagna.md` |
-| Laboratorio `/lab`, `lib/lab-guard.ts`, `lib/mese-banca.ts`, `lib/invoices-load.ts` | `docs/lab.md` |
+| Laboratorio `/economics`, `lib/lab-guard.ts`, `lib/mese-banca.ts`, `lib/invoices-load.ts` | `docs/lab.md` |
 
 ## Invarianti — valgono anche senza aprire i doc
 - **Nessun valore economico si digita**: contratti e rate sono l'unica scrittura,
@@ -79,7 +80,7 @@ database vero, e riscoprirle costa più che leggerle.
   va a controllare.** Quando una fonte manca, dichiaralo («n/d», «stimato»,
   «senza contratto»): mai uno zero.
 - **Gate del repo**: `npx tsc --noEmit` (ESLint non configurato) + gli
-  **centocinquantaquattro** `lib/**/*.check.ts` — anche in sottocartella (`lib/ai/**`,
+  **centosettantanove** `lib/**/*.check.ts` — anche in sottocartella (`lib/ai/**`,
   `lib/tracking/**`) — con `npx tsx lib/<percorso>.check.ts`: devono dire «Tutti
   i controlli passano».
 - **Il numero del paragrafo si prende alla fine** (§406). I `§NNN` sono etichette

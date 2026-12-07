@@ -36,7 +36,6 @@ export type NodoScheletro = {
   suggested_owner_role?: string | null
   priority?: string | null
   visibility?: string | null
-  estimated_hours?: number | null
   sort_order: number
 }
 
@@ -81,7 +80,6 @@ export type RigaTask = {
   description: string | null
   due_date: string | null
   priority: string | null
-  estimated_hours: number | null
   sort_order: number
 }
 
@@ -134,7 +132,6 @@ export function scheletro(nodi: NodoScheletro[], p: Periodo, forma: 'quarter' | 
       description: n.description ?? null,
       due_date: scadenza(p, n.relative_due_days),
       priority: n.priority ?? null,
-      estimated_hours: n.estimated_hours ?? null,
       sort_order: n.sort_order,
     })
   }

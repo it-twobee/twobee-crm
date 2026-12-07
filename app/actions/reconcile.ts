@@ -32,7 +32,7 @@ import type { SureMatch, Ambiguous } from '@/lib/auto-match'
 function rev(month?: string) {
   revalidatePath('/economics')
   revalidatePath('/economics/banca')
-  revalidatePath('/economics/prospetto')
+  revalidatePath('/economics/conto-economico')
   if (month) revalidatePath(`/economics?m=${month}`)
 }
 

@@ -23,7 +23,7 @@ import { allocate } from '@/app/actions/allocations'
  */
 function rev(month: string) {
   revalidatePath('/economics')
-  revalidatePath('/economics/prospetto')
+  revalidatePath('/economics/conto-economico')
   revalidatePath(`/economics?m=${month}`)
 }
 

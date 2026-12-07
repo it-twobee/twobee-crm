@@ -9,7 +9,7 @@ export type ClientChoice = { kind: 'client'; id: string; name: string } | { kind
 
 /**
  * Il modello intermedio del wizard. Tabelle e `create_project_from_template`
- * reggono descrizione, ore stimate, priorità e consegnabile: se non passano da
+ * reggono descrizione, priorità e consegnabile: se non passano da
  * qui, un template ricco arriva al progetto ridotto a un elenco di titoli.
  *
  * `rel_days` = giorni dall'avvio progetto. Lo portiamo dietro dal template così
@@ -19,7 +19,7 @@ export type ClientChoice = { kind: 'client'; id: string; name: string } | { kind
 export type WTask = {
   key: string; title: string; assignee_id: string | null
   due_date: string | null; visibility: Visibility
-  description: string | null; estimated_hours: number | null; priority: Priority
+  description: string | null; priority: Priority
   owner_role: string | null; rel_days: number | null
 }
 export type WMilestone = {
@@ -31,7 +31,7 @@ export type WMilestone = {
 }
 export type WRecurring = {
   key: string; title: string; frequency: string; owner_role: string | null
-  owner_id: string | null; priority: Priority; visibility: Visibility; estimated_hours: number | null
+  owner_id: string | null; priority: Priority; visibility: Visibility
   description: string | null
 }
 export type WWorkstream = {
@@ -52,7 +52,7 @@ export type WWorkstream = {
 /** Costruttori: i default stanno in un posto solo, non sparsi in ogni «Aggiungi». */
 export const newTask = (title: string, visibility: Visibility): WTask => ({
   key: nk(), title, assignee_id: null, due_date: null, visibility,
-  description: null, estimated_hours: null, priority: 'media', owner_role: null, rel_days: null,
+  description: null, priority: 'media', owner_role: null, rel_days: null,
 })
 export const newMilestone = (title: string, visibility: Visibility, ownerId: string | null): WMilestone => ({
   key: nk(), title, milestone_type: 'delivery', due_date: null, owner_id: ownerId, visibility,
@@ -60,7 +60,7 @@ export const newMilestone = (title: string, visibility: Visibility, ownerId: str
 })
 export const newRecurring = (title: string, visibility: Visibility, ownerId: string | null): WRecurring => ({
   key: nk(), title, frequency: 'weekly', owner_role: null, owner_id: ownerId,
-  priority: 'media', visibility, estimated_hours: null, description: null,
+  priority: 'media', visibility, description: null,
 })
 export const newWorkstream = (name: string, ownerId: string | null): WWorkstream => ({
   key: nk(), name, workstream_type: 'project', owner_id: ownerId, visibility: 'internal',
@@ -137,19 +137,24 @@ export const AREAS: { key: ProjectArea; label: string; hint: string }[] = [
  * Gli step si richiamano **per chiave**, mai per indice: `goTo(6)` sparso nella
  * Conferma puntava al passo sbagliato al primo riordino, e in silenzio.
  */
+/* §529 — quattro passaggi: Identità (cliente, titolo, area, tipologia, responsabile),
+   Modalità (una tantum o continuativo, avvio e termine), Piano (milestone,
+   attività, date e assegnazioni), Riepilogo (controlli, bozza o attivazione).
+   L'economia non sta più fra i passi: è un riquadro facoltativo del riepilogo,
+   perché compilarla non deve impedire di creare un progetto operativo. */
 export const STEPS = [
-  { key: 'cliente', label: 'Cliente', hint: 'Per chi lavoriamo' },
-  { key: 'area', label: 'Area', hint: 'Il perimetro' },
-  { key: 'workstream', label: 'Workstream', hint: 'Cosa consegniamo' },
-  { key: 'info', label: 'Info', hint: 'Nome, date, PM' },
-  { key: 'team', label: 'Team', hint: 'Chi ci lavora' },
-  { key: 'struttura', label: 'Struttura', hint: 'L\'albero del lavoro' },
-  // solo per admin e solo con un cliente vero: il wizard lo toglie dagli altri
-  { key: 'economics', label: 'Economics', hint: 'Quota, rate, subappalto' },
-  { key: 'conferma', label: 'Conferma', hint: 'Ultimo controllo' },
+  { key: 'identita', label: 'Identità', hint: 'Cliente, titolo, area, tipologia' },
+  { key: 'modalita', label: 'Modalità', hint: 'Una tantum o continuativo, date' },
+  { key: 'piano', label: 'Piano', hint: 'Milestone, attività, assegnazioni' },
+  { key: 'riepilogo', label: 'Riepilogo', hint: 'Controlli e attivazione' },
 ] as const
 
-export type StepKey = (typeof STEPS)[number]['key']
+/** i punti del wizard a cui il riepilogo rimanda: restano i nomi di prima, e portano al passaggio che li contiene */
+export type StepKey = 'cliente' | 'area' | 'workstream' | 'info' | 'team' | 'struttura' | 'economics' | 'conferma'
+export const FASE_DI: Record<StepKey, (typeof STEPS)[number]['key']> = {
+  cliente: 'identita', area: 'identita', workstream: 'identita', info: 'modalita',
+  team: 'piano', struttura: 'piano', economics: 'riepilogo', conferma: 'riepilogo',
+}
 
 export const FREQUENCIES = ['daily', 'weekly', 'biweekly', 'monthly', 'quarterly'] as const
 export const FREQ_LABEL: Record<string, string> = {
@@ -177,7 +182,7 @@ export const recOwner = (r: WRecurring, w: WWorkstream, managerId: string | null
   r.owner_id ?? w.owner_id ?? managerId ?? null
 
 export function countTree(structure: WWorkstream[], managerId: string | null = null) {
-  let ms = 0, tk = 0, rc = 0, rcOwned = 0, dated = 0, assigned = 0, hours = 0
+  let ms = 0, tk = 0, rc = 0, rcOwned = 0, dated = 0, assigned = 0
   structure.forEach(w => {
     ms += w.milestones.length
     rc += w.recurring.length
@@ -185,10 +190,10 @@ export function countTree(structure: WWorkstream[], managerId: string | null = n
     w.milestones.forEach(m => {
       if (m.due_date) dated++
       tk += m.tasks.length
-      m.tasks.forEach(t => { if (t.assignee_id) assigned++; hours += t.estimated_hours ?? 0 })
+      m.tasks.forEach(t => { if (t.assignee_id) assigned++ })
     })
   })
-  return { ws: structure.length, ms, tk, rc, rcOwned, dated, assigned, hours }
+  return { ws: structure.length, ms, tk, rc, rcOwned, dated, assigned }
 }
 
 export const PRIORITIES: Priority[] = ['alta', 'media', 'bassa']

@@ -70,7 +70,7 @@ export function ProjectCostsPanel({
           <p className="text-2xs text-text-tertiary mt-0.5">
             <strong className="text-text-secondary">Questa è la sorgente</strong>: importo, fornitore e
             frequenza si scrivono qui. Nel{' '}
-            <Link href="/economics" className="text-info hover:underline">conto economico</Link>{' '}
+            <Link href="/economics/conto-economico" className="text-info hover:underline">conto economico</Link>{' '}
             atterra l&apos;occorrenza del mese, e lì si registra quanto è uscito davvero
           </p>
         </div>
@@ -264,13 +264,12 @@ export function ProjectCostsPanel({
           <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
           {spent > 0
             ? <>Questo mese sono già uscite <strong className="font-semibold text-text-secondary">{eur(spent)}</strong> su
-              questo progetto. Il resto entra col «Porta nel mese» dei costi.</>
-            : <>Le lavorazioni entrano nel conto economico da <strong className="font-semibold">Costi e budget → Porta nel mese</strong>,
-              nell&apos;area Delivery &amp; Fornitori.</>}
+              questo progetto. Il resto si legge nel margine del progetto, in Economics.</>
+            : <>Le lavorazioni affidate fuori si leggono nel <strong className="font-semibold">margine del progetto</strong> in Economics: spesa dal movimento bancario, patto dall&apos;accordo.</>}
         </p>
-        <Link href={`/economics/costi?m=${month}`}
+        <Link href={`/economics/progetti?m=${month}`}
           className="flex items-center gap-1 text-2xs font-semibold text-gold-text hover:opacity-80 shrink-0">
-          Costi e budget<ArrowUpRight className="w-3.5 h-3.5" />
+          Progetti in Economics<ArrowUpRight className="w-3.5 h-3.5" />
         </Link>
       </div>
     </section>

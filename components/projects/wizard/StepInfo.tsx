@@ -16,8 +16,10 @@ export type InfoState = {
 }
 
 export function StepInfo({
-  state, patch, suggestedName, profiles, hasClient,
+  state, patch, suggestedName, profiles, hasClient, parte = 'tutto',
 }: {
+  /** §529 — la parte che si mostra: l'Identità vuole nome e responsabile, la Modalità le date */
+  parte?: 'tutto' | 'identita' | 'modalita'
   state: InfoState
   patch: (p: Partial<InfoState>) => void
   suggestedName: string
@@ -30,8 +32,9 @@ export function StepInfo({
 
   return (
     <div className="space-y-4">
-      <StepHead title="Le informazioni principali" hint="Il nome segue la convention; puoi sovrascriverlo quando serve." />
+      {parte === 'tutto' && <StepHead title="Le informazioni principali" hint="Il nome segue la convention; puoi sovrascriverlo quando serve." />}
 
+      {parte !== 'modalita' && <>
       <Field label="Nome progetto">
         <div className="flex gap-2">
           <input value={state.name} onChange={e => patch({ name: e.target.value })} className={inputCls} />
@@ -53,6 +56,9 @@ export function StepInfo({
           className={`${inputCls} resize-none`} placeholder="Che problema risolve questo progetto?" />
       </Field>
 
+      </>}
+
+      {parte !== 'identita' && <>
       <div>
         <div className="flex items-center gap-2 mb-1.5 flex-wrap">
           <span className="text-2xs font-semibold text-text-secondary">Periodo</span>
@@ -84,6 +90,9 @@ export function StepInfo({
         )}
       </div>
 
+      </>}
+
+      {parte !== 'modalita' && (
       <Field label="Project Manager" hint="diventa membro e responsabile del progetto">
         <div className="flex items-center gap-2">
           {pm && <Avatar name={pm.full_name} url={pm.avatar_url} />}
@@ -94,8 +103,9 @@ export function StepInfo({
           </select>
         </div>
       </Field>
+      )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      {parte !== 'identita' && <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Priorità">
           <Segmented ariaLabel="Priorità" value={state.priority} onChange={v => patch({ priority: v })}
             options={[{ value: 'alta', label: 'Alta' }, { value: 'media', label: 'Media' }, { value: 'bassa', label: 'Bassa' }]} />
@@ -110,7 +120,7 @@ export function StepInfo({
             </div>
           )}
         </Field>
-      </div>
+      </div>}
     </div>
   )
 }

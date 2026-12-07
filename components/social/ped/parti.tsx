@@ -58,7 +58,7 @@ export const Vuoto = ({ children }: { children: React.ReactNode }) => <p classNa
 export type RigaPed = { chiave: string; cliente: ClienteSocial; periodo: string; ped: Ped | null; stato: PedStato; versione: number; scadenza: string | null }
 export function rigaDi(dati: DatiSocial, cliente: ClienteSocial, periodo: string): RigaPed {
   const ped = dati.ped.find(p => p.client_id === cliente.id && p.period === periodo) ?? null
-  return { chiave: `${cliente.id}:${periodo}`, cliente, periodo, ped, stato: ped?.status ?? 'da_caricare', versione: ped?.current_version ?? 0, scadenza: ped?.due_date ?? null }
+  return { chiave: `${cliente.id}:${periodo}`, cliente, periodo, ped, stato: ped?.status ?? 'brainstorming', versione: ped?.current_version ?? 0, scadenza: ped?.due_date ?? null }
 }
 export const nomeDi = (dati: DatiSocial, id: string | null | undefined) => id ? dati.nomi[id] ?? 'Ex collega' : 'Non assegnato'
 export const quando = (iso: string) => new Date(iso).toLocaleString('it-IT', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' })

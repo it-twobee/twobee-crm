@@ -44,7 +44,7 @@ const MINUTI_ONLINE = Math.round(ONLINE_MS / 60_000)
 
 const PORTALE_LABEL: Record<string, string> = {
   admin: 'Portale Admin', workspace: 'Workspace', portale: 'Portale cliente',
-  risorsa: 'Risorsa esterna', altro: 'Altrove',
+  risorsa: 'Risorsa esterna', altro: 'Social · Vendite',
 }
 
 type Filtro = 'tutti' | 'online' | 'assenti' | 'mai'

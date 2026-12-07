@@ -10,7 +10,7 @@ export default async function LabInvoiceArchive({ query, page, selected, month, 
   return (
     <section id="archivio-documenti" className="scroll-mt-4 space-y-3 rounded-2xl border border-border bg-surface p-4">
       <h2 className="text-base font-semibold text-text-primary">Archivio documenti</h2>
-      <form action="/lab/fonti#archivio-documenti" method="get" className="flex flex-wrap items-end gap-2">
+      <form action="/economics/fonti#archivio-documenti" method="get" className="flex flex-wrap items-end gap-2">
         <LabReturnFields />{size !== ARCHIVE_PAGE_SIZES[0] && <input type="hidden" name="righe" value={size} />}{state !== 'tutti' && <input type="hidden" name="stato" value={state} />}{month && <input type="hidden" name="m" value={month} />}
         <label className="min-w-40 grow text-2xs text-text-secondary">Cerca per nome file o numero fattura
           <input name="archivio" defaultValue={query} maxLength={120} className="mt-1 block min-h-11 w-full rounded-xl border border-border-interactive bg-surface px-3 text-sm text-text-primary" />

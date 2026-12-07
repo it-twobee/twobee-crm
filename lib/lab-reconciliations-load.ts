@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { requireLabAdmin } from '@/lib/lab-guard'
 import { loadLabBank } from '@/lib/lab-bank-load'
 import { loadLabConnections } from '@/lib/lab-connections-load'
+import { readLabRows } from '@/lib/lab-read'
 import { loadLabInvoiceRecords } from '@/lib/lab-invoice-records-load'
 import { loadLabReconciliationStore } from '@/lib/lab-reconciliations-store'
 import { invoiceBankReconciliation } from '@/lib/lab-invoice-bank'
@@ -27,9 +28,23 @@ export async function loadLabReconciliations(today: string, editId?: string, ado
   const complexMovements = new Set<string>()
   for (const movement of sources.movements) {
     const tx = txs.find(t => t.id === movement.id)!
-    if (tx.kind === 'finanziamento' || tx.revenue_line_id || (tx.cost_line_id && !costLineOnlyMovement(tx, refs)) || tx.payslip_id || tx.hr_invoice_id || (!costLineOnlyMovement(tx, refs) && (refs.allocations.some(a => a.tx_id === tx.id) || refs.legacy.some(a => a.tx_id === tx.id))) || refs.salaryLinks.some(a => a.tx_id === tx.id)) {
+    const costOnly = costLineOnlyMovement(tx, refs)
+    const parts = [...refs.allocations.filter(a => a.tx_id === tx.id), ...refs.legacy.filter(a => a.tx_id === tx.id)]
+    // il motivo, detto in chiaro: «ha riferimenti economici» non dice quali, e senza non si sa cosa scollegare
+    const motivi = [
+      tx.kind === 'finanziamento' && 'è un finanziamento',
+      tx.revenue_line_id && 'è collegato a una riga di ricavo, ma un movimento bancario si collega solo alle fatture',
+      tx.cost_line_id && !costOnly && 'è collegato a una riga di costo, ma un movimento bancario si collega solo alle fatture',
+      (tx.payslip_id || tx.hr_invoice_id || refs.salaryLinks.some(a => a.tx_id === tx.id)) && 'è collegato a uno stipendio o a una fattura di una risorsa',
+      !costOnly && parts.some(a => a.payout_id) && 'ha una quota assegnata a un compenso dei soci',
+      !costOnly && parts.some(a => a.f24_id) && 'ha una quota assegnata a un F24',
+      !costOnly && parts.some(a => a.revenue_line_id) && 'ha una quota assegnata a una riga di ricavo, ma un movimento bancario si collega solo alle fatture',
+      !costOnly && parts.some(a => a.cost_line_id) && 'ha una quota assegnata a una riga di costo, ma un movimento bancario si collega solo alle fatture',
+    ].filter((m): m is string => typeof m === 'string')
+    if (!costOnly && parts.length && !motivi.some(m => m.startsWith('ha una quota'))) motivi.push('ha quote già assegnate')
+    if (motivi.length) {
       complexMovements.add(tx.id)
-      movement.available = null; movement.why = 'Ha riferimenti economici o risorse: verifica prima i collegamenti esistenti.'
+      movement.available = null; movement.why = `Non si raccorda a una fattura: ${motivi.join(' e ')}. Per usarlo, scollegalo qui sotto: «Il collegamento è sbagliato?».`
     }
   }
   for (const document of sources.invoices) {
@@ -39,8 +54,13 @@ export async function loadLabReconciliations(today: string, editId?: string, ado
       document.remaining = null; document.why = 'Ha quote economiche storiche: apri le prove prima di modificarne i pagamenti.'
     }
   }
+  // le buste paga (netto pagato): una distinta di bonifici paga anche i dipendenti, e quella parte non è una fattura
+  const names = new Map(refs.people.map(x => [String(x.id), String(x.full_name ?? '')]))
+  const payslips = (await readLabRows('hr_payslips', 'id,person_id,month,net_paid', today).catch(() => []))
+    .filter(x => Number(x.net_paid) > 0 && typeof x.month === 'string')
+    .map(x => ({ id: String(x.id), label: `${(names.get(String(x.person_id)) ?? 'Dipendente').split(' ')[0]} · busta ${String(x.month).slice(0, 7)}`, date: String(x.month), net: Number(x.net_paid) }))
   const hash = createHash('sha256')
   hash.write(JSON.stringify({ ...sources, heads: store.heads.map(h => [h.id, h.version, h.status]), shares, adopt: adopt ? [adopt.id, adopt.invoice_id] : null }))
   const basis = hash.digest('hex')
-  return { review: bankReviewRows(bank.txs, bank.accounts, documents, adjusted, proof, sources.movements, today), legacy: bank.txs.filter(t => t.source === 'banca' && t.invoice_id).map(t => ({ movementId: t.id, invoiceId: t.invoice_id! })), ready: store.ready, setupMessage: store.ready ? null : 'Il registro raccordi deve essere attivato sul database prima di salvare.', ...sources, basis, editId: edit?.id ?? null, version: edit?.version ?? 0, adoptMovement: adopt?.id ?? null, adoptInvoice: adopt?.invoice_id ?? null, pairs: edit ? store.items.filter(i => i.reconciliation_id === edit.id).map(i => ({ movementId: i.tx_id, documentId: i.invoice_id, amount: i.amount })) : [], records: store.heads.map(h => ({ ...h, items: store.items.filter(i => i.reconciliation_id === h.id) })), events: store.events }
+  return { review: bankReviewRows(bank.txs, bank.accounts, documents, adjusted, proof, sources.movements, today), payslips, legacy: bank.txs.filter(t => t.source === 'banca' && t.invoice_id).map(t => ({ movementId: t.id, invoiceId: t.invoice_id! })), ready: store.ready, setupMessage: store.ready ? null : 'Il registro raccordi deve essere attivato sul database prima di salvare.', ...sources, basis, editId: edit?.id ?? null, version: edit?.version ?? 0, adoptMovement: adopt?.id ?? null, adoptInvoice: adopt?.invoice_id ?? null, pairs: edit ? store.items.filter(i => i.reconciliation_id === edit.id).map(i => ({ movementId: i.tx_id, documentId: i.invoice_id, amount: i.amount })) : [], records: store.heads.map(h => ({ ...h, items: store.items.filter(i => i.reconciliation_id === h.id) })), events: store.events }
 }

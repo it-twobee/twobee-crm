@@ -11,7 +11,7 @@ import { moveOneShotCostLine, dropCostItemLines } from '@/lib/pl-realign'
 const monthName = (iso: string) =>
   new Date(`${iso.slice(0, 7)}-01T00:00:00`).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
 
-const PATH = '/economics/costi'
+const PATH = '/economics/progetti'
 
 
 function rev() {
@@ -22,7 +22,7 @@ function rev() {
 /**
  * L'area «Personale» da qui si legge e non si scrive.
  *
- * Quelle righe le calcola l'organico in `/economics/personale`: retribuzioni,
+ * Quelle righe le calcola l'organico in `/economics/risorse`: retribuzioni,
  * contributi, TFR, esoneri. Se si potessero correggere anche qui, la stessa
  * persona avrebbe due costi diversi e vincerebbe quello scritto per ultimo.
  * L'interfaccia non mostra i pulsanti; questo controllo serve perché nascondere

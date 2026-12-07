@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { ArrowUpRight, BookOpen, KanbanSquare, MessageCircleQuestion, Phone } from 'lucide-react'
 import { redirect } from 'next/navigation'
 import { getSalesAccess, leadDi, vedeTutto } from '@/lib/sales-guard'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -15,24 +16,30 @@ const CAMPI = 'id,company_name,contact_name,contact_phone,stage,created_at,last_
 const PAGINA = 1000
 
 /* una coda chiusa è un numero; aperta, la lista di chi chiamare */
-function Coda({ titolo, lead, nota }: { titolo: string; lead: LeadOggi[]; nota: (l: LeadOggi) => string }) {
+function Coda({ titolo, lead, nota, attenzione = false }: { titolo: string; lead: LeadOggi[]; nota: (l: LeadOggi) => string; attenzione?: boolean }) {
   return (
     <details className="group bg-surface border border-border rounded-2xl overflow-hidden open:col-span-full">
-      <summary className="flex items-baseline gap-2 px-4 py-3 cursor-pointer select-none hover:bg-surface-hover">
-        <span className="text-2xl font-bold text-text-primary tabular">{lead.length}</span>
-        <span className="text-xs font-semibold text-text-secondary">{titolo}</span>
+      <summary className="flex min-h-14 items-center gap-2 px-4 py-3 cursor-pointer select-none hover:bg-surface-hover active:bg-surface-active list-none [&::-webkit-details-marker]:hidden">
+        <span className={`text-2xl font-bold tabular ${attenzione && lead.length > 0 ? 'text-warning' : 'text-text-primary'}`}>{lead.length}</span>
+        <span className="min-w-0 text-xs font-semibold leading-tight text-text-secondary">{titolo}</span>
       </summary>
       {lead.length === 0 ? <p className="px-4 py-3 text-xs text-text-tertiary border-t border-border">Niente in attesa.</p> : (
         <ul className="divide-y divide-border border-t border-border max-h-80 overflow-y-auto">
           {lead.map(l => (
-            <li key={l.id}>
-              <Link href={`/vendite/pipeline?lead=${l.id}`} className="flex items-baseline gap-3 px-4 py-2.5 hover:bg-surface-hover">
+            <li key={l.id} className="flex items-stretch">
+              <Link href={`/vendite/pipeline?lead=${l.id}`} className="flex min-h-14 flex-1 min-w-0 items-center gap-3 px-4 py-2.5 hover:bg-surface-hover active:bg-surface-active">
                 <span className="flex-1 min-w-0">
                   <span className="block truncate text-sm font-semibold text-text-primary">{l.company_name || 'Senza nome'}</span>
-                  <span className="block truncate text-xs text-text-secondary">{[l.contact_name, l.contact_phone].filter(Boolean).join(' · ')}</span>
+                  <span className="block truncate text-xs text-text-secondary">{[l.contact_name, l.contact_phone].filter(Boolean).join(' · ') || 'Nessun recapito'}</span>
                 </span>
                 <span className="text-2xs text-text-tertiary whitespace-nowrap">{nota(l)}</span>
               </Link>
+              {l.contact_phone && (
+                <a href={`tel:${String(l.contact_phone).replace(/[^\d+]/g, '')}`} aria-label={`Chiama ${l.company_name || 'il lead'}`}
+                  className="flex w-14 shrink-0 items-center justify-center border-l border-border text-gold-text hover:bg-surface-hover active:bg-surface-active">
+                  <Phone className="h-5 w-5" aria-hidden />
+                </a>
+              )}
             </li>
           ))}
         </ul>
@@ -99,8 +106,26 @@ export default async function DashboardPage() {
   const adesso = new Date().toISOString()
 
   return (
-    <div className="p-4 sm:p-6 space-y-6 max-w-6xl mx-auto">
-      <h1 className="text-2xl font-semibold text-text-primary">Dashboard</h1>
+    <div className="p-3 sm:p-6 space-y-5 sm:space-y-6 max-w-6xl mx-auto">
+      <header className="space-y-4">
+        <div>
+          <h1 className="text-2xl font-semibold text-text-primary font-heading">Dashboard</h1>
+          <p className="mt-1 text-sm text-text-secondary">Chi chiamare oggi e come sta andando il lavoro commerciale.</p>
+        </div>
+        <nav aria-label="Scorciatoie" className="hidden gap-3 sm:grid sm:grid-cols-3">
+          {([
+            ['/vendite/pipeline', 'Pipeline', 'Tutti i lead, con le fasi e le schede', KanbanSquare],
+            ['/vendite/obiezioni', 'Domande e obiezioni', 'Cosa chiedere e come rispondere a un no', MessageCircleQuestion],
+            ['/vendite/know-how', 'Know-how TwoBee', 'Cosa facciamo, spiegato da zero', BookOpen],
+          ] as const).map(([href, nome, nota, Icona]) => (
+            <Link key={href} href={href} className="group flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 transition-colors hover:border-border-strong hover:bg-surface-hover">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gold-dim text-gold-text"><Icona className="h-5 w-5" aria-hidden /></span>
+              <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-text-primary">{nome}</span><span className="block truncate text-2xs text-text-secondary">{nota}</span></span>
+              <ArrowUpRight className="h-4 w-4 shrink-0 text-text-tertiary transition-colors group-hover:text-text-primary" aria-hidden />
+            </Link>
+          ))}
+        </nav>
+      </header>
 
       {lead.length === 0 && (
         <p className="text-sm text-text-secondary bg-surface border border-border rounded-2xl px-4 py-3">
@@ -109,11 +134,14 @@ export default async function DashboardPage() {
       )}
 
       <section aria-label="Da fare adesso" className="space-y-2">
-        <h2 className="text-sm font-bold text-text-primary font-heading">Da fare adesso</h2>
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 items-start">
+        <div>
+          <h2 className="text-sm font-bold text-text-primary font-heading">Da fare adesso</h2>
+          <p className="text-2xs text-text-tertiary">Apri una colonna per vedere chi è. In giallo, quello che aspetta da troppo.</p>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3 items-start">
           {PASSI.map(p => <Coda key={p} titolo={ETICHETTA_PASSO[p]} lead={flusso[p]} nota={l => giorno(l.created_at)} />)}
-          <Coda titolo="Follow-up in scadenza" lead={followup} nota={l => giorno(l.next_followup_at, true)} />
-          <Coda titolo={`Fermi da oltre ${FERMO_DOPO_GIORNI} giorni`} lead={fermi}
+          <Coda titolo="Follow-up in scadenza" lead={followup} nota={l => giorno(l.next_followup_at, true)} attenzione />
+          <Coda titolo={`Fermi da oltre ${FERMO_DOPO_GIORNI} giorni`} lead={fermi} attenzione
             nota={l => l.last_interaction_at ? giorno(l.last_interaction_at) : 'mai sentito'} />
         </div>
       </section>

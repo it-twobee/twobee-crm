@@ -59,7 +59,7 @@ export function StepConferma({
 
   const checks = useMemo<Check[]>(() => {
     const out: Check[] = []
-    if (counts.ws === 0) out.push({ id: 'ws', tone: 'error', text: 'Nessun workstream: il progetto nasce vuoto.', fix: { label: 'Struttura', run: () => goTo('struttura') } })
+    if (counts.ws === 0) out.push({ id: 'ws', tone: 'error', text: 'Nessuna struttura: il progetto nasce vuoto.', fix: { label: 'Struttura', run: () => goTo('struttura') } })
     if (startDate && targetEnd && targetEnd < startDate) out.push({ id: 'range', tone: 'error', text: 'La data di fine precede quella di inizio.', fix: { label: 'Correggi', run: () => goTo('info') } })
     if (!managerId) out.push({ id: 'pm', tone: 'warn', text: 'Nessun Project Manager: nessuno riceve il progetto in carico.', fix: { label: 'Scegli PM', run: () => goTo('info') } })
     if (!startDate || !targetEnd) out.push({ id: 'dates', tone: 'warn', text: 'Progetto senza periodo: non compare nelle viste temporali.', fix: { label: 'Aggiungi date', run: () => goTo('info') } })
@@ -86,7 +86,7 @@ export function StepConferma({
     if (offConvention > 0) out.push({ id: 'naming', tone: 'warn', text: `${offConvention} nomi fuori dalla naming convention.`, fix: { label: 'Riallinea', run: quickFix.realignNaming } })
     if (team.length === 0) out.push({ id: 'team', tone: 'info', text: 'Nessun membro oltre al PM: solo admin e PM vedranno il progetto.', fix: { label: 'Team', run: () => goTo('team') } })
     const recurringNoTasks = structure.filter(w => w.workstream_type === 'recurring' && w.recurring.length === 0).length
-    if (recurringNoTasks > 0) out.push({ id: 'rec', tone: 'info', text: `${recurringNoTasks} workstream continuative senza attività ricorrenti.`, fix: { label: 'Struttura', run: () => goTo('struttura') } })
+    if (recurringNoTasks > 0) out.push({ id: 'rec', tone: 'info', text: `${recurringNoTasks} progetti continuativi senza attività ricorrenti.`, fix: { label: 'Struttura', run: () => goTo('struttura') } })
     return out
   }, [counts, undated, unassigned, offConvention, managerId, startDate, targetEnd, team.length, structure, canSpread, goTo, quickFix])
 
@@ -100,7 +100,7 @@ export function StepConferma({
 
       <div className="rounded-2xl border border-border overflow-hidden">
         <Row label="Cliente" value={client.kind === 'internal' ? 'Progetto interno (TWO BEE)' : client.name} onClick={() => goTo('cliente')} />
-        <Row label="Area · Workstream" value={`${area} · ${serviceLabel}`} onClick={() => goTo('workstream')} />
+        <Row label="Area · Servizio" value={`${area} · ${serviceLabel}`} onClick={() => goTo('workstream')} />
         {/* §404 — da dove è partita la struttura: si sceglie al passo 3, e la
             conferma è l'ultimo posto in cui si può ancora tornare indietro. */}
         <Row label="Modello" value={modello ?? 'nessuno: composto a mano'} onClick={() => goTo('workstream')} />
@@ -124,7 +124,7 @@ export function StepConferma({
           className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-surface-hover">
           <span className="text-2xs text-text-tertiary w-32 shrink-0">Struttura</span>
           <span className="flex-1 flex items-center gap-3 text-2xs text-text-secondary tabular flex-wrap">
-            <span className="flex items-center gap-1"><FolderTree className="w-3 h-3 text-gold-text" />{counts.ws} workstream</span>
+            <span className="flex items-center gap-1"><FolderTree className="w-3 h-3 text-gold-text" />{counts.ws === 1 ? 'struttura' : `${counts.ws} strutture`}</span>
             <span className="flex items-center gap-1"><Flag className="w-3 h-3 text-info" />{counts.ms} milestone</span>
             <span className="flex items-center gap-1"><CheckSquare className="w-3 h-3" />{counts.tk} task</span>
             {counts.rc > 0 && <span className="flex items-center gap-1 text-success"><Repeat className="w-3 h-3" />{counts.rc} ricorrenti</span>}

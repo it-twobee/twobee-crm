@@ -24,7 +24,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { toast } from 'sonner'
 import {
   Phone, Mail, MessageCircle, Users, StickyNote, CalendarClock, History, Loader2, Plus, CalendarDays, Pencil, Trash2,
-  FileText, FileSignature, ArrowRightLeft,
+  FileText, FileSignature, ArrowRightLeft, CalendarCheck, UserX,
 } from 'lucide-react'
 import { leggiTimeline, registraVoce, modificaVoce, eliminaVoce, esitoFollowup } from '@/app/actions/sales-timeline'
 import {
@@ -35,6 +35,11 @@ import { MiniCalendario } from '@/components/shared/MiniCalendario'
 import { PianificaFollowup, type FollowupDaSpostare } from './PianificaFollowup'
 import { annullaFollowup } from '@/app/actions/sales-agenda'
 import { RegistraRapido } from './RegistraRapido'
+import { FissaAudit } from './FissaAudit'
+import { ChiudiPerso } from './ChiudiPerso'
+import { useFasi } from './FasiContext'
+import { ruoloDi } from '@/lib/sales-stages'
+import { MappaContatti } from './MappaContatti'
 import type { RigaCrm } from './CrmTable'
 
 const ICONA: Record<TipoVoce, typeof Phone> = {
@@ -45,6 +50,7 @@ const chip = (on: boolean) =>
   `text-2xs px-2 py-1 rounded-lg border transition-colors ${on
     ? 'border-[color:color-mix(in_srgb,var(--color-gold)_40%,transparent)] bg-[color:color-mix(in_srgb,var(--color-gold)_10%,transparent)] text-gold-text font-semibold'
     : 'border-border text-text-secondary hover:text-text-primary hover:bg-surface-hover'}`
+const chipL = (on: boolean) => chip(on).replace('text-2xs px-2 py-1 rounded-lg','text-sm min-h-10 px-3 rounded-xl')
 const bottone = 'text-2xs font-semibold px-2.5 py-1 rounded-lg border border-border text-text-secondary hover:text-text-primary hover:bg-surface-hover disabled:opacity-40'
 
 type Ctx = {
@@ -192,8 +198,8 @@ function ModuloVoce({ iniziale, titolo, onSalva, onChiudi, tipi = TIPI }: {
   const a = adessoRoma()
   const partenza = iniziale?.occurred_at ? giornoEOraRoma(Date.parse(iniziale.occurred_at)) : a
   const [type, setType] = useState<TipoVoce>(iniziale?.type && tipi.includes(iniziale.type) ? iniziale.type : tipi[0])
-  const [outcome, setOutcome] = useState<string | null>(iniziale?.outcome ?? 'risposto')
-  const [direction, setDirection] = useState<Direzione>(iniziale?.direction ?? 'uscita')
+  const [outcome, setOutcome] = useState<string | null>(iniziale?.outcome ?? null)
+  const [direction, setDirection] = useState<Direzione | null>(iniziale?.direction ?? null)
   const [giorno, setGiorno] = useState(partenza.giorno)
   const [ora, setOra] = useState(iniziale?.has_time === false ? '' : partenza.ora)
   const [calendario, setCalendario] = useState(false)
@@ -205,7 +211,7 @@ function ModuloVoce({ iniziale, titolo, onSalva, onChiudi, tipi = TIPI }: {
   const scegliTipo = (t: TipoVoce) => {
     setType(t)
     const e = ESITI[t]
-    setOutcome(e ? (e.includes(outcome ?? '') ? outcome : e[0]) : null)
+    setOutcome(e && outcome && e.includes(outcome) ? outcome : null)
   }
 
   const salva = async (e: React.FormEvent) => {
@@ -227,34 +233,37 @@ function ModuloVoce({ iniziale, titolo, onSalva, onChiudi, tipi = TIPI }: {
     : new Date(`${giorno}T12:00:00Z`).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 
   return (
-    <form onSubmit={salva} className="space-y-2.5 rounded-xl border border-[color:color-mix(in_srgb,var(--color-gold)_30%,transparent)] bg-surface p-3" aria-label={titolo}>
-      <p className="text-2xs font-semibold text-text-tertiary uppercase tracking-wide">{titolo}</p>
+    <form onSubmit={salva} className="space-y-4 rounded-2xl border border-[color:color-mix(in_srgb,var(--color-gold)_30%,transparent)] bg-surface p-3 sm:p-4" aria-label={titolo}>
+      <p className="text-sm font-bold text-text-primary font-heading">{titolo}</p>
 
-      <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Che cosa">
+      <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap" role="radiogroup" aria-label="Che cosa">
         {tipi.map(t => {
           const I = ICONA[t]
           return (
             <button key={t} type="button" role="radio" aria-checked={type === t} onClick={() => scegliTipo(t)}
-              className={`${chip(type === t)} inline-flex items-center gap-1`}>
-              <I className="w-3.5 h-3.5" aria-hidden />{ETICHETTA_TIPO[t]}
+              className={`${chipL(type === t)} inline-flex items-center justify-center gap-1.5`}>
+              <I className="w-4 h-4" aria-hidden />{ETICHETTA_TIPO[t]}
             </button>
           )
         })}
       </div>
 
       {esiti && (
-        <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Com’è andata">
+        <div>
+          <p className="mb-1.5 text-2xs font-semibold uppercase tracking-wider text-text-tertiary">Com’è andata <span className="font-normal normal-case">(facoltativo)</span></p>
+          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Com’è andata">
           {esiti.map(o => (
-            <button key={o} type="button" role="radio" aria-checked={outcome === o} onClick={() => setOutcome(o)} className={chip(outcome === o)}>
+            <button key={o} type="button" role="radio" aria-checked={outcome === o} onClick={() => setOutcome(outcome === o ? null : o)} className={chipL(outcome === o)}>
               {ETICHETTA_ESITO[o]}
             </button>
           ))}
+          </div>
         </div>
       )}
       {conVerso && (
-        <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Verso">
+        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Verso (facoltativo)">
           {(['uscita', 'entrata'] as const).map(d => (
-            <button key={d} type="button" role="radio" aria-checked={direction === d} onClick={() => setDirection(d)} className={chip(direction === d)}>
+            <button key={d} type="button" role="radio" aria-checked={direction === d} onClick={() => setDirection(direction === d ? null : d)} className={chipL(direction === d)}>
               {ETICHETTA_VERSO[d]}
             </button>
           ))}
@@ -264,22 +273,22 @@ function ModuloVoce({ iniziale, titolo, onSalva, onChiudi, tipi = TIPI }: {
       {/* Quando: i due giorni che contano a un clic, il calendario solo se
           serve, e l'ora con «adesso» accanto. Senza ora si può: meglio un
           giorno vero che un'ora inventata. */}
-      <div className="flex flex-wrap items-center gap-1">
-        <button type="button" className={chip(giorno === a.giorno && ora === a.ora)}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button type="button" className={chipL(giorno === a.giorno && ora === a.ora)}
           onClick={() => { const x = adessoRoma(); setGiorno(x.giorno); setOra(x.ora); setCalendario(false) }}>Adesso</button>
-        <button type="button" className={chip(giorno === ieri)} onClick={() => { setGiorno(ieri); setCalendario(false) }}>Ieri</button>
+        <button type="button" className={chipL(giorno === ieri)} onClick={() => { setGiorno(ieri); setCalendario(false) }}>Ieri</button>
         <button type="button" aria-expanded={calendario} onClick={() => setCalendario(v => !v)}
-          className={`${chip(calendario)} inline-flex items-center gap-1`}>
-          <CalendarDays className="w-3.5 h-3.5" aria-hidden />{etichettaGiorno}
+          className={`${chipL(calendario)} inline-flex items-center gap-1`}>
+          <CalendarDays className="w-4 h-4" aria-hidden />{etichettaGiorno}
         </button>
-        <label className="inline-flex items-center gap-1 text-2xs text-text-tertiary">
+        <label className="inline-flex items-center gap-1 text-sm text-text-tertiary">
           <span className="sr-only">Ora</span>
           <input type="time" value={ora} step={300} onChange={e => setOra(e.target.value)}
-            className="bg-background border border-border-interactive rounded-lg px-1.5 py-1 text-2xs text-text-primary tabular" />
+            className="min-h-10 bg-background border border-border-interactive rounded-lg px-2 text-base sm:text-sm text-text-primary tabular" />
         </label>
         {ora
-          ? <button type="button" onClick={() => setOra('')} className="text-2xs text-text-tertiary hover:text-text-primary underline">non ricordo l’ora</button>
-          : <span className="text-2xs text-text-tertiary">ora non segnata</span>}
+          ? <button type="button" onClick={() => setOra('')} className="min-h-10 px-1 text-xs text-text-tertiary hover:text-text-primary underline">non ricordo l’ora</button>
+          : <span className="text-xs text-text-tertiary">ora non segnata</span>}
       </div>
       {calendario && (
         <MiniCalendario valore={giorno} oggi={a.giorno} max={a.giorno} etichetta="Giorno del contatto"
@@ -288,18 +297,18 @@ function ModuloVoce({ iniziale, titolo, onSalva, onChiudi, tipi = TIPI }: {
 
       <label className="block">
         <span className="sr-only">Nota</span>
-        <textarea value={nota} onChange={e => setNota(e.target.value)} rows={2} maxLength={2000}
+        <textarea value={nota} onChange={e => setNota(e.target.value)} rows={3} maxLength={2000}
           placeholder={type === 'nota' ? 'Scrivi la nota' : 'Nota (facoltativa): cosa vi siete detti'}
-          className="w-full bg-background border border-border-interactive rounded-lg px-2 py-1.5 text-xs text-text-primary placeholder:text-text-tertiary" />
+          className="w-full bg-background border border-border-interactive rounded-xl px-3 py-2 text-base sm:text-sm text-text-primary placeholder:text-text-tertiary" />
       </label>
 
-      {problema && <p role="alert" className="text-2xs text-error">{problema}</p>}
+      {problema && <p role="alert" className="text-xs text-error">{problema}</p>}
       <div className="flex gap-2">
         <button type="submit" disabled={lavoro}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold bg-gold text-on-gold px-3 py-1.5 rounded-lg disabled:opacity-40">
+          className="inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 text-sm font-bold bg-gold text-on-gold px-4 rounded-xl disabled:opacity-40">
           {lavoro && <Loader2 className="w-3.5 h-3.5 animate-spin" />}Salva
         </button>
-        <button type="button" onClick={onChiudi} className={bottone}>Annulla</button>
+        <button type="button" onClick={onChiudi} className="min-h-12 rounded-xl border border-border px-4 text-sm font-semibold text-text-secondary hover:bg-surface-hover">Annulla</button>
       </div>
     </form>
   )
@@ -507,8 +516,6 @@ function VoceRiga({ v }: { v: Voce }) {
   )
 }
 
-const PRIMA = 5
-
 /**
  * Il riquadro dei contatti, il primo della scheda (§506): sopra si registra
  * (`RegistraRapido`), sotto quello che deve ancora succedere e il diario dal
@@ -516,19 +523,20 @@ const PRIMA = 5
  */
 export function CrmTimeline({ riga }: { riga: RigaCrm }) {
   const { voci, errore, derivati, registra, ricarica, pianifica } = useTimeline()
-  const [modulo, setModulo] = useState(false)
-  const [tutte, setTutte] = useState(false)
+  const [audit, setAudit] = useState(false)
+  const [perso, setPerso] = useState(false)
+  const { TUTTE } = useFasi()
+  const chiuso = ruoloDi(TUTTE, riga.stage as string) === 'perso'
 
   const aperti = (voci ?? []).filter(v => v.type === 'followup' && v.stato === 'in_programma')
     .sort((a, b) => a.occurred_at.localeCompare(b.occurred_at))
   const diario = (voci ?? []).filter(v => !(v.type === 'followup' && v.stato === 'in_programma'))
-  const mostrate = tutte ? diario : diario.slice(0, PRIMA)
   const prossimo = quandoContatto(derivati.next_followup_at, true, Date.now())
 
   return (
     <section className="border-2 border-[color:color-mix(in_srgb,var(--color-gold)_55%,transparent)] rounded-2xl overflow-hidden" aria-label="Contatti">
       <div className="px-3 pt-3 space-y-0.5">
-        <h3 className="text-base font-bold text-text-primary font-heading">Contatti</h3>
+        <h3 className="text-lg sm:text-base font-bold text-text-primary font-heading">Contatti</h3>
         <p className="text-xs text-text-secondary">
           {derivati.last_interaction_at
             ? <>Ultimo contatto <span className="text-text-primary font-semibold">{quandoContatto(derivati.last_interaction_at, derivati.last_interaction_has_time, Date.now())}</span></>
@@ -538,19 +546,27 @@ export function CrmTimeline({ riga }: { riga: RigaCrm }) {
         </p>
       </div>
       <div className="p-3 space-y-3">
+        <button type="button" onClick={() => setAudit(true)}
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gold px-3 text-base font-bold text-on-gold">
+          <CalendarCheck className="w-5 h-5" aria-hidden />Fissa audit gratuito
+        </button>
+        {audit && <FissaAudit dealId={riga.id} azienda={riga.company_name ?? 'Lead'} onFatto={() => { void ricarica() }} onChiudi={() => setAudit(false)} />}
+
         <RegistraRapido riga={riga} />
 
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={() => pianifica()}
-            className="inline-flex items-center justify-center gap-1.5 text-sm font-semibold border border-[color:color-mix(in_srgb,var(--color-gold)_50%,transparent)] bg-gold-dim text-gold-text px-3 py-2 rounded-xl">
-            <CalendarClock className="w-4 h-4" aria-hidden />Pianifica follow-up
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border-strong bg-surface text-sm font-semibold text-text-primary hover:bg-surface-hover">
+            <CalendarClock className="w-4 h-4" aria-hidden />Follow-up
           </button>
-          <button type="button" onClick={() => setModulo(v => !v)} aria-expanded={modulo}
-            className="inline-flex items-center justify-center gap-1.5 text-sm font-semibold border border-border text-text-secondary hover:text-text-primary hover:bg-surface-hover px-3 py-2 rounded-xl">
-            <Plus className="w-4 h-4" aria-hidden />Meeting, nota, altra data
-          </button>
+          {chiuso
+            ? <p className="inline-flex min-h-11 items-center justify-center rounded-xl bg-error-dim text-sm font-semibold text-error">Già perso</p>
+            : <button type="button" onClick={() => setPerso(true)}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-error text-sm font-semibold text-error hover:bg-error-dim">
+                <UserX className="w-4 h-4" aria-hidden />Cliente perso
+              </button>}
         </div>
-        {modulo && <ModuloVoce titolo="Registra un’interazione" onSalva={registra} onChiudi={() => setModulo(false)} />}
+        {perso && <ChiudiPerso dealId={riga.id} azienda={riga.company_name ?? 'Lead'} onFatto={() => { void ricarica() }} onChiudi={() => setPerso(false)} />}
 
         {errore && (
           <p role="alert" className="text-xs text-warning">
@@ -560,15 +576,14 @@ export function CrmTimeline({ riga }: { riga: RigaCrm }) {
         {!voci && !errore && <p className="text-xs text-text-tertiary flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" />Carico la timeline…</p>}
 
         {aperti.length > 0 && <ul className="divide-y divide-border border-t border-border">{aperti.map(v => <VoceRiga key={v.id} v={v} />)}</ul>}
-        {mostrate.length > 0 && (
-          <ul className="divide-y divide-border border-t border-border">
-            {mostrate.map(v => <VoceRiga key={v.id} v={v} />)}
-          </ul>
-        )}
-        {diario.length > PRIMA && (
-          <button type="button" onClick={() => setTutte(v => !v)} className="text-xs text-gold-text underline">
-            {tutte ? 'Mostra le ultime' : `Mostra tutte (${diario.length})`}
-          </button>
+        {voci && <MappaContatti voci={voci} />}
+        {diario.length > 0 && (
+          <details className="group rounded-xl border border-border">
+            <summary className="flex min-h-11 cursor-pointer select-none items-center justify-between px-3 text-sm font-semibold text-text-secondary list-none [&::-webkit-details-marker]:hidden">
+              Diario completo ({diario.length})<span className="text-xs text-text-tertiary group-open:hidden">apri</span>
+            </summary>
+            <ul className="divide-y divide-border border-t border-border px-1">{diario.map(v => <VoceRiga key={v.id} v={v} />)}</ul>
+          </details>
         )}
       </div>
     </section>

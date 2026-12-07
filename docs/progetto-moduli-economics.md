@@ -80,9 +80,9 @@ Verifiche del codice finale: TypeScript senza errori, 136/136 gate Europe/Rome p
 
 ## Previsionale / Simulatore parziale nel Lab — 14 novembre 2026
 
-Prima capacità disponibile nel checkout: /lab/previsionale, sola lettura e super admin. Due ingressi: accordi attuali e simulazione di una scelta. Sei mesi dal prossimo mese intero, estendibili a dodici; il mese corrente non viene trasformato in un nuovo incasso futuro. La curva incrementale parte invece dalla data osservata e include anticipi di costo prima dell'avvio e code oltre il periodo. Nessuna sezione in uso sostituita.
+Prima capacità disponibile nel checkout: /economics/previsionale, sola lettura e super admin. Due ingressi: accordi attuali e simulazione di una scelta. Sei mesi dal prossimo mese intero, estendibili a dodici; il mese corrente non viene trasformato in un nuovo incasso futuro. La curva incrementale parte invece dalla data osservata e include anticipi di costo prima dell'avvio e code oltre il periodo. Nessuna sezione in uso sostituita.
 
-**Fatti implementativi:** gate in lib/lab-forecast-load.ts:9 e app/(dashboard)/lab/previsionale/page.tsx:14; modello puro in lib/lab-forecast.ts:153. Le righe ipotetiche passano dal nuovo projectedMonthRows in lib/pl-rows.ts:249, che riusa i mapper esistenti. computeMonth calcola quote e contributi; dueOf/collectionIndex e payoutDateFor mantengono calendario e finestre. isTerms è ora esportato da lib/cash-calendar.ts:238, senza cambiare la regola. Nessuna formula percentuale del piano è copiata nella pagina o nel Simulatore.
+**Fatti implementativi:** gate in lib/lab-forecast-load.ts:9 e app/(dashboard)/economics/previsionale/page.tsx:14; modello puro in lib/lab-forecast.ts:153. Le righe ipotetiche passano dal nuovo projectedMonthRows in lib/pl-rows.ts:249, che riusa i mapper esistenti. computeMonth calcola quote e contributi; dueOf/collectionIndex e payoutDateFor mantengono calendario e finestre. isTerms è ora esportato da lib/cash-calendar.ts:238, senza cambiare la regola. Nessuna formula percentuale del piano è copiata nella pagina o nel Simulatore.
 
 **Base:** contratti, rate, coperture e piano; quando un mese è già registrato prevalgono le sue righe, senza sommare il piano. Movimenti reali già osservati non diventano nuovamente eventi attesi. Il confronto IVA usa lo stesso perimetro dei mesi osservati della vista IVA. Risorse/oneri, residui, saldi riconciliati, regolamenti soci e riserva IVA restano da integrare e verificare: i quattro indicatori assoluti e il numero di clienti necessario a mettere in sicurezza restano n/d. Non si conclude che la società regga dal solo contributo di un nuovo accordo.
 
@@ -114,15 +114,15 @@ La differenza dicembre/gennaio nasce dal calendario disponibile, non è un trend
 
 ## Conto economico nel Laboratorio — 14 novembre 2026
 
-Prima capacità in verifica: /lab/conto-economico, aperta su Effettivo e sul mese precedente. Maturato legge tutta la competenza, mostra inizialmente solo le righe con riscontri aperti e mantiene gli arretrati separati dai totali del mese. Nessuna preparazione, chiusura o sincronizzazione delle righe viene eseguita. Nessuna sezione Economics sostituita.
+Prima capacità in verifica: /economics/conto-economico, aperta su Effettivo e sul mese precedente. Maturato legge tutta la competenza, mostra inizialmente solo le righe con riscontri aperti e mantiene gli arretrati separati dai totali del mese. Nessuna preparazione, chiusura o sincronizzazione delle righe viene eseguita. Nessuna sezione Economics sostituita.
 
-Effettivo: soli movimenti di origine banca dei conti principali EUR, nascosti inclusi. Giroconti classificati fuori dai flussi verso terzi e nel raccordo per conto, sottoconti separati. Flussi e saldi ricostruiti non sono saldi consolidati certificati: estratti completi, coppie simmetriche e ancore di saldo restano da verificare. L'assenza di record non diventa entrato/uscito zero. Riferimenti: lib/lab-economics.ts:18 e app/(dashboard)/lab/conto-economico/page.tsx:14.
+Effettivo: soli movimenti di origine banca dei conti principali EUR, nascosti inclusi. Giroconti classificati fuori dai flussi verso terzi e nel raccordo per conto, sottoconti separati. Flussi e saldi ricostruiti non sono saldi consolidati certificati: estratti completi, coppie simmetriche e ancore di saldo restano da verificare. L'assenza di record non diventa entrato/uscito zero. Riferimenti: lib/lab-economics.ts:18 e app/(dashboard)/economics/conto-economico/page.tsx:14.
 
 Maturato: righe dal mapper unico lib/pl-rows.ts, occorrenze attese da linesForMonth/fallsIn. Una ricorrenza mancante non viene creata o sommata arbitrariamente al registro. contractDrift segnala le divergenze nei mesi aperti e blocca quote incoerenti; i mesi chiusi conservano la fotografia. Il filtro degli incompleti non entra nel calcolo del totale. Valori incompleti mantengono n/d e parte nota distinta; costi da piano/organico restano registro/stima, senza aggiungere di nuovo il personale o il freelance. Comparazione documentale HR completa ancora aperta. Riferimento: lib/lab-economics.ts:102.
 
 Compensi soci e PDF: tre persone sempre visibili. Parametri dalla configurazione, computeMonth per le quote e placeLine per la finestra, con costi esterni di competenza e denominatore intero. Gli incassi sono rivalutati dalle fonti bancarie ammissibili: niente manuali, derivati, giroconti o dichiarazioni senza prova. Registri equivalenti deduplicati; registri in conflitto sospesi. La data è il primo raggiungimento della copertura, non l'ultimo pagamento eccedente. Documenti incoerenti, ritenute, anticipi oltre il limite documentato, valute o dati incompleti impediscono la certificazione. Le righe temporalmente fuori finestra non sono descritte come bonifici soci già eseguiti. Regolato e da versare n/d fino al raccordo delle spettanze e dei benefici già attribuiti.
 
-Il PDF è binario e scaricabile, qualificato Bozza da completare. Pagina e download usano lo stesso payload: fotografia firmata per utente, scadenza 15 minuti, inviata via form POST per non esporre importi nell'URL. La route verifica il super admin attivo prima di trattare il contenuto; non rilegge/ricalcola l'economia e non scrive dati, log o contatori. Nessun invio automatico. Riferimenti: lib/lab-economics-report.ts:8, lib/lab-economics-token.ts:5 e app/api/lab/economics/compensi/route.ts:9. Campione sintetico renderizzato e ispezionato su nove pagine, importi senza ritorni a capo isolati e righe non spezzate fra pagine.
+Il PDF è binario e scaricabile, qualificato Bozza da completare. Pagina e download usano lo stesso payload: fotografia firmata per utente, scadenza 15 minuti, inviata via form POST per non esporre importi nell'URL. La route verifica il super admin attivo prima di trattare il contenuto; non rilegge/ricalcola l'economia e non scrive dati, log o contatori. Nessun invio automatico. Riferimenti: lib/lab-economics-report.ts:8, lib/lab-economics-token.ts:5 e app/api/economics/economics/compensi/route.ts:9. Campione sintetico renderizzato e ispezionato su nove pagine, importi senza ritorni a capo isolati e righe non spezzate fra pagine.
 
 Fatti DB letti il 14 novembre con SELECT paginate separate, non snapshot transazionale: 8 mesi, 62 ricavi, 128 costi, 18 accordi, 20 rate, 21 relazioni accordo/progetto, 49 voci costo, 159 quote correnti, 166 collegamenti legacy e 338 movimenti su cinque conti/sottoconti. Una configurazione e tre soci attivi, coerenti con le percentuali documentate. Il primo audit ad hoc usava erroneamente id per la tabella di copertura; corretto e ripetuto sulle chiavi stream_id,project_id, senza dedurre un archivio vuoto dall'errore.
 
@@ -140,7 +140,7 @@ Continuità operativa: [consegne per Claude Code](passaggio-economics-claude.md)
 
 ## IVA nel Laboratorio — 14 novembre 2026
 
-La vista /lab/iva è raggiungibile da Risorse & tasse. Sola lettura, super admin, nessuna nuova conferma o scrittura. Quattro informazioni: componente IVA versata in banca nel periodo, residuo provato, scadenza ordinaria con giorni civili Europe/Rome, leva utilizzata. Si apre sul primo periodo scaduto con riscontri ancora aperti; il passare della scadenza non chiude l'obbligo e paid_on non certifica un pagamento.
+La vista /economics/iva è raggiungibile da Risorse & tasse. Sola lettura, super admin, nessuna nuova conferma o scrittura. Quattro informazioni: componente IVA versata in banca nel periodo, residuo provato, scadenza ordinaria con giorni civili Europe/Rome, leva utilizzata. Si apre sul primo periodo scaduto con riscontri ancora aperti; il passare della scadenza non chiude l'obbligo e paid_on non certifica un pagamento.
 
 La formula fiscale resta quella in uso: modello registrato prima della stima sulle righe; documenti fiscali affiancati, senza sostituire il dovuto. Un contenitore mese senza righe non diventa IVA zero. Mesi incompleti e riporto iniziale non certificato sono dichiarati. Il motore ordinario delle scadenze non viene modificato. Verifica ufficiale specifica: [scadenzario trimestrali per opzione, 16 novembre 2026](https://www1.agenziaentrate.gov.it/servizi/scadenzario/main.php?chi=9&come=556&cosa=10045&entroil=16-11-2026&op=4&vista=0). Questa conferma non certifica eventuali condizioni particolari di TwoBee o altre scadenze future.
 
@@ -150,7 +150,7 @@ Il F24 misto del secondo trimestre resta da verificare nella nuova lettura: cred
 
 Riserva, copertura e leva sono n/d: mancano base iniziale documentata, detraibilità verificata, eventi di compensazione e consolidato riconciliato. Non si azzera lo storico dall'ultimo trimestre segnato pagato. La formula concettuale di copertura è verificata con casi sintetici, ma non alimentata con assunzioni inventate sui dati reali. Restano aperti confronto su snapshot coerente, matrice ruoli autenticati e prova visiva autenticata. Nessuna sezione Economics promossa.
 
-Riferimenti verificati: lib/lab-vat-load.ts:10 (gate e fonti paginate), lib/lab-vat.ts:18 (raccordo al motore fiscale), lib/lab-vat.ts:53 (riscontri F24), lib/lab-vat.ts:75 (IVA di cassa), lib/lab-vat.check.ts:1 (casi di regressione), app/(dashboard)/lab/iva/page.tsx:13 (gate pagina). Gate: TypeScript e 134 controlli in Europe/Rome; IVA anche UTC e America/Los_Angeles. Build di produzione isolata passata; sei chunk della pagina disponibili via HTTP 200 e accesso anonimo a /lab/iva reindirizzato a login con 307. Browser integrato senza sessioni disponibili: resa visiva e contrasto autenticati non verificati.
+Riferimenti verificati: lib/lab-vat-load.ts:10 (gate e fonti paginate), lib/lab-vat.ts:18 (raccordo al motore fiscale), lib/lab-vat.ts:53 (riscontri F24), lib/lab-vat.ts:75 (IVA di cassa), lib/lab-vat.check.ts:1 (casi di regressione), app/(dashboard)/economics/iva/page.tsx:13 (gate pagina). Gate: TypeScript e 134 controlli in Europe/Rome; IVA anche UTC e America/Los_Angeles. Build di produzione isolata passata; sei chunk della pagina disponibili via HTTP 200 e accesso anonimo a /economics/iva reindirizzato a login con 307. Browser integrato senza sessioni disponibili: resa visiva e contrasto autenticati non verificati.
 
 
 Progetto avviato il 12 novembre 2026, approvato il 14 novembre 2026. **Step 1–9 confermati; avviata l'esecuzione autorizzata nel Laboratorio.** Il disegno corrente parte dal cliente e dalla catena accordo → fattura → banca. La precedente architettura a sette moduli è archiviata e non è il piano da implementare. Accordi, Banca, Fatturazione e Risorse & tasse in verifica, nessuna promozione, migration o scrittura sui dati di produzione. Pubblicazione del lavoro Lab su `main` autorizzata dall'utente dopo la verifica locale.
@@ -163,13 +163,13 @@ Progetto avviato il 12 novembre 2026, approvato il 14 novembre 2026. **Step 1–
 
 ## Risorse & tasse nel Laboratorio — 14 novembre 2026
 
-Quarta capacità in verifica: /lab/risorse, super admin, sola lettura. Mese iniziale precedente a quello corrente; competenza e data bancaria separate, pagamento risorse atteso entro il 20 del mese successivo. Netto concordato attuale distinto da netto del cedolino, costo e quota bancaria. Un F24 aggregato non certifica gli oneri della singola persona. Professionisti collegati alle fatture ricevute canoniche, senza creare un secondo costo. Documenti privati scaricabili solo dopo il gate Lab, anche sulle API; profili disattivati esclusi.
+Quarta capacità in verifica: /economics/risorse, super admin, sola lettura. Mese iniziale precedente a quello corrente; competenza e data bancaria separate, pagamento risorse atteso entro il 20 del mese successivo. Netto concordato attuale distinto da netto del cedolino, costo e quota bancaria. Un F24 aggregato non certifica gli oneri della singola persona. Professionisti collegati alle fatture ricevute canoniche, senza creare un secondo costo. Documenti privati scaricabili solo dopo il gate Lab, anche sulle API; profili disattivati esclusi.
 
 Fatti verificati con SELECT di produzione il 14 novembre: cinque risorse, sette cedolini HR, nove PDF cedolino, sei collegamenti di distinta, tre fatture HR, tre F24 con undici componenti. Nove registrazioni di documenti personali risultano senza file collegato: la pagina lo dichiara e non offre download inesistenti. Parametri paghe 2026 non confermati: gli oneri che ne dipendono restano stimati. Letture separate, nessuna garanzia di snapshot. Mancanze e legami ambigui producono n/d. Nessuna migration o scrittura sui dati.
 
 Verifica: TypeScript, 133 gate in Europe/Rome, controllo risorse anche UTC e America/Los_Angeles, build di produzione. HTTP anonimo: pagina 307 verso login, download 403 con no-store. Restano aperte prova visiva autenticata, matrice ruoli autenticati, completezza documentale e confronto vecchio/nuovo sullo stesso snapshot. Nessuna promozione delle sezioni Economics. Prossimo modulo: IVA.
 
-Riferimenti verificati: calcoli e prove in `lib/lab-resources.ts:1` e `lib/lab-resources.check.ts:1`; fonti e gate in `lib/lab-resources-load.ts:16`; documenti protetti in `app/api/lab/risorse/documenti/[id]/route.ts:11`; interfaccia in `app/(dashboard)/lab/risorse/page.tsx:1`. I due registri cedolini restano distinti e si raccordano tramite profilo esplicito, senza confronto dei nomi. Restano da progettare lo storico del netto concordato e l'attribuzione delle quote professionisti; nessuna certificazione anticipata.
+Riferimenti verificati: calcoli e prove in `lib/lab-resources.ts:1` e `lib/lab-resources.check.ts:1`; fonti e gate in `lib/lab-resources-load.ts:16`; documenti protetti in `app/api/economics/risorse/documenti/[id]/route.ts:11`; interfaccia in `app/(dashboard)/economics/risorse/page.tsx:1`. I due registri cedolini restano distinti e si raccordano tramite profilo esplicito, senza confronto dei nomi. Restano da progettare lo storico del netto concordato e l'attribuzione delle quote professionisti; nessuna certificazione anticipata.
 
 ### Dossier iniziale: fatti letti e limiti
 
@@ -192,21 +192,21 @@ Riferimenti verificati: calcoli e prove in `lib/lab-resources.ts:1` e `lib/lab-r
 
 ### Prima capacità realizzata nel checkout
 
-- Home `/lab` ricomposta secondo i sei moduli approvati; esperimenti precedenti mantenuti separatamente per il confronto. Gli altri nuovi moduli sono esplicitamente da costruire.
-- `/lab/banca` in sola lettura: filtro mese e conto, entrate/uscite lorde di origine banca, saldo ricostruito dal motore `balance`, confronto del saldo dichiarato alla stessa data e provenienza visibile. Nascosti/giroconti conservati nella cassa; manuali e derivati esclusi. Nessuna conversione valutaria implicita.
+- Home `/economics` ricomposta secondo i sei moduli approvati; esperimenti precedenti mantenuti separatamente per il confronto. Gli altri nuovi moduli sono esplicitamente da costruire.
+- `/economics/banca` in sola lettura: filtro mese e conto, entrate/uscite lorde di origine banca, saldo ricostruito dal motore `balance`, confronto del saldo dichiarato alla stessa data e provenienza visibile. Nascosti/giroconti conservati nella cassa; manuali e derivati esclusi. Nessuna conversione valutaria implicita.
 - Loader server-only con gate esplicito prima del client di servizio, SELECT paginate con conteggio esatto e controllo delle duplicazioni di ID. Errori, valori mancanti o lettura incompleta non diventano totali zero. Nessuna garanzia di snapshot transazionale dichiarata.
 - Residuo riconciliato n/d: riferimenti diretti, quote e distinte non sono fusi arbitrariamente in una certificazione. Consolidato n/d fino a verifica del perimetro padre/sottoconti.
 - Gate nuovo `lib/lab-bank.check.ts`: fatti di cassa separati da dichiarazioni, nascosti/giroconti, data del saldo dichiarato, periodo futuro, apertura incoerente, mesi e fusi; regressione statica su gate e assenza di mutazioni/import di endpoint nei nuovi ingressi.
 
-Questa capacità è **in verifica**, non «promossa». Nessuna sezione Economics in uso è sostituita e nessuna nuova conferma/import è attivata. La prova visiva autenticata e dei permessi dei diversi ruoli resta aperta: il browser integrato non ha sessioni disponibili; la richiesta HTTP anonima a `/lab/banca` restituisce redirect 307 a `/login`.
+Questa capacità è **in verifica**, non «promossa». Nessuna sezione Economics in uso è sostituita e nessuna nuova conferma/import è attivata. La prova visiva autenticata e dei permessi dei diversi ruoli resta aperta: il browser integrato non ha sessioni disponibili; la richiesta HTTP anonima a `/economics/banca` restituisce redirect 307 a `/login`.
 
-**Riferimenti implementativi verificati:** sei ingressi in `app/(dashboard)/lab/page.tsx:6`; nuova pagina in `app/(dashboard)/lab/banca/page.tsx:11`; gate del loader in `lib/lab-bank-load.ts:24`, gate prima del client di servizio in `lib/lab-read.ts:13` e paginazione in `lib/lab-read.ts:19`; calcoli e raccordo in `lib/lab-bank.ts:37`. Alla prima consegna Banca: **129/129 gate passati con TZ Europe/Rome**, incluso il nuovo controllo; gate Banca passato anche con UTC e America/Los_Angeles. TypeScript senza errori; manifest e lockfile invariati. Verifiche documentali/token superate. Questi esiti non certificano copertura degli estratti, permessi autenticati o resa visiva.
+**Riferimenti implementativi verificati:** sei ingressi in `app/(dashboard)/economics/page.tsx:6`; nuova pagina in `app/(dashboard)/economics/banca/page.tsx:11`; gate del loader in `lib/lab-bank-load.ts:24`, gate prima del client di servizio in `lib/lab-read.ts:13` e paginazione in `lib/lab-read.ts:19`; calcoli e raccordo in `lib/lab-bank.ts:37`. Alla prima consegna Banca: **129/129 gate passati con TZ Europe/Rome**, incluso il nuovo controllo; gate Banca passato anche con UTC e America/Los_Angeles. TypeScript senza errori; manifest e lockfile invariati. Verifiche documentali/token superate. Questi esiti non certificano copertura degli estratti, permessi autenticati o resa visiva.
 
 **Prossima verifica necessaria:** estratti originali e perimetro dei due conti, lettura autenticata della nuova pagina e confronto ripetibile con la lettura attuale; poi registro documentale/quote condiviso di Banca e Fatturazione. Nessun saldo o certificazione verrà forzato per anticipare questa sequenza.
 
 ### Seconda capacità: Fatturazione in sola lettura
 
-**Avanzamento successivo autorizzato:** dopo il primo checkpoint applicativo l'utente conferma di procedere. La nuova `/lab/fatturazione` legge emesse e ricevute, mantiene ricerca e filtri su tutte le date e separa stato del registro e riscontro bancario. La precedente pagina, limitata alle emesse, è conservata in `/lab/fatturazione/precedente` per il confronto.
+**Avanzamento successivo autorizzato:** dopo il primo checkpoint applicativo l'utente conferma di procedere. La nuova `/economics/fatturazione` legge emesse e ricevute, mantiene ricerca e filtri su tutte le date e separa stato del registro e riscontro bancario. La precedente pagina, limitata alle emesse, è conservata in `/economics/fatturazione/precedente` per il confronto.
 
 **Fatti verificati sul repository:** il nuovo loader riusa il mapper `toInvoices` e i motori `invoiceStatus`, `isOpen`, `txCandidates`, senza cambiare le regole delle pagine in uso (`lib/lab-invoices-load.ts:12`, `lib/lab-invoices.ts:33`). La lettura paginata e protetta è condivisa con Banca in `lib/lab-read.ts:12`. Fattura e movimento si aprono reciprocamente sul contesto preciso. Note di credito/debito conservano i riferimenti e vengono risolte prima dei filtri; una nota di debito non annulla l'originale.
 
@@ -231,7 +231,7 @@ permessi non provocano reload automatici. Build di produzione, TypeScript e
 locale. Push `d759615`, versione verificata anche in produzione. La prova nel
 browser autenticato resta aperta e non viene sostituita dal controllo asset.
 
-**Terza capacità:** `/lab/accordi`, con gate esplicito nel server e nel loader,
+**Terza capacità:** `/economics/accordi`, con gate esplicito nel server e nel loader,
 cliente/progetto e patto unici, rate e link alle fatture dalle righe collegate.
 Importi mancanti n/d, importi noti a zero conservati; nessuna somma arbitraria
 dei canoni con il venduto a corpo. Fonte della copertura `coveredProjects`,
@@ -762,7 +762,7 @@ Il conteggio usa giorni di calendario e la data civile **Europe/Rome**, con prov
 
 **Scelta raccomandata:** usare la dicitura **«Leva IVA utilizzata — stima da saldo»**, con la spiegazione **«Quota della riserva IVA di cassa che il saldo osservato non copre»**. È una misura di copertura della liquidità, non la prova che una specifica spesa sia stata finanziata con IVA. Un saldo sufficiente non prova che tutti gli altri obblighi siano coperti; il rischio dopo stipendi/fornitori appartiene al Simulatore, non a un'altra sottrazione nascosta qui.
 
-La ricostruzione richiede una **base iniziale documentata** e il periodo di osservazione. Non si parte da zero perché l'archivio inizia in un dato mese o perché esiste un ultimo versamento. Il metodo deve mantenere i residui dei periodi precedenti, anche se un periodo successivo è stato regolato. Il Lab oggi parte dal trimestre successivo all'ultimo `paid_on` (`app/(dashboard)/lab/novembre/BancaMese.tsx:194`): è una prova iniziale utile, non sufficiente con buchi, parziali o compensazioni.
+La ricostruzione richiede una **base iniziale documentata** e il periodo di osservazione. Non si parte da zero perché l'archivio inizia in un dato mese o perché esiste un ultimo versamento. Il metodo deve mantenere i residui dei periodi precedenti, anche se un periodo successivo è stato regolato. Il Lab oggi parte dal trimestre successivo all'ultimo `paid_on` (`app/(dashboard)/economics/mese/BancaMese.tsx:194`): è una prova iniziale utile, non sufficiente con buchi, parziali o compensazioni.
 
 **Formula gestionale proposta nel caso ordinario, con fonti complete:**
 
@@ -1187,7 +1187,7 @@ Prima di un futuro rilascio con codice: `npx tsc --noEmit` e tutti i `lib/**/*.c
 | `/economics`, `/economics/prospetto` | Conto economico con periodo/tab equivalenti; previsioni nel Previsionale. Una vecchia misura senza equivalente non si reindirizza a un totale diverso senza spiegazione. |
 | `/economics/costi` | Patti di struttura nel contesto Accordi e lettura nel Maturato; Personale rimanda alla risorsa, subappalto al patto di progetto. Nessun editor di consuntivo ricreato per conservare il vecchio pulsante. |
 | `/economics/carica` | Accesso guidato all'acquisizione nel dominio pertinente, preservando la scelta del tipo di fonte; unica deduplicazione condivisa. |
-| `/lab/*` del modulo promosso | Riferimento al percorso operativo o confronto diagnostico ancora in sola lettura/super admin. Nessun comando mutante introdotto nel Lab. |
+| `/economics/*` del modulo promosso | Riferimento al percorso operativo o confronto diagnostico ancora in sola lettura/super admin. Nessun comando mutante introdotto nel Lab. |
 
 I redirect avvengono per capacità effettivamente adottata, non tutti insieme. Route server action, download/PDF, API, link da dashboard/board e collegamenti salvati vanno inventariati: un redirect della pagina non disattiva un endpoint scrivibile. I vecchi comandi delegano al servizio unico o vengono chiusi lato server; il solo nascondere i pulsanti non costituisce ritiro. La rimozione del codice legacy viene dopo assenza di chiamanti, compatibilità e ciclo osservato.
 
@@ -1387,7 +1387,7 @@ Correzione del perimetro: `/economics` monta il conto economico mensile `PlClien
 ### Permessi e provenienza comuni
 
 - **Fatto verificato — Economics:** il layout usa `hasEconomicsAccess`, con redirect alla dashboard (`app/(dashboard)/economics/layout.tsx:18`). Il gate delle azioni è `requireEconomicsAdmin`: identità verificata, lettura di `profiles.email/app_role`, decisione tramite `canSeeEconomics` (`lib/economics-guard.ts:32`). Nei file d'azione l'alias `requireAdmin` indicato sotto è questo gate, non un secondo controllo di ruolo.
-- **Fatto verificato — Lab:** layout con `hasLabAccess` (`app/(dashboard)/lab/layout.tsx:4`), fondato su `getViewer().isSuperAdmin`; `requireLabAdmin` controlla anche l'identità nelle eventuali azioni (`lib/lab-guard.ts:11`). Nelle pagine Lab inventariate non sono montate azioni di scrittura; non si attribuisce loro un gate Economics che non chiamano.
+- **Fatto verificato — Lab:** layout con `hasLabAccess` (`app/(dashboard)/economics/layout.tsx:4`), fondato su `getViewer().isSuperAdmin`; `requireLabAdmin` controlla anche l'identità nelle eventuali azioni (`lib/lab-guard.ts:11`). Nelle pagine Lab inventariate non sono montate azioni di scrittura; non si attribuisce loro un gate Economics che non chiamano.
 - **Fatto verificato — provenienza:** `lib/economics-source.ts:14` definisce soltanto origine MRR contratti/anagrafica, hint di periodo/stato pagamenti e link alla tab Economics. Non contiene un modello generale di evidenza per banca, IVA e compensi. I consumatori qui inventariati dichiarano prevalentemente la fonte con etichette locali. Condivisione di un motore non dimostra, da sola, provenienza visibile di ogni totale.
 - **Fatto verificato — cronologia:** sulle tabelle loggate serve `createActorClient(userId)`; il solo `created_by` non dimostra l'attribuzione nel log (`docs/cronologia.md:15`). La presenza effettiva dei trigger in produzione resta da verificare. Il registro audit contiene checkpoint storici (`docs/audit-twobee-os.md:217`): non sono automaticamente problemi ancora aperti oggi.
 
@@ -1535,15 +1535,15 @@ Correzione del perimetro: `/economics` monta il conto economico mensile `PlClien
 
 ## Fase 0 — Schede del Laboratorio
 
-### `/lab` — Indice degli esperimenti
+### `/economics` — Indice degli esperimenti
 
-**Domanda:** quali nuove letture posso consultare? **Fonte:** elenco statico `SEZIONI`, nessuna tabella/vista/RPC o motore economico (`app/(dashboard)/lab/page.tsx:6`). **Numeri:** nessuno. **Scritture/azioni:** zero; gate del layout Lab. **Duplicazioni:** navigazione alle tre pagine, non calcoli. **Debito verificato:** l'indice descrive Fatturazione con «una sola azione per riga», ma la pagina dichiara che le azioni non ci sono (`lab/page.tsx:9`; `lab/fatturazione/page.tsx:93`). Banca è una voce senza URL, non una pagina esistente (`lab/page.tsx:10`). La frase «crea la voce» dell'indice non autorizza una futura scrittura economica.
+**Domanda:** quali nuove letture posso consultare? **Fonte:** elenco statico `SEZIONI`, nessuna tabella/vista/RPC o motore economico (`app/(dashboard)/economics/page.tsx:6`). **Numeri:** nessuno. **Scritture/azioni:** zero; gate del layout Lab. **Duplicazioni:** navigazione alle tre pagine, non calcoli. **Debito verificato:** l'indice descrive Fatturazione con «una sola azione per riga», ma la pagina dichiara che le azioni non ci sono (`lab/page.tsx:9`; `lab/fatturazione/page.tsx:93`). Banca è una voce senza URL, non una pagina esistente (`lab/page.tsx:10`). La frase «crea la voce» dell'indice non autorizza una futura scrittura economica.
 
-### `/lab/novembre` — Mese letto dalla banca
+### `/economics/mese` — Mese letto dalla banca
 
 **Domanda:** cosa è passato davvero dal conto, quanta IVA lo spiega e quali compensi copre l'incassato?
 
-**Fonti verificate:** `bank_transactions`, `bank_tx_lines`, `invoices`, `pl_revenue_lines`, `pl_cost_lines`, `bank_accounts`, `vat_settlements`, `pl_months`, `pl_config`, `pl_partners`, `clients`, `revenue_streams`, `revenue_stream_projects`; solo letture dirette, nessuna RPC/vista (`app/(dashboard)/lab/novembre/BancaMese.tsx:62`). Rilegge le righe della competenza precedente per i compensi (`:216`). Non interroga direttamente cedolini/fatture HR: li riconosce tramite gli identificativi sul movimento (`:120`).
+**Fonti verificate:** `bank_transactions`, `bank_tx_lines`, `invoices`, `pl_revenue_lines`, `pl_cost_lines`, `bank_accounts`, `vat_settlements`, `pl_months`, `pl_config`, `pl_partners`, `clients`, `revenue_streams`, `revenue_stream_projects`; solo letture dirette, nessuna RPC/vista (`app/(dashboard)/economics/mese/BancaMese.tsx:62`). Rilegge le righe della competenza precedente per i compensi (`:216`). Non interroga direttamente cedolini/fatture HR: li riconosce tramite gli identificativi sul movimento (`:120`).
 
 **Motori:** righe canoniche da `pl-rows`; `pl.computeMonth`, `payout-window`, `payout-report`; `mese-banca` per copertura/IVA/deduplica voci; `vat` per trimestre/scadenza; `bank.balance`/`matchCandidates` (`BancaMese.tsx:1`).
 
@@ -1557,11 +1557,11 @@ Correzione del perimetro: `/economics` monta il conto economico mensile `PlClien
 
 **Evidenza documentale, non query attuale:** ottobre aveva diciannove movimenti senza riga e due con proposta (`docs/lab.md:58`). Non quantifica lo scarto economico fra vecchio e nuovo.
 
-### `/lab/progetti` — Venduto e margine per progetto
+### `/economics/progetti` — Venduto e margine per progetto
 
 **Domanda:** cosa abbiamo venduto e affidato fuori per ogni progetto, e quali margini sono attribuibili?
 
-**Fonti verificate:** `revenue_streams`, `revenue_installments`, `revenue_stream_projects`, `cost_items` attivi con progetto, `clients`, `projects` non eliminati; nessuna RPC/vista (`app/(dashboard)/lab/progetti/page.tsx:16`). **Motori:** `revenue` per tipi/copertura, `subcontracts.projectDeal`, `money.eur2` (`:1`, `:47`).
+**Fonti verificate:** `revenue_streams`, `revenue_installments`, `revenue_stream_projects`, `cost_items` attivi con progetto, `clients`, `projects` non eliminati; nessuna RPC/vista (`app/(dashboard)/economics/progetti/page.tsx:16`). **Motori:** `revenue` per tipi/copertura, `subcontracts.projectDeal`, `money.eur2` (`:1`, `:47`).
 
 **Numeri e fonte dichiarata:** venduto una tantum/ricorrente, rate fatturate/incassate da flag `invoiced`/`paid`, affidato esterno, margine e percentuale, bozze e conteggi da quotare/negativi (`:53`, `:64`, `:127`). Dichiara IVA esclusa (`:79`), accordi condivisi e limite di attribuzione (`:97`), tempo del team escluso e nel costo del lavoro aziendale (`:141`). Nessun uso diretto di `economics-source`. **Scritture/azioni:** zero, filtri GET e link al progetto; gate Lab (`:85`).
 
@@ -1569,19 +1569,19 @@ Correzione del perimetro: `/economics` monta il conto economico mensile `PlClien
 
 **Debito verificato:** il documento promette margine n/d sui progetti con accordi condivisi (`docs/lab.md:13`), ma il rendering pone `nd = sharedWith.length > 0 && !d.quoted` (`lab/progetti/page.tsx:111`). Se un progetto ha sia un patto proprio quotato sia copertura condivisa, espone il margine del solo patto proprio (`:125`): **inferenza da verificare sui dati**, non attestazione di progetti reali in questa condizione. Gli importi dipendono da `cost_items` attivi, non da costi effettivi/bonifici, e i flag rata non certificano la banca. Errori delle query non vengono distinti da array vuoti (`:29`): completezza da verificare.
 
-### `/lab/fatturazione` — Crediti da inseguire
+### `/economics/fatturazione` — Crediti da inseguire
 
 **Domanda:** quali fatture emesse restano da incassare e c'è già un movimento candidato?
 
-**Fonti verificate:** sole `invoices` emesse con `INVOICE_COLUMNS`, `bank_transactions` con identificativo/data/importo/causale/controparte/`invoice_id`; nessuna RPC/vista (`app/(dashboard)/lab/fatturazione/page.tsx:20`). **Motori:** `invoices-load.toInvoices` con `withDueRule`/`withRectifications` (`lib/invoices-load.ts:15`), `invoiceStatus`, `isOpen`, `txCandidates`, `signedTotal`, `money` (`lab/fatturazione/page.tsx:1`).
+**Fonti verificate:** sole `invoices` emesse con `INVOICE_COLUMNS`, `bank_transactions` con identificativo/data/importo/causale/controparte/`invoice_id`; nessuna RPC/vista (`app/(dashboard)/economics/fatturazione/page.tsx:20`). **Motori:** `invoices-load.toInvoices` con `withDueRule`/`withRectifications` (`lib/invoices-load.ts:15`), `invoiceStatus`, `isOpen`, `txCandidates`, `signedTotal`, `money` (`lab/fatturazione/page.tsx:1`).
 
 **Numeri e fonte dichiarata:** totale lordo aperto, scaduto, conteggio senza data; fattura con numero/emissione/stato/perché e primo candidato con ragioni (`:32`, `:39`, `:44`, `:49`). Dichiara IVA inclusa, le stesse regole della Fatturazione in uso e assenza di azioni (`:76`, `:93`). Nessun uso diretto di `economics-source`.
 
 **Scritture/azioni:** zero; gate Lab. **Duplicazioni:** mapper e stati condivisi con Fatturazione in uso; somme aperto/scaduto e selezione UI sono locali (`:39`). **Debito verificato:** non copre debiti fornitori, importazione, archivio completo o azioni; mostra solo otto chiuse (`:36`). Il caricamento candidati non seleziona `source`, `hidden_reason` o giroconto (`:22`): **da verificare** se il candidato sia un movimento ammissibile, prima di interpretarlo come prova bancaria. `paidOn` nel mapper è il campo della fattura, non una ricostruzione di copertura integrale (`lib/invoices-load.ts:28`). Query fallite/letture troncate e confronto monetario con la sezione in uso: **da verificare**.
 
-### `/lab/banca` — Assente
+### `/economics/banca` — Assente
 
-**Fatto verificato:** nessuna pagina Banca nel Lab; solo voce statica senza collegamento (`app/(dashboard)/lab/page.tsx:10`; `docs/lab.md:18`). Domanda, fonti, numeri, scritture e gate specifici: non implementati. Nessuna funzionalità va inferita dall'etichetta dell'indice.
+**Fatto verificato:** nessuna pagina Banca nel Lab; solo voce statica senza collegamento (`app/(dashboard)/economics/page.tsx:10`; `docs/lab.md:18`). Domanda, fonti, numeri, scritture e gate specifici: non implementati. Nessuna funzionalità va inferita dall'etichetta dell'indice.
 
 ## Raccordi da portare al confronto della Fase 1
 
@@ -1784,7 +1784,7 @@ I gate indicati come **esistenti** sono file verificati nel repository, non cont
 
 ### 8. Ogni vista risponde a una domanda e porta direttamente all'azione utile
 
-**Perché — fatto verificato:** il Lab fatture mette stato, motivo e candidato sulla stessa riga (`app/(dashboard)/lab/fatturazione/page.tsx:43`); la tab cliente affianca accordi, RFM e altre analisi (`components/clients/tabs/ClientEconomicsTab.tsx:113`, `:139`). Il ritorno con mese/filtro è già un requisito di navigazione (`components/shared/BackLink.tsx:15`). **Ipotesi da provare:** una lettura principale con dettaglio progressivo riduce il lavoro mentale.
+**Perché — fatto verificato:** il Lab fatture mette stato, motivo e candidato sulla stessa riga (`app/(dashboard)/economics/fatturazione/page.tsx:43`); la tab cliente affianca accordi, RFM e altre analisi (`components/clients/tabs/ClientEconomicsTab.tsx:113`, `:139`). Il ritorno con mese/filtro è già un requisito di navigazione (`components/shared/BackLink.tsx:15`). **Ipotesi da provare:** una lettura principale con dettaglio progressivo riduce il lavoro mentale.
 
 **Raccomandazione:** mostrare prima risposta e cose da fare; aprire dal numero le componenti e la loro fonte. Cliente e progetto mantengono il contesto, con le stesse definizioni della società. Si modifica soltanto nella fonte ammessa e si torna al punto di partenza. Come default progettuale, massimo quattro indicatori principali per vista e una sola azione primaria per stato della riga; azioni secondarie e analisi avanzate si aprono a richiesta. Il limite riguarda la gerarchia visiva, non autorizza a nascondere arretrati, incertezze o avvisi necessari.
 
@@ -2161,7 +2161,7 @@ Tutte le azioni persistenti sotto riguardano un modulo **promosso**; nel Lab si 
 | `/economics/fiscale` | Obblighi e scadenze; Panoramica per impatto di cassa. | Precedenza modello/stima, riporto e componenti documentali; leva IVA non sostituisce debito. |
 | `/economics/carica` | Fonti e prove, azione comune «Carica». | Deduplicazione e quadratura distinte dalla conferma delle relazioni. |
 | Economics cliente/progetto e wizard | Viste contestuali di Accordi/Risultati/Movimenti; stesso workflow di accordo. | Copertura pluriprogetto, assenza di contratto e ritorno al contesto; gate economico su ogni ingresso. |
-| `/lab/*` | Ambiente di lettura e confronto dei nuovi moduli. | Sola lettura, solo super admin, nessuna promozione implicita. |
+| `/economics/*` | Ambiente di lettura e confronto dei nuovi moduli. | Sola lettura, solo super admin, nessuna promozione implicita. |
 
 Questa tabella assegna capacità; non decide redirect, eliminazioni, ordine dei rilasci o rollback, che appartengono alla Fase 4. La persistenza del vecchio percorso durante la convivenza non è un nuovo editor autorizzato nel modulo sostitutivo.
 

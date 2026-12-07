@@ -38,6 +38,11 @@ assert.equal(payment(lines, [head], [{ ...tax, kind: 'giroconto' }]).paid, null)
 assert.equal(payment(lines, [head], [{ ...tax, payslipId: 'salary' }]).paid, null, 'Cedolino concorrente non certifica un F24')
 assert.equal(payment(lines, [head], [{ ...tax, date: '2026-11-15' }]).paid, null)
 assert.equal(payment(lines, [head], [tax], [{ ...allocations[0], amount: 500 }]).paid, null, 'Non ripartire un F24 pagato in parte')
+const coi: Record<string, unknown> & typeof head = { ...head, paid_via: 'crediti', paid_on: '2026-08-20' }
+assert.equal(payment(lines, [coi], [], []).paid, 1000, 'F24 pagato con i crediti: l\'IVA è versata senza movimento in banca')
+assert.equal(payment(lines, [coi], [], []).completedOn, '2026-08-20')
+assert.match(payment(lines, [coi], [], []).why, /crediti d’imposta/)
+assert.equal(payment(lines, [{ ...coi, paid_on: null } as typeof head], [], []).paid, null, 'Senza data di versamento non si certifica niente')
 assert.equal(payment([...lines, { id: 'c', doc_id: 'f', kind: 'credito', amount: 100 }], [{ ...head, total: 1000 }], [{ ...tax, amount: -1000 }], [{ ...allocations[0], amount: 1000 }]).paid, null, 'Credito non attribuito: non inventare versato IVA')
 const account = { id: 'a', currency: 'EUR', parent_id: null } as LabBankAccount
 const tx = { id: 't', account_id: 'a', booked_on: '2026-10-15', amount: 122, source: 'banca', kind: 'incasso', invoice_id: 'i', hidden_reason: null, transfer_pair_id: null, revenue_line_id: null, cost_line_id: null, payslip_id: null, hr_invoice_id: null } as unknown as LabBankTx
@@ -57,7 +62,7 @@ assert.deepEqual(vatReserve(5000, 3000), { covered: 3000, used: 2000, after: -20
 assert.equal(vatReserve(5000, -1000).used, 5000)
 assert.equal(vatReserve(null, 5000).used, null)
 assert.deepEqual(vatReserve(-100, 500), { covered: 0, used: 0, after: 500 })
-for (const path of ['lib/lab-vat-load.ts', 'app/(dashboard)/lab/iva/page.tsx']) {
+for (const path of ['lib/lab-vat-load.ts', 'app/(dashboard)/economics/(lab)/iva/page.tsx']) {
   const source = readFileSync(path, 'utf8')
   assert.match(source, /await requireLabAdmin\(\)/)
   assert.doesNotMatch(source, /\.\s*(insert|update|upsert|delete|rpc)\s*\(/)

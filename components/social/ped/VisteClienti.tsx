@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { assegnaClienti } from '@/app/actions/social-ped'
@@ -21,15 +22,17 @@ function Assegnazioni({ dati, nav }: Props) {
   const [conferma, setConferma] = useState(false)
   const [inCorso, start] = useTransition()
   const router = useRouter()
+  // §516 — qui stanno solo i clienti con un progetto Social attivo
+  const attivi = dati.clienti.filter(c => c.brand.some(b => b.stato === 'active'))
   const conta = new Map<string, { clienti: number; brand: number }>()
-  for (const c of dati.clienti) {
+  for (const c of attivi) {
     const k = c.smm ?? ''
     const x = conta.get(k) ?? { clienti: 0, brand: 0 }
     conta.set(k, { clienti: x.clienti + 1, brand: x.brand + c.brand.length })
   }
-  const cambi = dati.clienti.filter(c => scelte[c.id] !== undefined && scelte[c.id] !== (c.smm ?? ''))
+  const cambi = attivi.filter(c => scelte[c.id] !== undefined && scelte[c.id] !== (c.smm ?? ''))
   const scrive = !dati.capacita.sola_lettura
-  const tutti = dati.clienti.length > 0 && selezione.length === dati.clienti.length
+  const tutti = attivi.length > 0 && selezione.length === attivi.length
   const assegnaSelezionati = (persona: string) => {
     setScelte(s => ({ ...s, ...Object.fromEntries(selezione.map(id => [id, persona])) }))
     setSelezione([])
@@ -55,11 +58,11 @@ function Assegnazioni({ dati, nav }: Props) {
         ))}
       </div>
       <Pannello titolo="Il portafoglio del team">
-        {!dati.clienti.length && <Vuoto>Nessun cliente ha un progetto social.</Vuoto>}
-        {scrive && dati.clienti.length > 0 && (
+        {!attivi.length && <Vuoto>Nessun cliente ha un progetto social attivo.</Vuoto>}
+        {scrive && attivi.length > 0 && (
           <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-2">
             <label className="flex min-h-10 items-center gap-3 text-sm font-semibold">
-              <input type="checkbox" checked={tutti} onChange={() => setSelezione(tutti ? [] : dati.clienti.map(c => c.id))} className="h-4 w-4 accent-gold" />
+              <input type="checkbox" checked={tutti} onChange={() => setSelezione(tutti ? [] : attivi.map(c => c.id))} className="h-4 w-4 accent-gold" />
               {selezione.length ? `${selezione.length} selezionati` : 'Seleziona tutti'}
             </label>
             {selezione.length > 0 && (
@@ -73,7 +76,7 @@ function Assegnazioni({ dati, nav }: Props) {
           </div>
         )}
         <ul className="divide-y divide-border">
-          {dati.clienti.map(c => {
+          {attivi.map(c => {
             const scelto = scelte[c.id] ?? c.smm ?? ''
             const cambiato = scelto !== (c.smm ?? '')
             return (
@@ -138,7 +141,10 @@ function SchedaCliente({ dati, nav, cliente }: Props & { cliente: ClienteSocial 
   const consegna = puoConsegnare(dati.capacita, dati.io.id, cliente.smm)
   return (
     <div className="space-y-4">
-      <button type="button" onClick={() => nav.imposta({ scheda: '' })} className={collegamento}>← {dati.capacita.gestione ? 'Tutti i clienti' : 'I miei clienti'}</button>
+      <button type="button" onClick={() => nav.imposta({ scheda: '' })} className={collegamento}>← Tutti i clienti</button>
+      <div className="flex flex-wrap gap-2">
+        {cliente.brand.filter(b => b.stato === 'active').map(b => <Link key={b.id} href={`${nav.base}/progetti/${b.id}`} className={bottone}>Progetto · {b.nome}</Link>)}
+      </div>
       <Titolo occhiello="Scheda cliente" titolo={cliente.nome} spiega={`Responsabile social: ${nomeDi(dati, cliente.smm)}`}
         azione={consegna && <button type="button" onClick={() => nav.apri(cliente.id, nav.mese, true)} className={primario}>Carica PED</button>} />
       <Pannello titolo="Piani editoriali mensili">
@@ -171,25 +177,8 @@ function SchedaCliente({ dati, nav, cliente }: Props & { cliente: ClienteSocial 
   )
 }
 
+/* §516 — la vista è di admin e manager: le SMM non la vedono */
 export function Clienti({ dati, nav }: Props) {
   const scelto = dati.clienti.find(c => c.id === nav.scheda)
-  if (scelto) return <SchedaCliente dati={dati} nav={nav} cliente={scelto} />
-  if (dati.capacita.gestione) return <Assegnazioni dati={dati} nav={nav} />
-  return (
-    <div className="space-y-4">
-      <Titolo occhiello="Portafoglio assegnato" titolo="I miei clienti" spiega="Ogni scheda raccoglie brand, brief e PED del cliente." />
-      {!dati.clienti.length && <Pannello><Vuoto>Non hai ancora clienti assegnati. Un admin o un manager può assegnartene uno.</Vuoto></Pannello>}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {dati.clienti.map(c => (
-          <article key={c.id} className="space-y-3 rounded-2xl border border-border bg-surface p-4">
-            <Chip tono={c.interno ? 'neutro' : 'verde'}>{c.interno ? 'Spazio interno' : 'Cliente assegnato'}</Chip>
-            <h3 className="font-heading text-lg font-bold">{c.nome}</h3>
-            <p className="text-sm text-text-secondary">{c.brand.map(b => b.nome).join(' · ')}</p>
-            <p className="text-2xs text-text-tertiary">{c.brand.length} brand · {dati.ped.filter(p => p.client_id === c.id && !['approvato', 'approvato_cliente'].includes(p.status)).length} PED da completare</p>
-            <button type="button" onClick={() => nav.imposta({ scheda: c.id })} className={primario}>Apri il cliente</button>
-          </article>
-        ))}
-      </div>
-    </div>
-  )
+  return scelto ? <SchedaCliente dati={dati} nav={nav} cliente={scelto} /> : <Assegnazioni dati={dati} nav={nav} />
 }

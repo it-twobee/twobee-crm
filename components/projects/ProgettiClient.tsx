@@ -170,6 +170,8 @@ export function ProgettiClient({
   // ── Calendario milestone globale: una corsia per cliente, progetti in tendina ──
   const wsById = useMemo(() => new Map((workstreams ?? []).map(w => [w.id, w])), [workstreams])
   const [openClients, setOpenClients] = useState<Record<string, boolean>>({})
+  /* §518 — di base una corsia per progetto in corso; la vista per cliente resta a un tasto */
+  const [perProgetto, setPerProgetto] = useState(true)
   const msByProject = useMemo(() => {
     const m = new Map<string, Milestone[]>()
     ;(milestones ?? []).forEach(ms => {
@@ -266,6 +268,20 @@ export function ProgettiClient({
 
   const lanes: GanttLane[] = useMemo(() => {
     const out: GanttLane[] = []
+    if (perProgetto) {
+      groups.forEach((g, i) => g.projects.forEach(p => {
+        const pms = msVisibili.get(p.id) ?? []
+        const ptc = tcVisibili.get(p.id) ?? []
+        out.push({
+          id: p.id, name: p.name,
+          subtitle: `${g.name} · ${p.status === 'active' ? serviceLabel(p.service_type) : (STATUS_LABEL[p.status] ?? p.status)}`,
+          accent: ACCENTS[i % ACCENTS.length], depth: 0, href: `${basePath}/${p.id}`,
+          milestones: pms, taskInCalendario: ptc, badge: quietBadge(quietInfo([...pms, ...ptc])),
+          emptyLabel: 'nessuna milestone datata',
+        })
+      }))
+      return out
+    }
     groups.forEach((g, i) => {
       const open = !!openClients[g.id]
       out.push({
@@ -316,7 +332,7 @@ export function ProgettiClient({
       })
     })
     return out
-  }, [groups, openClients, msVisibili, tcVisibili]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [groups, openClients, perProgetto, msVisibili, tcVisibili]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const quietCount = useMemo(() => groups.filter(g => !g.projects.length || quietInfo(g.tutte).quiet).length, [groups])
   const msCount = useMemo(() => groups.reduce((n, g) => n + g.milestones.length, 0), [groups])
@@ -395,9 +411,9 @@ export function ProgettiClient({
 
       {/* Calendario milestone globale: una riga per cliente, progetti nella tendina */}
       <ProjectGantt
-        title="Calendario milestone · per cliente"
+        title={perProgetto ? 'Calendario milestone · per progetto' : 'Calendario milestone · per cliente'}
         lanes={lanes}
-        headerNote={<>· {groups.length} clienti · {msCount} milestone{tcCount > 0 && <> · {tcCount} task in calendario</>}{quietCount > 0 && <span className="text-warning font-semibold"> · {quietCount} fermi</span>}</>}
+        headerNote={<><button type="button" onClick={() => setPerProgetto(v => !v)} aria-pressed={perProgetto} className="mx-1 rounded-lg border border-border-interactive px-2 py-0.5 text-2xs font-semibold text-text-secondary hover:bg-surface-hover">{perProgetto ? 'Raggruppa per cliente' : 'Una corsia per progetto'}</button>· {perProgetto ? `${lanes.length} progetti` : `${groups.length} clienti`} · {msCount} milestone{tcCount > 0 && <> · {tcCount} task in calendario</>}{quietCount > 0 && <span className="text-warning font-semibold"> · {quietCount} fermi</span>}</>}
         headerHint={{
           title: 'Clienti nel calendario',
           detail: `Ogni cliente attivo ha una riga, anche senza progetti. I quadrati sono task messe nel calendario: restano dentro la loro milestone. «Fermi» sono quelli senza consegne da ${QUIET_DAYS} giorni e senza nulla in programma nei prossimi ${QUIET_DAYS}. Persi, sospesi, lead e società collegate non compaiono.`,

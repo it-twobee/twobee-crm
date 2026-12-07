@@ -47,7 +47,7 @@ export function toLabInvoices(rows: Record<string, unknown>[]): LabInvoice[] {
   return toInvoices(rows).map(invoice => {
     const row = meta.get(invoice.id)!
     return { ...invoice, currency: String(row.currency), withholding: numeric(row.withholding),
-      paymentReference: typeof row.notes === 'string' && row.notes.startsWith('Riferimento bancario PDF: ') ? row.notes.slice('Riferimento bancario PDF: '.length).trim() : undefined,
+      paymentReference: typeof row.notes === 'string' ? row.notes.match(/^Riferimento (?:bancario )?PDF:\s*(\S[^\n]*)$/m)?.[1]?.trim() || undefined : undefined,
       declaredPaidAmount: row.paid_amount == null ? null : numeric(row.paid_amount) }
   })
 }

@@ -7,8 +7,9 @@ import { ProjectDetailClient } from '@/components/projects/ProjectDetailClient'
 import { ProjectEconomics } from '@/components/projects/ProjectEconomics'
 import { ProjectPortalPanel } from '@/components/projects/ProjectPortalPanel'
 import { INTERNAL_COARSE_ROLES, canManageClientPortal } from '@/lib/permissions'
-import type { RevenueStream, Installment } from '@/lib/revenue'
+import { accordiDelProgetto, type RevenueStream, type Installment, type Coverage, type Shares } from '@/lib/revenue'
 import type { CostItem, CostActual } from '@/lib/costs'
+import { supplierCosts } from '@/lib/project-supplier-costs'
 import { monthKey } from '@/lib/pl'
 import type {
   Project, ProjectWorkstream, Milestone, Task, RecurringTaskTemplate,
@@ -43,8 +44,18 @@ export default async function ProjectDetailPage({ params, searchParams }: { para
   const memberIds = (members ?? []).map(m => m.profile_id)
 
   // Economics: solo admin, e degrada in silenzio se la 164/165 non è applicata
+  /* Un accordo condiviso (§188, §531) può avere questo progetto solo nel ponte: leggere
+     soltanto `project_id` lo faceva sparire dalla scheda di chi non è il «principale». */
+  const { data: mioPonte } = await supabase.from('revenue_stream_projects')
+    .select('stream_id').eq('project_id', params.projectId)
+  const sharedIds = (mioPonte ?? []).map((r: { stream_id: string }) => r.stream_id)
   const { data: streams, error: streamErr } = await supabase
-    .from('revenue_streams').select('*').eq('project_id', params.projectId).order('created_at')
+    .from('revenue_streams').select('*')
+    .or(sharedIds.length ? `project_id.eq.${params.projectId},id.in.(${sharedIds.join(',')})` : `project_id.eq.${params.projectId}`)
+    .order('created_at')
+  const { data: ponteAccordi } = sharedIds.length
+    ? await supabase.from('revenue_stream_projects').select('stream_id, project_id, share_pct').in('stream_id', sharedIds)
+    : { data: [] }
   const { data: installments } = streamErr || !(streams ?? []).length
     ? { data: [] }
     : await supabase.from('revenue_installments')
@@ -59,15 +70,16 @@ export default async function ProjectDetailPage({ params, searchParams }: { para
   // Se la 171/173 non è applicata le query danno errore e restano liste vuote:
   // la scheda economics funziona lo stesso, senza il blocco margine.
   const plMonth = monthKey(new Date())
-  const [{ data: costItems }, { data: plMonthRow }] = await Promise.all([
-    supabase.from('cost_items').select('*').eq('project_id', params.projectId).order('sort_order'),
-    supabase.from('pl_months').select('id').eq('month', plMonth).maybeSingle(),
+  const { data: costItems } = await supabase.from('cost_items').select('*').eq('project_id', params.projectId).order('sort_order')
+  // il consuntivo sono le fatture ricevute dei fornitori del progetto (§519): niente righe del vecchio conto economico
+  const [{ data: allSupplierItems }, { data: receivedRows }] = await Promise.all([
+    supabase.from('cost_items').select('id, project_id, supplier, is_active').not('project_id', 'is', null),
+    supabase.from('invoices').select('id, number, issued_on, counterparty_name, taxable, sign, paid_on, excluded_reason')
+      .eq('direction', 'ricevuta').gte('issued_on', plMonth).lt('issued_on', `${new Date(new Date(plMonth).setMonth(new Date(plMonth).getMonth() + 1)).toISOString().slice(0, 7)}-01`),
   ])
-  const { data: costActuals } = plMonthRow
-    ? await supabase.from('pl_cost_lines')
-        .select('id, center_id, cost_item_id, project_id, category, label, cost_type, budget, actual, paid')
-        .eq('month_id', plMonthRow.id).eq('project_id', params.projectId)
-    : { data: [] }
+  const { actuals: costActuals } = supplierCosts(params.projectId, plMonth,
+    ((receivedRows ?? []) as Record<string, unknown>[]).map(r => ({ id: String(r.id), number: String(r.number ?? ''), issuedOn: String(r.issued_on), counterparty: String(r.counterparty_name ?? ''), taxable: Number(r.taxable ?? 0), sign: r.sign === -1 ? -1 : 1, paidOn: (r.paid_on as string) ?? null, excluded: !!r.excluded_reason })),
+    (allSupplierItems ?? []) as { id: string; project_id: string | null; supplier: string | null; is_active: boolean }[])
 
   // gli altri lavori dello stesso cliente con la loro quotazione: un progetto
   // attivo che nessuno ha quotato non deve restare invisibile
@@ -77,13 +89,25 @@ export default async function ProjectDetailPage({ params, searchParams }: { para
         .eq('client_id', project.client_id).is('deleted_at', null)
         .neq('id', params.projectId).order('created_at', { ascending: false })
   const otherIds = (others ?? []).map((p: { id: string }) => p.id)
-  const { data: otherStreams } = otherIds.length
-    ? await supabase.from('revenue_streams')
-        .select('project_id, amount, billing, status').in('project_id', otherIds)
+  /* gli accordi del cliente per intero + il loro ponte: un fratello coperto solo da un accordo
+     condiviso non è «da quotare», e il suo valore è la sua quota, non l'importo intero */
+  const { data: clientStreams } = otherIds.length && project.client_id
+    ? await supabase.from('revenue_streams').select('*').eq('client_id', project.client_id)
     : { data: [] }
-  type S = { project_id: string | null; amount: number; billing: string; status: string }
+  const { data: clientBridge } = (clientStreams ?? []).length
+    ? await supabase.from('revenue_stream_projects').select('stream_id, project_id, share_pct')
+        .in('stream_id', (clientStreams ?? []).map((x: { id: string }) => x.id))
+    : { data: [] }
+  const sibCoverage: Coverage = new Map()
+  const sibShares: Shares = new Map()
+  for (const r of (clientBridge ?? []) as { stream_id: string; project_id: string; share_pct: number | string | null }[]) {
+    sibCoverage.set(r.stream_id, [...(sibCoverage.get(r.stream_id) ?? []), r.project_id])
+    const per = sibShares.get(r.stream_id) ?? new Map<string, number | null>()
+    per.set(r.project_id, r.share_pct === null ? null : Number(r.share_pct))
+    sibShares.set(r.stream_id, per)
+  }
   const siblings = (others ?? []).map((p: { id: string; name: string; status: string }) => {
-    const own = ((otherStreams ?? []) as S[]).filter(s => s.project_id === p.id)
+    const own = accordiDelProgetto((clientStreams ?? []) as RevenueStream[], p.id, sibCoverage, sibShares)
     return {
       id: p.id, name: p.name, status: p.status,
       contracts: own.length,
@@ -131,6 +155,7 @@ export default async function ProjectDetailPage({ params, searchParams }: { para
           projectEnd={project.target_end_date}
           streams={(streams ?? []) as RevenueStream[]}
           installments={(installments ?? []) as Installment[]}
+          copertura={(ponteAccordi ?? []) as { stream_id: string; project_id: string; share_pct: number | null }[]}
           services={(services ?? []) as never}
           profiles={(persone ?? []) as { id: string; full_name: string }[]}
           canEdit

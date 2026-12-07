@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { requireEconomicsAdmin as requireAdmin } from '@/lib/economics-guard'
 import type { TaxConfig } from '@/lib/tax'
 
-const PATH = '/economics/fiscale'
+const PATH = '/economics/risorse'
 
 
 export async function updateTaxConfig(patch: Partial<TaxConfig> & { note?: string | null }) {

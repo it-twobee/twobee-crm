@@ -9,24 +9,41 @@
  */
 import { isAdminRole, isSuperAdminRaw, canGovernProjects } from './permissions'
 
-export const PED_STATI = ['da_caricare', 'bozza', 'in_revisione', 'modifiche', 'approvato', 'cliente', 'approvato_cliente'] as const
+/* §516 — Brainstorming interno → Da consegnare → In verifica → Da revisionare →
+   Approvato. «Approvato» è l'ok interno: l'invio e l'ok del cliente sono due
+   registrazioni successive, dentro la stessa colonna. */
+export const PED_STATI = ['brainstorming', 'da_caricare', 'bozza', 'in_revisione', 'modifiche', 'approvato', 'cliente', 'approvato_cliente', 'pubblicato'] as const
 export type PedStato = typeof PED_STATI[number]
 export const PED_ETICHETTA: Record<PedStato, string> = {
-  da_caricare: 'Da caricare', bozza: 'Bozza salvata', in_revisione: 'In verifica', modifiche: 'Modifiche richieste',
-  approvato: 'Approvato TwoBee', cliente: 'Attesa cliente', approvato_cliente: 'Approvato cliente',
+  brainstorming: 'Brainstorming interno', da_caricare: 'Da consegnare', bozza: 'Da consegnare · bozza', in_revisione: 'In verifica', modifiche: 'Da revisionare',
+  approvato: 'Approvato', cliente: 'Approvato · attesa cliente', approvato_cliente: 'Approvato · dal cliente', pubblicato: 'Pubblicato',
 }
-export const PED_TONO: Record<PedStato, 'attesa' | 'rosso' | 'blu' | 'verde'> = {
-  da_caricare: 'attesa', bozza: 'attesa', in_revisione: 'blu', modifiche: 'rosso', approvato: 'verde', cliente: 'blu', approvato_cliente: 'verde',
+export const PED_TONO: Record<PedStato, 'attesa' | 'rosso' | 'blu' | 'verde' | 'neutro'> = {
+  brainstorming: 'neutro', da_caricare: 'attesa', bozza: 'attesa', in_revisione: 'blu', modifiche: 'rosso', approvato: 'verde', cliente: 'verde', approvato_cliente: 'verde', pubblicato: 'verde',
 }
-export const PED_GRUPPI: { chiave: string; etichetta: string; stati: readonly PedStato[] | null }[] = [
-  { chiave: 'tutti', etichetta: 'Tutti', stati: null },
+/** le cinque colonne del flusso, nell'ordine in cui un PED le attraversa */
+export const PED_FLUSSO: { chiave: string; etichetta: string; stati: readonly PedStato[] }[] = [
+  { chiave: 'brainstorming', etichetta: 'Brainstorming interno', stati: ['brainstorming'] },
   { chiave: 'consegnare', etichetta: 'Da consegnare', stati: ['da_caricare', 'bozza'] },
   { chiave: 'revisione', etichetta: 'In verifica', stati: ['in_revisione'] },
-  { chiave: 'aggiornare', etichetta: 'Da aggiornare', stati: ['modifiche'] },
-  { chiave: 'cliente', etichetta: 'Attesa cliente', stati: ['cliente'] },
-  { chiave: 'approvati', etichetta: 'Approvati', stati: ['approvato', 'approvato_cliente'] },
+  { chiave: 'aggiornare', etichetta: 'Da revisionare', stati: ['modifiche'] },
+  { chiave: 'approvati', etichetta: 'Approvato', stati: ['approvato', 'cliente', 'approvato_cliente', 'pubblicato'] },
+]
+export const PED_GRUPPI: { chiave: string; etichetta: string; stati: readonly PedStato[] | null }[] = [
+  { chiave: 'tutti', etichetta: 'Tutti', stati: null }, ...PED_FLUSSO,
 ]
 export const PED_DA_FARE: readonly PedStato[] = ['da_caricare', 'bozza', 'modifiche']
+
+export const STATI_FEEDBACK = ['aperto', 'in_carico', 'risolto', 'rigettato', 'chiuso'] as const
+export type StatoFeedback = typeof STATI_FEEDBACK[number]
+export const NOME_FEEDBACK: Record<StatoFeedback, string> = { aperto: 'Da prendere in carico', in_carico: 'Preso in carico', risolto: 'Risolto', rigettato: 'Rigettato · da decidere', chiuso: 'Chiuso' }
+export type Punto = { numero: string; titolo: string; testo: string }
+export function problemiPunti(punti: Punto[]): string | null {
+  if (!punti.length || punti.length > 50) return 'Scrivi da 1 a 50 punti da correggere'
+  if (punti.some(p => !p.testo.trim())) return 'Ogni punto ha bisogno della sua indicazione'
+  if (punti.some(p => p.testo.length > 2000 || p.numero.length > 40 || p.titolo.length > 200)) return 'Un punto è troppo lungo'
+  return null
+}
 
 export const PDF_MAX_BYTES = 25 * 1024 * 1024
 export const NOTE_MAX = 2000
@@ -82,34 +99,38 @@ export const giornoBreve = (g: string | null) => g
   : 'Da indicare'
 
 /** Le capacità di chi guarda. Nessun nome: ruolo canonico e assegnazione. */
-export type Capacita = { gestione: boolean; direzione: boolean; sola_lettura: boolean }
+/** `sperimentale`: ciò che si sta ancora provando, e vede solo il super admin */
+export type Capacita = { gestione: boolean; direzione: boolean; sola_lettura: boolean; sperimentale: boolean }
 export function capacitaDi(p: { role?: string | null; app_role?: string | null; email?: string | null }): Capacita {
   return {
     gestione: canGovernProjects(p),
     direzione: isSuperAdminRaw(p.email, p.app_role) || isAdminRole(p.app_role),
     sola_lettura: p.app_role === 'viewer',
+    sperimentale: isSuperAdminRaw(p.email, p.app_role),
   }
 }
 export const puoVedere = (c: Capacita, io: string, smm: string | null | undefined) => c.gestione || smm === io
 export const puoConsegnare = (c: Capacita, io: string, smm: string | null | undefined) => !c.sola_lettura && puoVedere(c, io, smm)
 
-export type Azione = 'invia' | 'modifiche' | 'approva' | 'invio_cliente' | 'approva_cliente'
+export type Azione = 'brainstorming' | 'invia' | 'modifiche' | 'approva' | 'invio_cliente' | 'approva_cliente' | 'pubblica'
 
 /** che cosa si può fare adesso su un PED, per chi guarda */
 export function azioniDisponibili(stato: PedStato, c: Capacita, assegnata: boolean): Azione[] {
   if (c.sola_lettura || stato === 'da_caricare') return []
+  if (stato === 'brainstorming') return c.gestione ? ['brainstorming'] : []
   const out: Azione[] = []
   if (stato === 'bozza' && (assegnata || c.gestione)) out.push('invia')
   if (!c.gestione) return out
   if (stato === 'in_revisione') out.push('approva')
   if (stato === 'approvato') out.push('invio_cliente')
   if (stato === 'cliente') out.push('approva_cliente')
-  if (stato !== 'modifiche') out.push('modifiche')
+  if (stato === 'approvato_cliente') out.push('pubblica')
+  if (stato !== 'modifiche' && stato !== 'pubblicato') out.push('modifiche')
   return out
 }
 
 export const CAMPI_BRIEF = [
-  ['obiettivo', 'Obiettivo'], ['pubblico', 'Pubblico'], ['messaggio', 'Messaggio'], ['prove', 'Prove'],
+  ['contesto', 'Contesto'], ['obiettivo', 'Obiettivo'], ['pubblico', 'Pubblico'], ['messaggio', 'Messaggio'], ['prove', 'Prove'],
   ['cta', 'Invito all’azione'], ['tono', 'Tono'], ['format', 'Format'],
 ] as const
 export type Brief = Partial<Record<typeof CAMPI_BRIEF[number][0], string>>

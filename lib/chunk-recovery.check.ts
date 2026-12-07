@@ -3,7 +3,7 @@ import { isChunkLoadError, recoverChunkOnce } from '@/lib/chunk-recovery'
 
 for (const error of [
   Object.assign(new Error('missing'), { name: 'ChunkLoadError' }),
-  new Error('Loading chunk 840 failed. (error: https://os.twobee.it/_next/static/chunks/app/(dashboard)/lab/fatturazione/page.js)'),
+  new Error('Loading chunk 840 failed. (error: https://os.twobee.it/_next/static/chunks/app/(dashboard)/economics/(lab)/fatturazione/page.js)'),
   new Error('Loading CSS chunk 11 failed.'),
   new Error('Failed to fetch dynamically imported module: https://example.test/module.js'),
   'Importing a module script failed.',

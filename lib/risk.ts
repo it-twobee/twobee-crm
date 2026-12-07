@@ -323,25 +323,13 @@ export type RiskRows = {
   /** tutti i contratti: il filtro sulle bozze lo fa il motore */
   streams: { id: string; client_id: string | null; status: string; end_date: string | null }[]
   installments: { stream_id: string; amount: unknown; paid: boolean; due_month: string }[]
-  /** righe di conto economico di **tutti** i mesi: il rischio guarda lo storico */
-  lines: { client_id: string | null; amount_net: unknown; paid: boolean; pl_months: { month: string } | null }[]
+  /** storico delle **fatture emesse** per cliente (mese di emissione, emesso netto e incassato): il rischio guarda lo storico */
+  history: Record<string, ClientMonth[]>
 }
 
 export function risksFor(rows: RiskRows, today = new Date().toISOString().slice(0, 10)): Record<string, RiskResult> {
   const n = (v: unknown) => Number(v ?? 0)
   const clientOfStream = new Map(rows.streams.map(s => [s.id, s.client_id]))
-
-  const history = new Map<string, Map<string, ClientMonth>>()
-  for (const l of rows.lines) {
-    const month = l.pl_months?.month
-    if (!l.client_id || !month) continue
-    const mine = history.get(l.client_id) ?? new Map<string, ClientMonth>()
-    const cur = mine.get(month) ?? { month, amount: 0, paid: 0 }
-    cur.amount += n(l.amount_net)
-    if (l.paid) cur.paid += n(l.amount_net)
-    mine.set(month, cur)
-    history.set(l.client_id, mine)
-  }
 
   const out: Record<string, RiskResult> = {}
   for (const c of rows.clients) {
@@ -351,8 +339,7 @@ export function risksFor(rows: RiskRows, today = new Date().toISOString().slice(
       client_label: c.client_label,
       is_internal: c.is_internal,
       paused_at: c.paused_at,
-      history: Array.from((history.get(c.id) ?? new Map()).values())
-        .sort((a, b) => a.month.localeCompare(b.month)),
+      history: (rows.history[c.id] ?? []).slice().sort((a, b) => a.month.localeCompare(b.month)),
       streams: rows.streams
         .filter(s => s.client_id === c.id && s.status !== 'bozza')
         .map(s => ({ status: s.status, end_date: s.end_date })),

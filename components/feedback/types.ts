@@ -1,5 +1,5 @@
 export type FeedbackKind = 'improvement' | 'new_section' | 'idea' | 'bug'
-export type FeedbackStatus = 'nuovo' | 'in_valutazione' | 'pianificato' | 'in_corso' | 'realizzato' | 'archiviato'
+export type FeedbackStatus = 'nuovo' | 'in_valutazione' | 'chiarimento' | 'pianificato' | 'in_corso' | 'da_verificare' | 'realizzato' | 'archiviato'
 
 export interface FeedbackSection { key: string; label: string }
 
@@ -22,6 +22,7 @@ export interface FeedbackItem {
   impact: 'bassa' | 'media' | 'alta'
   status: FeedbackStatus
   admin_note: string | null
+  task_id?: string | null
   vote_count: number
   created_at: string
   author: { full_name: string | null; avatar_url: string | null } | null
@@ -30,9 +31,11 @@ export interface FeedbackItem {
 
 export const STATUS_LABELS: Record<FeedbackStatus, string> = {
   nuovo: 'Nuovo',
-  in_valutazione: 'In valutazione',
+  in_valutazione: 'Preso in carico',
+  chiarimento: 'Serve un chiarimento',
   pianificato: 'Pianificato',
   in_corso: 'In corso',
+  da_verificare: 'Da verificare',
   realizzato: 'Realizzato',
   archiviato: 'Archiviato',
 }
@@ -40,6 +43,8 @@ export const STATUS_LABELS: Record<FeedbackStatus, string> = {
 export const STATUS_STYLE: Record<FeedbackStatus, string> = {
   nuovo: 'bg-info-dim text-info',
   in_valutazione: 'bg-warning-dim text-warning',
+  chiarimento: 'bg-error-dim text-error',
+  da_verificare: 'bg-accent-dim text-accent',
   pianificato: 'bg-accent-dim text-accent',
   in_corso: 'bg-gold-dim text-gold-text',
   realizzato: 'bg-success-dim text-success',

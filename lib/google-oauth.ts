@@ -1,7 +1,7 @@
 export const GOOGLE_OAUTH_COOKIE = 'twobee_google_oauth'
 
 export function googleReturnTo(value: string | null | undefined) {
-  return ['/commerciale', '/workspace/commerciale', '/calendario', '/workspace/calendario', '/impostazioni/profilo'].includes(value ?? '')
+  return ['/commerciale', '/workspace/commerciale', '/calendario', '/workspace/calendario', '/smm/calendario', '/vendite/calendario', '/impostazioni/profilo'].includes(value ?? '')
     ? value! : '/workspace/calendario'
 }
 

@@ -159,6 +159,14 @@ is('admin: /lavagna → /', rottaDaRegistrare('/lavagna'), '/')
 is('workspace: /workspace/lavagna → /workspace', rottaDaRegistrare('/workspace/lavagna'), '/workspace')
 is('le altre rotte restano', rottaDaRegistrare('/workspace/linkedin'), '/workspace/linkedin')
 is('una sezione che comincia per «lavagna» non è la lavagna', rottaDaRegistrare('/lavagnetta'), '/lavagnetta')
+is('solo Social: /smm/lavagna → /smm', rottaDaRegistrare('/smm/lavagna'), '/smm')
+
+console.log('\n— Ogni portale dello staff è misurato, e Social e Vendite non finiscono in Admin —')
+is('Social e Vendite hanno il loro conto', [portaleDi('/smm'), portaleDi('/smm/calendario'), portaleDi('/vendite/pipeline')], ['altro', 'altro', 'altro'])
+is('gli altri restano come prima', [portaleDi('/dashboard'), portaleDi('/workspace/x'), portaleDi('/portale'), portaleDi('/risorsa')], ['admin', 'workspace', 'portale', 'risorsa'])
+for (const layout of ['app/(dashboard)/layout.tsx', 'app/(workspace)/layout.tsx', 'app/(vendite)/vendite/layout.tsx', 'app/(smm)/smm/layout.tsx']) {
+  is(`${layout} monta il battito`, readFileSync(join(process.cwd(), layout), 'utf8').includes('<PresenceBeat />'), true)
+}
 
 console.log(fail ? `\n${fail} controlli falliti.` : '\nTutti i controlli passano.')
 process.exit(fail ? 1 : 0)

@@ -116,14 +116,12 @@ export function StepStruttura({
   return (
     <div>
       <StepHead title="L'albero del lavoro"
-        hint="Workstream → milestone → task. Le date qui finiscono dritte nel calendario milestone." />
+        hint="Milestone → task → subtask. Le date qui finiscono dritte nel calendario milestone." />
 
       <div className="flex items-center gap-2 flex-wrap mb-3 p-2.5 rounded-xl bg-surface-active">
-        <Stat icon={<FolderTree className="w-3.5 h-3.5 text-gold-text" />} n={counts.ws} label="workstream" />
-        <Stat icon={<Flag className="w-3.5 h-3.5 text-info" />} n={counts.ms} label="milestone" />
+                <Stat icon={<Flag className="w-3.5 h-3.5 text-info" />} n={counts.ms} label="milestone" />
         <Stat icon={<CheckSquare className="w-3.5 h-3.5 text-text-secondary" />} n={counts.tk} label="task" />
         {counts.rc > 0 && <Stat icon={<Repeat className="w-3.5 h-3.5 text-success" />} n={counts.rc} label="ricorrenti" />}
-        {counts.hours > 0 && <Stat icon={<Clock className="w-3.5 h-3.5 text-accent" />} n={counts.hours} label="ore stimate" />}
         <div className="ml-auto flex items-center gap-1.5">
           {canSpread && (
             <button type="button" onClick={() => setStructure(s => spreadDueDates(s, startDate, targetEnd))}
@@ -157,44 +155,42 @@ export function StepStruttura({
       )}
 
       {structure.length === 0 ? (
-        <Empty>Nessun workstream. Aggiungine uno qui sotto, o torna al passo Template.</Empty>
+        <Empty>Nessuna struttura: torna al passo del servizio e scegli da dove partire.</Empty>
       ) : (
         <div className="space-y-2.5">
           {structure.map(w => {
             const wsOff = !isConform(w.name, workstreamName(ctx, w.name))
             return (
               <div key={w.key} className="border border-border rounded-xl overflow-hidden bg-background/30">
-                <div className="flex items-center gap-2 p-2.5 bg-surface">
+                {/* §519 — il livello workstream non si mostra: il progetto ne ha una sola */}
+                <div className={`${structure.length === 1 ? 'hidden' : 'flex'} items-center gap-2 p-2.5 bg-surface`}>
                   <button type="button" onClick={() => updWs(w.key, x => ({ ...x, collapsed: !x.collapsed }))}
                     aria-label={w.collapsed ? 'Espandi' : 'Comprimi'} className="text-text-tertiary hover:text-text-primary shrink-0">
                     <ChevronDown className={`w-4 h-4 transition-transform ${w.collapsed ? '-rotate-90' : ''}`} />
                   </button>
                   <FolderTree className="w-4 h-4 text-gold-text shrink-0" />
                   <input value={w.name} onChange={e => updWs(w.key, x => ({ ...x, name: e.target.value }))}
-                    aria-label="Nome workstream"
+                    aria-label="Nome"
                     className="flex-1 min-w-0 bg-transparent text-sm font-semibold text-text-primary border-b border-transparent focus:border-border-interactive outline-none" />
                   {wsOff && <OffBadge onFix={() => updWs(w.key, x => ({ ...x, name: workstreamName(ctx, x.name) }))} />}
                   <VisToggle value={w.visibility} onChange={v => updWs(w.key, x => ({ ...x, visibility: v }))} />
                   <button type="button" onClick={() => setStructure(s => s.filter(x => x.key !== w.key))}
-                    aria-label="Elimina workstream" className="text-text-tertiary hover:text-error shrink-0">
+                    aria-label="Elimina" className="text-text-tertiary hover:text-error shrink-0">
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
-                {!w.collapsed && (
+                {(!w.collapsed || structure.length === 1) && (
                   <div className="p-2.5 space-y-2.5">
                     <div className="flex items-center gap-2 flex-wrap">
                       <div className="w-44">
-                        <Segmented ariaLabel="Tipo workstream" value={w.workstream_type}
+                        <Segmented ariaLabel="Tipo di progetto" value={w.workstream_type}
                           onChange={v => updWs(w.key, x => ({ ...x, workstream_type: v }))}
                           options={[{ value: 'project', label: 'Una tantum' }, { value: 'recurring', label: 'Continuativa' }]} />
                       </div>
                       <OwnerSelect team={team} value={w.owner_id} label="Responsabile"
                         onChange={v => updWs(w.key, x => ({ ...x, owner_id: v }))} />
-                      <input value={w.description ?? ''} placeholder="A cosa serve questo workstream"
-                        aria-label="Descrizione workstream"
-                        onChange={e => updWs(w.key, x => ({ ...x, description: e.target.value || null }))}
-                        className={`${inputCls} text-2xs flex-1 min-w-[180px]`} />
+
                     </div>
 
                     {/* §346 — **il responsabile sta sulla riga.** C'erano titolo e
@@ -276,20 +272,15 @@ export function StepStruttura({
                                 <input value={t.title} aria-label="Titolo task"
                                   onChange={e => updTask(w.key, m.key, t.key, x => ({ ...x, title: e.target.value }))}
                                   className="flex-1 min-w-0 bg-transparent text-sm text-text-primary border-b border-transparent focus:border-border-interactive outline-none" />
-                                {t.estimated_hours != null && (
-                                  <span className="flex items-center gap-0.5 text-2xs text-accent tabular shrink-0">
-                                    <Clock className="w-3 h-3" />{t.estimated_hours}h
-                                  </span>
-                                )}
                                 <input type="date" value={t.due_date ?? ''} aria-label="Scadenza task"
                                   onChange={e => updTask(w.key, m.key, t.key, x => ({ ...x, due_date: e.target.value || null, rel_days: null }))}
                                   className="text-2xs bg-background border border-border rounded-lg px-1.5 py-1 text-text-tertiary shrink-0" />
                                 <OwnerSelect team={team} value={t.assignee_id} label="Assegnatario" compact
                                   onChange={v => updTask(w.key, m.key, t.key, x => ({ ...x, assignee_id: v }))} />
                                 <DetailBtn open={!!open[t.key]} onClick={() => toggle(t.key)}
-                                  filled={t.estimated_hours != null}
-                                  label={`Stima e priorità di ${t.title}`}
-                                  titolo={t.estimated_hours != null ? 'Stima inserita' : 'Ore stimate e priorità'} />
+                                  filled={t.priority !== 'media'}
+                                  label={`Priorità di ${t.title}`}
+                                  titolo={t.priority !== 'media' ? 'Priorità impostata' : 'Priorità'} />
                                 <button type="button" onClick={() => updMs(w.key, m.key, x => ({ ...x, tasks: x.tasks.filter(y => y.key !== t.key) }))}
                                   aria-label="Elimina task" className="text-text-tertiary hover:text-error shrink-0"><Trash2 className="w-3 h-3" /></button>
                               </div>
@@ -301,7 +292,7 @@ export function StepStruttura({
                                   consegna giovedì)» — e chi la riceveva leggeva una riga di
                                   elenco lunga il doppio e comunque incompleta. Qui è una riga
                                   sola, facoltativa: se non serve resta vuota e non occupa
-                                  niente. Ore e priorità restano nei dettagli, che sono
+                                  niente. La priorità resta nei dettagli, che sono
                                   impostazioni, non contenuto. */}
                               <div className="flex items-center gap-2 pl-5">
                                 <AlignLeft className="w-3 h-3 text-text-tertiary shrink-0" aria-hidden="true" />
@@ -314,13 +305,6 @@ export function StepStruttura({
                               {open[t.key] && (
                                 <div className="rounded-lg bg-surface border border-border p-2 space-y-2">
                                   <div className="flex items-center gap-2 flex-wrap">
-                                    <label className="flex items-center gap-1.5">
-                                      <Clock className="w-3.5 h-3.5 text-text-tertiary shrink-0" />
-                                      <input type="number" min="0" step="0.5" value={t.estimated_hours ?? ''} placeholder="ore"
-                                        aria-label="Ore stimate"
-                                        onChange={e => updTask(w.key, m.key, t.key, x => ({ ...x, estimated_hours: e.target.value === '' ? null : Number(e.target.value) }))}
-                                        className="w-20 bg-background border border-border rounded-lg px-1.5 py-1 text-2xs text-text-primary" />
-                                    </label>
                                     <select value={t.priority} aria-label="Priorità task"
                                       onChange={e => updTask(w.key, m.key, t.key, x => ({ ...x, priority: e.target.value as Priority }))}
                                       className="bg-background border border-border rounded-lg px-1.5 py-1 text-2xs text-text-secondary">
@@ -360,27 +344,6 @@ export function StepStruttura({
         </div>
       )}
 
-      {/* §394 — «Workstream» apriva una corsia chiamata «Nuovo workstream», e
-          quel nome è arrivato fino in fondo più di una volta. Qui si sceglie
-          dalla stessa lista del passo «Cosa consegniamo», o si scrive. */}
-      {aggiungo ? (
-        <div className="mt-3 border border-border rounded-xl p-2.5 space-y-2.5 bg-surface">
-          <SearchInput value={wsQ} onChange={setWsQ} placeholder="Cerca a catalogo o scrivi un workstream nuovo…" autoFocus />
-          <WorkstreamPresets area={area} services={services} query={wsQ} canPersist
-            presenti={structure.map(w => bareWorkstream(w.name, ctx))} notaPresente="già nell'albero"
-            maxH="max-h-[30vh]"
-            onPick={pick => { addWs(pick.label); setWsQ(''); setAggiungo(false) }} />
-          <button type="button" onClick={() => { setWsQ(''); setAggiungo(false) }}
-            className="text-2xs font-semibold text-text-secondary hover:text-text-primary">
-            Annulla
-          </button>
-        </div>
-      ) : (
-        <button type="button" onClick={() => setAggiungo(true)}
-          className="mt-3 flex items-center gap-1.5 text-2xs font-semibold text-gold-text hover:opacity-80">
-          <Plus className="w-3.5 h-3.5" />Workstream
-        </button>
-      )}
     </div>
   )
 }

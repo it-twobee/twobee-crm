@@ -1,0 +1,57 @@
+import { opportunities, type OClient, type OStream, type OProject } from './opportunita'
+let fails = 0, n = 0
+const ok = (c: boolean, m: string) => { n++; if (!c) { fails++; console.error('FAIL', m) } }
+const today = '2026-12-06'
+const cl = (id: string, label = 'stabile', extra: Partial<OClient> = {}): OClient => ({ id, name: id.toUpperCase(), label, paused_at: null, ...extra })
+const st = (id: string, client: string, extra: Partial<OStream> = {}): OStream => ({ id, client_id: client, label: 'Canone', project_id: null, status: 'attivo', billing: 'recurring', amount: 1000, end_date: null, kind: 'growth', ...extra })
+const pj = (id: string, client: string, status = 'active'): OProject => ({ id, client_id: client, name: `P-${id}`, status })
+const run = (o: Partial<Parameters<typeof opportunities>[0]>) => opportunities({ clients: [], streams: [], projects: [], links: [], invoices12: {}, today, ...o })
+
+let r = run({ clients: [cl('a')], projects: [pj('p1', 'a')], streams: [] })
+ok(r.length === 1 && r[0].kind === 'da_quotare' && r[0].value === null, 'progetto attivo senza accordo')
+r = run({ clients: [cl('a')], projects: [pj('p1', 'a')], streams: [st('s1', 'a', { project_id: 'p1' })] })
+ok(!r.some(x => x.kind === 'da_quotare'), 'coperto da accordo: niente')
+r = run({ clients: [cl('a')], projects: [pj('p1', 'a')], streams: [st('s1', 'a')], links: [{ stream_id: 's1', project_id: 'p1' }] })
+ok(!r.some(x => x.kind === 'da_quotare'), 'coperto dal ponte: niente')
+r = run({ clients: [cl('a')], projects: [pj('p1', 'a', 'completed')] })
+ok(r.length === 0, 'progetto concluso: niente da quotare')
+
+r = run({ clients: [cl('a')], streams: [st('s1', 'a', { end_date: '2027-01-15' })] })
+ok(r.some(x => x.kind === 'rinnovo' && x.value === 12000), 'rinnovo entro 60 giorni, valore canone × 12')
+r = run({ clients: [cl('a')], streams: [st('s1', 'a', { end_date: '2027-06-30' })] })
+ok(!r.some(x => x.kind === 'rinnovo'), 'scadenza lontana: niente')
+r = run({ clients: [cl('a')], streams: [st('s1', 'a', { end_date: '2026-12-01', status: 'concluso' })] })
+ok(!r.some(x => x.kind === 'rinnovo'), 'un accordo concluso non si rinnova da qui')
+
+r = run({ clients: [cl('a', 'pending', { paused_at: '2026-10-01' })], streams: [st('s1', 'a', { status: 'sospeso', amount: 1800 })] })
+ok(r.length === 1 && r[0].kind === 'riattivare' && r[0].value === 21600 && !/giorni/.test(r[0].title), 'pending senza fatture: valore dall’ultimo canone, nessun conteggio inventato')
+r = run({ clients: [cl('a', 'pending', { paused_at: '2026-12-01' })], lastPayment: { a: '2026-11-10' } })
+ok(r.length === 1 && r[0].kind === 'riattivare' && /Ultimo pagamento 26 giorni fa/.test(r[0].title), 'pending: giorni dall’ultimo pagamento, non dalla pausa')
+r = run({ clients: [cl('a', 'pending')], lastPayment: { a: '2026-11-20' } })
+ok(r.length === 0, 'pending con fattura entro 20 giorni: niente')
+r = run({ clients: [cl('a')], openInvoices: { a: { oldest: '2026-11-10', count: 2, amount: 3000 } } })
+ok(r.length === 1 && r[0].kind === 'recupero_credito' && /da 26 giorni senza pagamento: recupero credito/.test(r[0].title) && r[0].value === 3000, 'stabile con fattura aperta oltre 20 giorni: recupero credito')
+r = run({ clients: [cl('a')], openInvoices: { a: { oldest: '2026-11-16', count: 1, amount: 1800 } } })
+ok(r.length === 0, 'fattura aperta da 20 giorni esatti: niente')
+r = run({ clients: [cl('a')], lastPayment: { a: '2026-09-01' } })
+ok(r.length === 0, 'stabile con tutto pagato: nessuna notifica, anche se l’ultimo pagamento è vecchio')
+r = run({ clients: [cl('a', 'pending')], openInvoices: { a: { oldest: '2026-10-01', count: 1, amount: 900 } }, lastPayment: { a: '2026-08-01' } })
+ok(r.length === 1 && r[0].kind === 'recupero_credito', 'pending con fattura aperta: recupero credito, non anche «riattivare»')
+r = run({ clients: [cl('a')] })
+ok(r.length === 0, 'stabile senza fatture: non si conta, non compare')
+r = run({ clients: [cl('a', 'pending')], invoices12: {} })
+ok(r.length === 1 && r[0].value === null, 'senza canone né fatturato: valore n/d, mai zero')
+
+r = run({ clients: [cl('a')], streams: [st('s1', 'a', { kind: 'growth' }), st('s2', 'a', { kind: 'growth' })] })
+ok(r.some(x => x.kind === 'cross_sell' && /Digital/.test(x.title)), 'solo growth: proponi digital')
+r = run({ clients: [cl('a')], streams: [st('s1', 'a', { kind: 'growth' }), st('s2', 'a', { kind: 'digital' })] })
+ok(!r.some(x => x.kind === 'cross_sell'), 'entrambe le aree: niente')
+
+r = run({ clients: [cl('a', 'lead'), cl('b', 'perso'), cl('c', 'stabile', { is_internal: true })], projects: [pj('p', 'a'), pj('q', 'b'), pj('r', 'c')] })
+ok(r.length === 0, 'lead, persi e interni non entrano')
+
+r = run({ clients: [cl('a'), cl('b', 'pending', { paused_at: '2026-11-01' })], projects: [pj('p1', 'a')], streams: [st('s9', 'b', { amount: 3000, status: 'concluso' })] })
+ok(r[0].kind === 'da_quotare' && r[1].kind === 'riattivare', 'il lavoro non pagato viene prima, poi per valore')
+ok(r.every(x => x.prompt.includes(x.client) && !/undefined|NaN/.test(x.why + x.title)), 'ogni voce ha prompt e testo puliti')
+console.log(fails ? `${fails} falliti` : `Tutti i controlli passano (${n})`)
+process.exit(fails ? 1 : 0)

@@ -1,8 +1,18 @@
-# Laboratorio (`/lab`, §474-§500)
+# Laboratorio (`/economics`, §474-§500)
+
+## Il Laboratorio è `/economics` — 5 dicembre 2026
+
+Il Laboratorio non vive più in `/lab`: le sue pagine sono sotto **`/economics`** (stessa guardia, `hasLabAccess` → solo super admin, nel gruppo di rotte `app/(dashboard)/economics/(lab)/`) e le sue API sotto **`/api/economics/…`** (prima `/api/lab/…`). `/lab` risponde 404. La pagina «Mese» (`/economics/mese`, prima `/lab/novembre`) non porta più il nome di un mese.
+
+Sono state **eliminate** le vecchie pagine che il Laboratorio sostituisce: conto economico (`/economics`), Banca, Fatturazione. Il conto economico è ora `/economics/conto-economico`. **Restano** fuori dal Laboratorio, con la guardia `canSeeEconomics` del layout `economics/`, le pagine che il Laboratorio non ha: Prospetto, Costi e budget, Personale, Fiscale & tasse, Carica documenti.
+
+La home `/economics` apre con il **riepilogo del mese** (`components/lab/LabMonthOverview.tsx`): una scheda per sezione — banca, fatture, conto economico, verifiche, accordi, IVA, risorse — con i numeri che la sezione stessa mostra e un link che la apre già su quel mese. Ogni scheda legge per conto suo; una fonte che manca dice «n/d», mai zero.
+
+I percorsi scritti nei controlli (`lib/lab-*.check.ts`) leggono i file delle pagine: dopo uno spostamento vanno aggiornati, altrimenti il gate cade con `ENOENT`.
 
 ## Esporta per il commercialista (§557) — 4 dicembre 2026
 
-Bottone in `/lab/raccordi` (`components/lab/LabRaccordiExport.tsx`): un menu con **anno intero, i quattro trimestri, date personalizzate** (dal/al, non nel futuro, al massimo cinque anni) o tutto l'archivio. Scarica `raccordi-twobee-2026-T3.xlsx` (GET `/api/lab/raccordi/export?periodo=anno|t1…t4|personalizzato&anno=&da=&al=`, stesso permesso del Lab, solo lettura; un periodo sbagliato risponde 400 con il motivo). Nel periodo: i **movimenti** con data contabile dentro, le **fatture** emesse dentro *o* con almeno un pagamento dentro (la colonna dei pagamenti li riporta tutti), le eccezioni di quelle e di quei movimenti; il Leggimi scrive il periodo. Quattro fogli: **Leggimi** (cosa c'è e cosa no), **Movimenti → documenti** (ogni movimento di banca con fatture, buste paga, F24 o compensi a cui è collegato; la parte senza documento è «Quota non attribuita»), **Fatture → pagamenti** (stato: raccordata, pagata fuori banca, annullata da nota di credito, da incassare/da pagare, importo zero; date dei pagamenti; canale SdI), **Eccezioni** (pagate fuori banca, annullate, escluse, movimenti nascosti, con il motivo).
+Bottone in `/economics/raccordi` (`components/lab/LabRaccordiExport.tsx`): un menu con **anno intero, i quattro trimestri, date personalizzate** (dal/al, non nel futuro, al massimo cinque anni) o tutto l'archivio. Scarica `raccordi-twobee-2026-T3.xlsx` (GET `/api/economics/raccordi/export?periodo=anno|t1…t4|personalizzato&anno=&da=&al=`, stesso permesso del Lab, solo lettura; un periodo sbagliato risponde 400 con il motivo). Nel periodo: i **movimenti** con data contabile dentro, le **fatture** emesse dentro *o* con almeno un pagamento dentro (la colonna dei pagamenti li riporta tutti), le eccezioni di quelle e di quei movimenti; il Leggimi scrive il periodo. Quattro fogli: **Leggimi** (cosa c'è e cosa no), **Movimenti → documenti** (ogni movimento di banca con fatture, buste paga, F24 o compensi a cui è collegato; la parte senza documento è «Quota non attribuita»), **Fatture → pagamenti** (stato: raccordata, pagata fuori banca, annullata da nota di credito, da incassare/da pagare, importo zero; date dei pagamenti; canale SdI), **Eccezioni** (pagate fuori banca, annullate, escluse, movimenti nascosti, con il motivo).
 
 Il registro vale solo con le testate `active`: un raccordo annullato non compare. Le fatture estere (Meta, OpenAI, Anthropic, Slack…) non passano dallo SdI e sono marcate così; per le altre ci sono nome file SdI, progressivo d'invio e codice destinatario dove li abbiamo. **L'«Identificativo SdI» numerico non sta nell'XML**: si legge dal portale Fatture e Corrispettivi. Non c'è il periodo di competenza né il costo del personale a persona. Il file contiene nomi e importi di persone.
 
@@ -12,11 +22,11 @@ Il file è un `.xlsx` scritto a mano con `yazl` (già dipendenza, `lib/xlsx-min.
 
 **Righe costo (migration 283).** Gli addebiti Meta di luglio-agosto hanno `cost_line_id` e quote su righe costo senza fattura propria. La 281 li rifiutava; la 283 li accetta nel raccordo documentale (`costLineOnlyMovement`, `lib/lab-matching.ts`, scritta anche nella RPC: le due devono dire la stessa cosa). Restano bloccati ricavi, compensi, F24, cedolini, fatture risorse e righe che puntano già a una fattura.
 
-**Lettura AI.** `/lab/fonti` non usa più `pdf-parse` sul server (in produzione la route rispondeva 500): il testo lo estrae il browser con pdfjs e la route lo invia al modello. Scansioni senza testo restano da compilare singolarmente.
+**Lettura AI.** `/economics/fonti` non usa più `pdf-parse` sul server (in produzione la route rispondeva 500): il testo lo estrae il browser con pdfjs e la route lo invia al modello. Scansioni senza testo restano da compilare singolarmente.
 
 ## Acquisizione AI e prestazioni occasionali — 19 novembre 2026
 
-Estensione del percorso esistente /lab/fonti: estrazione AI per PDF di layout diversi, oltre ai quattro lettori locali già presenti. L'utente sceglie «Estrai con AI»: il server legge l'originale privato, non un testo fornito dal browser, e propone campi con citazione. Nessuna scrittura dalla route di estrazione. Gate Lab ed Economics prima del documento e del provider; chiave AI solo server. I documenti sono dati non attendibili, senza strumenti o URL eseguibili dal modello. Campi senza citazione riscontrabile restano vuoti; citazione presente non significa interpretazione contabile certificata. L'utente controlla l'originale e conferma prima dell'acquisizione già esistente.
+Estensione del percorso esistente /economics/fonti: estrazione AI per PDF di layout diversi, oltre ai quattro lettori locali già presenti. L'utente sceglie «Estrai con AI»: il server legge l'originale privato, non un testo fornito dal browser, e propone campi con citazione. Nessuna scrittura dalla route di estrazione. Gate Lab ed Economics prima del documento e del provider; chiave AI solo server. I documenti sono dati non attendibili, senza strumenti o URL eseguibili dal modello. Campi senza citazione riscontrabile restano vuoti; citazione presente non significa interpretazione contabile certificata. L'utente controlla l'originale e conferma prima dell'acquisizione già esistente.
 
 Ricevute occasionali distinte tramite doc_type RICEVUTA_OCCASIONALE: codice fiscale prestatore, compenso/imponibile, IVA esplicita, ritenuta, bollo addebitato nel lordo, totale lordo e netto dovuto. Quadrature lordo = imponibile + IVA + bollo addebitato; netto = lordo − ritenuta. Nessuna percentuale fiscale presunta; bollo soltanto assolto non equivale a bollo addebitato. Numero/data/valuta mancanti richiedono verifica e non vengono inventati. Il documento non viene marcato SdI, né pagato; ritenuta acquisita non significa F24 versato. I raccordi con ritenute restano da verificare nei rispettivi workflow. Registrazione con attore e controlli duplicati del percorso esistente, estesi alle componenti fiscali e al codice fiscale; nessuna acquisizione reale eseguita durante il lavoro.
 
@@ -26,7 +36,7 @@ OCR opzionale per scansioni o PDF misti fino a tre pagine: rasterizzazione serve
 
 Verifiche: 150 gate passati con Europe/Rome, compresi casi sintetici di ricevuta, quadratura, citazioni inventate, cifra non nella citazione, data/valuta incoerenti, campi assenti e compatibilità col formato precedente. Una prova reale del provider su ricevuta sintetica ha estratto codice fiscale, lordo, ritenuta, bollo e netto con riscontri, HTTP 200. Nessun originale o dato di produzione inviato nei test. SELECT senza righe ha verificato che doc_type, counterparty_tax, withholding e stamp siano già disponibili, HTTP 200: nessuna migration. Secondo test reale con fattura sintetica inglese/reverse charge, emissione e scadenza distinte, HTTP 200 e output completo. Build finale passata; sette chunk HTTP 200, estrazione e originale anonimi 403, pagina anonima 307 verso login. Nessun browser integrato disponibile: prova autenticata del workflow ancora da eseguire.
 
-Riferimenti: lib/invoice-extraction.ts:9 (validazione evidenze), lib/archived-invoice.ts (quadratura e tipo), app/api/lab/invoice-archive/[id]/extract/route.ts (lettura protetta/AI), components/lab/LabInvoiceArchiveForm.tsx (citazioni e conferma), app/actions/lab-invoice-archive.ts:13 (acquisizione con attore). Documentazione provider consultata: [JSON](https://console.groq.com/docs/structured-outputs), [Vision/OCR](https://console.groq.com/docs/vision). JSON valido non garantisce correttezza semantica; validazione applicativa e verifica umana restano obbligatorie.
+Riferimenti: lib/invoice-extraction.ts:9 (validazione evidenze), lib/archived-invoice.ts (quadratura e tipo), app/api/economics/invoice-archive/[id]/extract/route.ts (lettura protetta/AI), components/lab/LabInvoiceArchiveForm.tsx (citazioni e conferma), app/actions/lab-invoice-archive.ts:13 (acquisizione con attore). Documentazione provider consultata: [JSON](https://console.groq.com/docs/structured-outputs), [Vision/OCR](https://console.groq.com/docs/vision). JSON valido non garantisce correttezza semantica; validazione applicativa e verifica umana restano obbligatorie.
 
 
 ## Controllo totale e coda raccordi — 17 novembre 2026
@@ -106,21 +116,21 @@ Nuovo mandato: collegare i dati dei moduli e rendere UI/UX responsive e più leg
 
 ## Previsionale / Simulatore parziale nel Lab — 14 novembre 2026
 
-Nuovo ingresso /lab/previsionale: accordi attuali, scenari growth/digital su profili reali, tre condizioni d'incasso, delta su società/soci e date. Sei mesi dal prossimo mese intero, dodici su scelta. Quantità e assunzioni non scrivono dati. La base resta incompleta: saldo assoluto, riserva e numero di clienti necessario alla sicurezza sono n/d, anche se un delta è positivo. Nessuna promozione.
+Nuovo ingresso /economics/previsionale: accordi attuali, scenari growth/digital su profili reali, tre condizioni d'incasso, delta su società/soci e date. Sei mesi dal prossimo mese intero, dodici su scelta. Quantità e assunzioni non scrivono dati. La base resta incompleta: saldo assoluto, riserva e numero di clienti necessario alla sicurezza sono n/d, anche se un delta è positivo. Nessuna promozione.
 
 TypeScript e 136 gate passati; nuovo gate anche UTC e America/Los_Angeles. Build finale e HTTP passati: sei chunk 200, base/scenario anonimi 307 verso login. Prova autenticata ancora aperta. Dossier e fonti nel [progetto Economics](progetto-moduli-economics.md), sezione «Previsionale / Simulatore parziale nel Lab». [Consegne Claude Code](passaggio-economics-claude.md) aggiornate; l'utente continua qui.
 
 
 ## Conto economico nel Laboratorio — 14 novembre 2026
 
-Nuovo ingresso /lab/conto-economico: Effettivo dai movimenti, Maturato dal registro con occorrenze mancanti, area dei tre soci e PDF binario della stessa fotografia. Sola lettura, super admin, nessuna promozione. I compensi completi di ottobre/novembre restano n/d: tre occorrenze ricavo e sei costo da raccordare, registri bancari concorrenti nello storico. Non sono somme pronte da bonificare.
+Nuovo ingresso /economics/conto-economico: Effettivo dai movimenti, Maturato dal registro con occorrenze mancanti, area dei tre soci e PDF binario della stessa fotografia. Sola lettura, super admin, nessuna promozione. I compensi completi di ottobre/novembre restano n/d: tre occorrenze ricavo e sei costo da raccordare, registri bancari concorrenti nello storico. Non sono somme pronte da bonificare.
 
 Dossier e riferimenti in [progetto Economics](progetto-moduli-economics.md), sezione «Conto economico nel Laboratorio». [Passaggio a Claude Code](passaggio-economics-claude.md) pronto per un altro terminale. TypeScript, 135 gate e build passati; sei chunk HTTP 200, pagine anonime 307 verso login e PDF anonimo 403/no-store. Prova autenticata ancora aperta.
 
 
 ## IVA nel Laboratorio — 14 novembre 2026
 
-Nuovo ingresso /lab/iva da Risorse & tasse: dovuto, riscontri del versamento, scadenza e giorni, IVA passata dai conti. Sola lettura, super admin; nessuna promozione o scrittura. Modello prima della stima esistente, fatture come confronto. Scaduti mantenuti; paid_on non certifica il versamento. F24 misti con compensazioni non sono ripartiti automaticamente.
+Nuovo ingresso /economics/iva da Risorse & tasse: dovuto, riscontri del versamento, scadenza e giorni, IVA passata dai conti. Sola lettura, super admin; nessuna promozione o scrittura. Modello prima della stima esistente, fatture come confronto. Scaduti mantenuti; paid_on non certifica il versamento. F24 misti con compensazioni non sono ripartiti automaticamente.
 
 Riserva e leva n/d finché base iniziale, detraibilità e consolidato non sono documentati. Controlli: TypeScript e 134 gate; IVA anche UTC e America/Los_Angeles. Build isolata passata; sei chunk HTTP 200 e accesso anonimo 307 verso login. Dossier, dati reali e limiti in [progetto Economics](progetto-moduli-economics.md), sezione «IVA nel Laboratorio». La prova visiva e la matrice dei ruoli autenticati restano aperte.
 
@@ -128,9 +138,9 @@ Riserva e leva n/d finché base iniziale, detraibilità e consolidato non sono d
 
 **Riscontri** (`lib/lab-resources-audit.ts`, pannello «Riscontri dei dati» in ogni vista e in IVA): ogni numero contro la fonte che lo spiega, con tre esiti — *torna*, *da vedere* (manca una fonte: n/d, non un errore), *non torna* (due fonti discordano, con lo scarto). Cedolini: netto = competenze − trattenute, originale collegato, contributi a carico azienda. F24: totale = somma delle righe, movimento in banca dello stesso importo e data, originale collegato, **ritenute dell'F24 = IRPEF dei cedolini del mese**, INPS ≥ contributi dei dipendenti, riepilogo del personale = modello (IVA esclusa), versamenti scaduti senza pagamento. Esterni: ogni fattura del professionista è nel riepilogo risorse e gli importi coincidono. IVA: modello = saldo dalle fatture, trimestre scaduto senza versamento.
 
-**Analytics** (`/lab/risorse?vista=analytics`, `lib/lab-resources-analytics.ts`): *Interni* (lordo, netto, IRPEF, contributi, TFR per persona e per mese), *Esterni* (fatture dei professionisti, ritenute, pagato in banca dai raccordi, residuo), *Tasse e versamenti* (F24 per mese di competenza: pagato / da pagare / non ancora fatto; per dipendente quanto trattenuto, versato, da versare), *13ª e 14ª* (erogata nei cedolini; maturata come **stima** RAL ÷ mensilità × mesi di rapporto). La quota INPS a carico azienda è **ricavata** (INPS dell'F24 − contributi dei dipendenti) e solo aggregata: per persona resta n/d finché lo studio paghe non consegna il prospetto del costo aziendale. IVA: tabella per trimestre (vendite, acquisti, saldo calcolato, versato con F24, scarto) in `/lab/iva`.
+**Analytics** (`/economics/risorse?vista=analytics`, `lib/lab-resources-analytics.ts`): *Interni* (lordo, netto, IRPEF, contributi, TFR per persona e per mese), *Esterni* (fatture dei professionisti, ritenute, pagato in banca dai raccordi, residuo), *Tasse e versamenti* (F24 per mese di competenza: pagato / da pagare / non ancora fatto; per dipendente quanto trattenuto, versato, da versare), *13ª e 14ª* (erogata nei cedolini; maturata come **stima** RAL ÷ mensilità × mesi di rapporto). La quota INPS a carico azienda è **ricavata** (INPS dell'F24 − contributi dei dipendenti) e solo aggregata: per persona resta n/d finché lo studio paghe non consegna il prospetto del costo aziendale. IVA: tabella per trimestre (vendite, acquisti, saldo calcolato, versato con F24, scarto) in `/economics/iva`.
 
-**Download**: dalla riga il singolo originale; da ogni vista «Scarica la selezione» (`/api/lab/risorse/archivio`): zip dei documenti con gli stessi filtri e ordine dell'indirizzo + `indice.xlsx` (anche i documenti senza file, col motivo), elenco in Excel, tabella in Excel (`tabella=interni|tasse|persone-tasse|tredicesime|esterni|riscontri|iva`). Limiti: 150 file, 120 MB. Tutte le tabelle sono ordinabili dall'intestazione e filtrabili.
+**Download**: dalla riga il singolo originale; da ogni vista «Scarica la selezione» (`/api/economics/risorse/archivio`): zip dei documenti con gli stessi filtri e ordine dell'indirizzo + `indice.xlsx` (anche i documenti senza file, col motivo), elenco in Excel, tabella in Excel (`tabella=interni|tasse|persone-tasse|tredicesime|esterni|riscontri|iva`). Limiti: 150 file, 120 MB. Tutte le tabelle sono ordinabili dall'intestazione e filtrabili.
 
 **Dati corretti sul test (4 dicembre)**: i riepiloghi delle fatture dei professionisti (`hr_invoices`) erano tre righe segnaposto: ora sono tredici, una per fattura canonica, con `invoice_id`, importi e stato pagato dai raccordi. Cedolini e F24 dal Downloads caricati e collegati (maggio–luglio, quattro F24); cinque cedolini classificati «altro» riportati a «cedolino» con persona e mese. **Rimasti aperti**: contributi a carico azienda per persona (serve il prospetto), scarto IVA T2 di 44 € fra modello e fatture (da chiarire col commercialista), IVA T3 scaduta il 16/11 senza versamento in banca, F24 di novembre non ancora consegnato.
 
@@ -138,7 +148,7 @@ Riserva e leva n/d finché base iniziale, detraibilità e consolidato non sono d
 
 ## Risorse & tasse nel Laboratorio — 14 novembre 2026
 
-Quarta capacità in verifica: /lab/risorse, super admin, sola lettura. Mese iniziale precedente a quello corrente; competenza e data bancaria separate, pagamento risorse atteso entro il 20 del mese successivo. Netto concordato attuale distinto da netto del cedolino, costo e quota bancaria. Un F24 aggregato non certifica gli oneri della singola persona. Professionisti collegati alle fatture ricevute canoniche, senza creare un secondo costo. Documenti privati scaricabili solo dopo il gate Lab, anche sulle API; profili disattivati esclusi.
+Quarta capacità in verifica: /economics/risorse, super admin, sola lettura. Mese iniziale precedente a quello corrente; competenza e data bancaria separate, pagamento risorse atteso entro il 20 del mese successivo. Netto concordato attuale distinto da netto del cedolino, costo e quota bancaria. Un F24 aggregato non certifica gli oneri della singola persona. Professionisti collegati alle fatture ricevute canoniche, senza creare un secondo costo. Documenti privati scaricabili solo dopo il gate Lab, anche sulle API; profili disattivati esclusi.
 
 Fatti verificati con SELECT di produzione il 14 novembre: cinque risorse, sette cedolini HR, nove PDF cedolino, sei collegamenti di distinta, tre fatture HR, tre F24 con undici componenti. Nove registrazioni di documenti personali risultano senza file collegato: la pagina lo dichiara e non offre download inesistenti. Parametri paghe 2026 non confermati: gli oneri che ne dipendono restano stimati. Letture separate, nessuna garanzia di snapshot. Mancanze e legami ambigui producono n/d. Nessuna migration o scrittura sui dati.
 
@@ -152,14 +162,14 @@ economiche nascono qui e leggono i dati veri. Dal mandato del 17 novembre i
 (vedi dossier in apertura); le altre capacità restano in sola lettura. Finché non
 vengono promosse, quelle in uso non cambiano.
 
-- **Mese** (`/lab/novembre`, §500): **solo banca**. Niente maturato, niente
+- **Mese** (`/economics/mese`, §500): **solo banca**. Niente maturato, niente
   spunte, niente piano dai contratti: entrato e uscito sono i movimenti del conto
   nel mese, uno per uno, ciascuno con la sua IVA e con ciò che lo spiega
   (fattura, riga di conto economico, personale, o «nessuna»). Sopra: la leva
   dell'IVA e i compensi dall'incassato.
-- **Progetti** (`/lab/progetti`): una riga per progetto da `projectDeal`. Un
+- **Progetti** (`/economics/progetti`): una riga per progetto da `projectDeal`. Un
   accordo che copre più progetti non si attribuisce a nessuno (§188): margine n/d.
-- **Accordi** (`/lab/accordi`): lettura di cliente/progetto, patto, calendario,
+- **Accordi** (`/economics/accordi`): lettura di cliente/progetto, patto, calendario,
   righe e riferimenti alle fatture. Conserva i conclusi e le loro rate; una
   bozza resta distinta da un accordo attivo con avvio futuro. Gli accordi
   condivisi compaiono una volta e non ricevono quote inventate per progetto.
@@ -175,15 +185,15 @@ vengono promosse, quelle in uso non cambiano.
   volta). Gate: `npx tsx lib/lab-deals-view.check.ts`. Non provato dal browser con login.
   Non certifica le spunte delle rate. Subappalti
   anche non attivi, senza dedurne uno stato di vita non presente nella fonte.
-- **Fatturazione** (`/lab/fatturazione`): nuova lettura emesse/ricevute in verifica,
+- **Fatturazione** (`/economics/fatturazione`): nuova lettura emesse/ricevute in verifica,
   con ricerca e filtri su registro, note e riscontri. Mantiene `isOpen`,
   `invoiceStatus`, `txCandidates` e il mapper `lib/invoices-load.ts` condivisi con
   la pagina in uso. Distingue data di pagamento nel registro e movimenti di
   origine banca; residuo certificato n/d finché quote/ritenute/rettifiche non
   sono provate. Proposte senza scritture, escluse le somme già impegnate e i
   movimenti non idonei; contese dichiarate. L'esperimento precedente è in
-  `/lab/fatturazione/precedente`.
-- **Banca** (`/lab/banca`): prima lettura del nuovo progetto Economics, **in verifica**.
+  `/economics/fatturazione/precedente`.
+- **Banca** (`/economics/banca`): prima lettura del nuovo progetto Economics, **in verifica**.
   Conti principali e sottoconti separati, movimenti lordi per mese, saldo ricostruito
   da `balance` e confronto con il saldo dichiarato alla sua data. Nascosti e
   giroconti restano nella cassa; manuali/derivati esclusi. Riferimenti diretti
@@ -193,7 +203,7 @@ vengono promosse, quelle in uso non cambiano.
 
 ## Avvio del progetto Economics — 14 novembre 2026
 
-Il progetto `docs/progetto-moduli-economics.md` è approvato. La home `/lab`
+Il progetto `docs/progetto-moduli-economics.md` è approvato. La home `/economics`
 presenta i sei moduli concordati, con Accordi, Banca, Fatturazione, Risorse & tasse e Conto economico in verifica;
 gli esperimenti precedenti restano consultabili a parte. Tutti i sei ingressi
 sono ora in verifica: la presenza del link non certifica promozione o fonti complete.
@@ -267,3 +277,37 @@ Su ottobre 2026: 19 movimenti senza riga, 2 con proposta — gli altri non hanno
 riga di costo a cui agganciarsi, e questo è il dato.
 
 Gate: `npx tsx lib/mese-banca.check.ts`.
+
+## Conto economico: P/L dalla sola banca — 5 dicembre 2026
+
+`/economics/conto-economico` non ha più il tab «Maturato». La pagina ha tre blocchi, tutti dalla banca:
+
+- **P/L effettivo** (`effectivePnl`, `lib/lab-pnl.ts`): entrate e uscite reali dei conti principali in euro, senza giroconti. I finanziamenti sono fuori dal netto; i bonifici con quota `payout_id` sono «compensi già pagati», non spesa. Le entrate si dividono per area (Growth, Digital, misto) solo se un'allocazione certa, la riga ricavo del movimento o la fattura le collega a una riga ricavo; altrimenti restano «da attribuire» e **non** entrano nei compensi. L'area non si indovina.
+- **P/L ipotetico** (`hypotheticalPnl`): media dei 6 mesi precedenti con movimenti. Un mese senza movimenti non conta, non vale zero.
+- **Compensi soci** sulle sole entrate effettive (`eligible` del motore, regole del piano invariate) e `partnerCap`: erogabile = min(compenso residuo, netto − già pagato − riserva). La riserva è il disavanzo di un mese medio (`−avgNet` se negativo). La riduzione è pro quota, uguale per tutti; ciò che si trattiene resta dovuto. Mai un compenso negativo, mai un netto dopo i compensi sotto zero partendo da un netto positivo. Gate: `lib/lab-pnl.check.ts`.
+
+Il dettaglio righe/prove del registro resta raggiungibile solo dai collegamenti con `riga=` o `documenti=mancanti` (fatturazione, verifiche, accordi), non come tab.
+
+## Compensi: sezione a parte, `/economics/compensi` — 5 dicembre 2026
+
+I compensi (fatture dei soci e provvigioni) hanno una pagina propria. Il mese scelto è quello **fatturato**: si eroga il 20 del mese dopo (`payoutDateFor`), con gli incassi entrati fino a quella data e gli arretrati della finestra precedente (`lib/payout-window.ts`, invariata). La spartizione che protegge la cassa (`partnerCap`) usa il netto del **mese di erogazione**: effettivo dai movimenti finora, o la media dei 6 mesi precedenti, dichiarata «stima», se in quel mese non c'è ancora nulla.
+
+Commerciale: del cliente in anagrafica o della riga del mese (vince la riga). Più commerciali si scrivono con «+», «,», «;», «/», «&» o «e» (`splitOwners`, `lib/pl.ts`): la provvigione si divide in parti uguali al centesimo, il resto al primo nominato. Senza commerciale la quota va in parti uguali ai tre soci. Chi è socio e commerciale è una persona sola (`mergePeople`). Gate: `lib/pl.check.ts`, `lib/lab-pnl.check.ts`.
+
+## Pagine eliminate: Prospetto, Costi e budget, Personale, Fiscale & tasse — 5 dicembre 2026
+
+Le quattro pagine sotto `/economics` (`prospetto`, `costi`, `personale`, `fiscale`) e i loro componenti non esistono più. Persone, F24 e tasse si leggono in **Risorse & tasse** (`/economics/risorse`), il risultato in **Conto economico**, i patti e gli esterni in **Accordi** e **Progetti**. Restano solo **Carica documenti** e le pagine del Laboratorio.
+
+- Gli accordi non puntano più alle pagine eliminate: i collegamenti dei costi esterni vanno a `/economics/progetti`, quelli di persone e F24 a `/economics/risorse`. I `revalidatePath` delle azioni sono stati spostati di conseguenza.
+- Dal piano costi il motore (`economicAccrual`) si aspetta solo le voci **di progetto** (esterni, `project_id`): i costi di struttura non generano più «occorrenze costo mancanti» né bloccano il calcolo dei compensi.
+- Le tabelle e le azioni dati (`cost_items`, `pl_cost_lines`, cedolini, F24) restano: sono la fonte dei subappalti del progetto e dei compensi. Cambia solo la porta d'ingresso.
+
+## Catena cliente → banca — 5 dicembre 2026
+
+`lib/client-chain.ts` (pura) e `lib/client-chain-load.ts` leggono la catena cliente → accordo → progetti → economics → fattura → banca. Due superfici: il pannello **«Catena del cliente»** in testa al tab Economics della scheda (`components/clients/ClientChainPanel.tsx`, solo super admin) e la pagina **`/economics/catena`** («Raccorda tutto» nell'elenco clienti), con la coda dei clienti da sistemare.
+
+- **Stati dell'accordo**: *concordato* (deciso a voce, nessuna fattura sulle righe già dovute) → *fatturato* → *confermato* (tutte le fatture dovute incassate, nessuna riga dovuta senza fattura). Le righe future non contano.
+- **Ritardo**: scadenza della fattura, o emissione + 15 giorni se manca (`dueFromIssue`). In ritardo = scaduta e non coperta dalla banca; i giorni sono quelli dalla scadenza. «Pagata» solo se la prova bancaria la copre.
+- **Movimenti del cliente**: quelli raccordati alle sue fatture, più quelli il cui testo riconduce a nome, ragione sociale o «Nomi in banca» (`clients.bank_aliases`, migration `XXX_clienti_nomi_banca`). Il riconoscimento chiede tutte le parole significative del nome.
+- **Automatico**: il raccordo degli univoci è quello di Banca (`certainReconciliationPairs`, `/api/economics/reconciliations/automatic`: importo intero, soggetto riconosciuto, nessuna alternativa), lanciabile dalla pagina catena. I raccordi movimento ↔ fattura stanno in `bank_invoice_reconciliation_items`, non in `payment_allocations`.
+- Gate: `lib/client-chain.check.ts`, `lib/lab-pnl.check.ts`.

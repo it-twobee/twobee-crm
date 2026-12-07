@@ -11,6 +11,7 @@ interface Props {
 
 export function AssistantLauncher({ surface, userName }: Props) {
   const [open, setOpen] = useState(false)
+  const [ask, setAsk] = useState<{ id: number; text: string } | null>(null)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -19,8 +20,14 @@ export function AssistantLauncher({ surface, userName }: Props) {
         setOpen((v) => !v)
       }
     }
+    // altre pagine (es. l'agente opportunità di /clienti) aprono il pannello con una domanda già scritta
+    const onAsk = (e: Event) => {
+      const text = (e as CustomEvent<{ message?: string }>).detail?.message
+      if (text) { setOpen(true); setAsk({ id: Date.now(), text }) }
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('assistant-ask', onAsk)
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('assistant-ask', onAsk) }
   }, [])
 
   return (
@@ -35,7 +42,7 @@ export function AssistantLauncher({ surface, userName }: Props) {
           <Sparkles className="w-4 h-4" aria-hidden="true" />
         </button>
       )}
-      <AssistantPanel open={open} onClose={() => setOpen(false)} surface={surface} userName={userName} />
+      <AssistantPanel open={open} onClose={() => setOpen(false)} surface={surface} userName={userName} ask={ask} />
     </>
   )
 }

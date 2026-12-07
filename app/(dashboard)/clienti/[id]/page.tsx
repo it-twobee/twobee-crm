@@ -3,16 +3,28 @@ import { getSessionProfile } from '@/lib/auth'
 import { notFound } from 'next/navigation'
 import { ClientPageClient } from '@/components/clients/ClientPageClient'
 import { ClientEconomicsTab } from '@/components/clients/tabs/ClientEconomicsTab'
+import ClientChainPanel from '@/components/clients/ClientChainPanel'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { loadChainSources, chainForClient, chainPaymentStatus } from '@/lib/client-chain-load'
+import { romeToday } from '@/lib/lab-bank'
+import ClientEconomicAlerts from '@/components/clients/ClientEconomicAlerts'
+import { hasLabAccess } from '@/lib/lab-guard'
+import { Suspense } from 'react'
 import { kindFromClientType, rowToPlConfig, type PlConfig } from '@/lib/pl'
 import { rfmRaw, type ClientInput, type ClientMonth } from '@/lib/client-economics'
+import { loadClientInvoiceHistory } from '@/lib/client-invoice-history'
 import { risksFor, type RiskResult, type RiskRows } from '@/lib/risk'
 import type { SubItem } from '@/lib/subcontracts'
 import { isAdminRole, isSuperAdminRaw } from '@/lib/permissions'
 import type { CostActual } from '@/lib/costs'
-import type { RevenueStream, Installment } from '@/lib/revenue'
+import { supplierCosts } from '@/lib/project-supplier-costs'
+import type { RevenueStream, Installment, Coverage } from '@/lib/revenue'
 import type { Client, ClientContact, ClientKpi, Profile, ClientStakeholder, ClientInteraction } from '@/lib/types/database'
 import { PROFILE_COLUMNS } from '@/lib/profile-columns'
 import { SOCIAL_SERVICE_TYPE } from '@/lib/social'
+import { INVOICE_COLUMNS, toInvoices } from '@/lib/invoices-load'
+import { riscontri, storicoDaFatture } from '@/lib/client-storico'
+import { grandezzeCliente } from '@/lib/client-grandezze'
 
 export const revalidate = 0
 
@@ -65,13 +77,23 @@ export default async function ClientePage({ params, searchParams }: Props) {
      i soci. Il gate vero è questo, e la pagina non monta nemmeno il componente. */
   const prof = currentProfile as { role?: string; app_role?: string; email?: string } | null
   const isAdmin = isAdminRole(prof?.app_role) || isSuperAdminRaw(prof?.email, prof?.app_role)
+  // stato pagamenti dalle fatture vere, per chi vede i conti: la colonna dell'anagrafica è una parola scritta dal cron
+  const labAccess = await hasLabAccess()
+  let paymentStatus: 'pagato' | 'in_attesa' | 'scaduto' | undefined
+  let chainSrc: Awaited<ReturnType<typeof loadChainSources>> | null = null
+  if (labAccess) {
+    const src = await loadChainSources(romeToday()).catch(() => null)
+    chainSrc = src
+    const chain = src && src.ok ? chainForClient(src, id) : null
+    paymentStatus = (chain && chainPaymentStatus(chain)) ?? undefined
+  }
   let economics: React.ReactNode = null
   // serve anche fuori dall'economics: l'intestazione dice da dove esce l'MRR
   let contractsCount: number | null = null
   // §176: il canone dell'intestazione è la somma dei contratti dei progetti,
   // non il residuo d'anagrafica — che non si scrive più da nessuna parte
   let mrrFromContracts: number | null = null
-  // §178: senza rate né righe di conto economico lo stato pagamenti non è
+  // §178: senza rate né fatture emesse lo stato pagamenti non è
   // deducibile — e un avviso di scaduto manderebbe a cercare una fattura
   // che nessuno ha emesso
   let hasBilling = false
@@ -119,17 +141,14 @@ export default async function ClientePage({ params, searchParams }: Props) {
       start_month: (i.start_month as string) ?? null,
       end_month: (i.end_month as string) ?? null,
     }))
-    /* Solo le righe **di questo mese**: senza il filtro il pannello del progetto
-       diceva «nel mese 650 €» leggendo una riga di agosto, e da lì sembrava che il
-       margine di luglio fosse già netto quando non lo era. */
-    const { data: monthRow } = await supabase.from('pl_months')
-      .select('id').eq('month', month).maybeSingle()
-    const { data: actualRows } = projectIds.length && monthRow
-      ? await supabase.from('pl_cost_lines')
-          .select('id, center_id, cost_item_id, project_id, category, label, cost_type, budget, actual, paid, vat_applied, vat_rate, note')
-          .in('project_id', projectIds).eq('month_id', (monthRow as { id: string }).id)
-      : { data: [] }
-    actuals = (actualRows ?? []) as unknown as CostActual[]
+    // consuntivo costi: n/d finché le fatture ricevute non si attribuiscono ai progetti (il vecchio conto economico non è più una fonte)
+    const [{ data: supplierItems }, { data: receivedRows }] = await Promise.all([
+      supabase.from('cost_items').select('id, project_id, supplier, is_active').not('project_id', 'is', null),
+      supabase.from('invoices').select('id, number, issued_on, counterparty_name, taxable, sign, paid_on, excluded_reason')
+        .eq('direction', 'ricevuta').gte('issued_on', month).lt('issued_on', `${new Date(new Date(month).setMonth(new Date(month).getMonth() + 1)).toISOString().slice(0, 7)}-01`),
+    ])
+    const received = ((receivedRows ?? []) as Record<string, unknown>[]).map(r => ({ id: String(r.id), number: String(r.number ?? ''), issuedOn: String(r.issued_on), counterparty: String(r.counterparty_name ?? ''), taxable: Number(r.taxable ?? 0), sign: (r.sign === -1 ? -1 : 1) as number, paidOn: (r.paid_on as string) ?? null, excluded: !!r.excluded_reason }))
+    actuals = projectIds.flatMap(pid => supplierCosts(pid, month, received, (supplierItems ?? []) as { id: string; project_id: string | null; supplier: string | null; is_active: boolean }[]).actuals)
 
     // §170: le bozze sono quotazioni, non contratti: non contano nell'etichetta
     if (!streamErr) {
@@ -142,33 +161,66 @@ export default async function ClientePage({ params, searchParams }: Props) {
     const ids = (streams ?? []).map((s: { id: string }) => s.id)
     // rate, storico del cliente e base RFM non dipendono l'una dall'altra:
     // in serie erano tre round-trip, qui è uno
-    const [{ data: inst }, { data: plRows }, { data: allPl }] = await Promise.all([
+    const [{ data: inst }, storicoFatture, { data: allFattureRows }, { data: fattureRows }, { data: copRows }] = await Promise.all([
       ids.length
         ? supabase.from('revenue_installments').select('*').in('stream_id', ids)
         : Promise.resolve({ data: [] }),
-      supabase.from('pl_revenue_lines')
-        // `client_id` serve a `risksFor`, che raggruppa lo storico per cliente
-        .select('client_id, amount_net, paid, pl_months!inner(month)').eq('client_id', id),
-      supabase.from('pl_revenue_lines')
-        .select('client_id, amount_net, paid, pl_months!inner(month)'),
+      // il rischio dallo stesso storico delle fatture della lista clienti: le due schermate dicono lo stesso numero
+      loadClientInvoiceHistory(new Date().toISOString().slice(0, 10)),
+      // base dei quintili RFM: le fatture emesse di tutti i clienti
+      supabase.from('invoices').select(INVOICE_COLUMNS).eq('direction', 'emessa').not('client_id', 'is', null),
+      // §519 — lo storico si legge dalle fatture emesse e dagli incassi in banca
+      supabase.from('invoices').select(INVOICE_COLUMNS).eq('client_id', id).eq('direction', 'emessa'),
+      // §531 — quali progetti copre un accordo e con che quota: il margine di ogni progetto parte da qui
+      ids.length ? supabase.from('revenue_stream_projects').select('stream_id, project_id, share_pct').in('stream_id', ids) : Promise.resolve({ data: [] }),
     ])
-
-    const byMonth = new Map<string, ClientMonth>()
-    for (const r of (plRows ?? []) as unknown as { amount_net: number; paid: boolean; pl_months: { month: string } }[]) {
-      const m = r.pl_months?.month
-      if (!m) continue
-      const cur = byMonth.get(m) ?? { month: m, amount: 0, paid: 0 }
-      cur.amount += Number(r.amount_net ?? 0)
-      if (r.paid) cur.paid += Number(r.amount_net ?? 0)
-      byMonth.set(m, cur)
-    }
-    const history = Array.from(byMonth.values()).sort((a, b) => a.month.localeCompare(b.month))
 
     const soldIds = new Set((streams ?? [])
       .filter((s: { status: string }) => s.status !== 'bozza')
       .map((s: { id: string }) => s.id))
-    hasBilling = (plRows ?? []).length > 0
+    const oggiIso = new Date().toISOString().slice(0, 10)
+    const fatture = toInvoices((fattureRows ?? []) as unknown as Record<string, unknown>[])
+    /* l'incasso è quello del raccordo in banca (la stessa prova della catena e della Fatturazione):
+       `paid_on` può restare vuoto su una fattura che il raccordo dà per incassata */
+    const incassoDi = new Map<string, string>()
+    const fuoriBanca = new Map<string, string>()
+    if (chainSrc && chainSrc.ok) for (const f of fatture) {
+      const p = chainSrc.proofs?.get(f.id)
+      if (!p) continue
+      if (p.state === 'coperta' && p.entries.length) incassoDi.set(f.id, p.entries.map(e => e.date).sort().at(-1)!)
+      else if (p.state === 'pagata_esterna') fuoriBanca.set(f.id, p.mark?.source || 'fonte esterna')
+      else if (p.state === 'importo_zero') incassoDi.set(f.id, f.issuedOn)
+    }
+    /* una fattura chiusa in banca o fuori banca (crediti d'imposta, compensazione) non è aperta, anche se `paid_on` è vuoto:
+       storico e riscontri leggono questa copia, le grandezze distinguono ancora «incassata» da «chiusa fuori banca» */
+    /* la data di una chiusura fuori banca è quella della cessione dei crediti, se registrata; altrimenti non la si inventa: mese di emissione */
+    const cessioneDi = new Map<string, string>()
+    if (fuoriBanca.size) {
+      const { data: ces } = await createAdminClient().from('tax_credit_invoices').select('invoice_id, tax_credits(assigned_on)').in('invoice_id', Array.from(fuoriBanca.keys()))
+      for (const r of (ces ?? []) as unknown as { invoice_id: string; tax_credits: { assigned_on: string } | { assigned_on: string }[] | null }[]) {
+        const c = Array.isArray(r.tax_credits) ? r.tax_credits[0] : r.tax_credits
+        if (c?.assigned_on) cessioneDi.set(r.invoice_id, c.assigned_on)
+      }
+    }
+    const fattureChiuse = fatture.map(f => f.paidOn ? f : incassoDi.has(f.id) ? { ...f, paidOn: incassoDi.get(f.id)! } : fuoriBanca.has(f.id) ? { ...f, paidOn: cessioneDi.get(f.id) ?? f.issuedOn } : f)
+    const mesiFatture = storicoDaFatture(fattureChiuse, oggiIso)
+    const history = mesiFatture
+    hasBilling = fatture.length > 0
       || (inst ?? []).some((i: { stream_id: string }) => soldIds.has(i.stream_id))
+    const storico = {
+      /* il fatturato è quello delle fatture emesse, mai del conto economico: quello è precedente
+         alla catena accordo → fattura → banca, e un mese dove non c'è fattura è vuoto, non «dal conto economico» */
+      fonte: 'fatture' as const,
+      mesi: mesiFatture,
+      riscontri: riscontri(fattureChiuse, [], oggiIso,
+        ((streams ?? []) as { billing: string; status: string; start_date: string | null; end_date: string | null; invoice_every?: number | null }[]),
+        ((inst ?? []) as { due_month: string; invoiced: boolean }[]).filter(r => !r.invoiced)),
+    }
+
+    /* §532 — contrattualizzato, fatturato e incassato: tre cose diverse, affiancate */
+    const copertura: Coverage = new Map()
+    for (const r of (copRows ?? []) as { stream_id: string; project_id: string }[]) copertura.set(r.stream_id, [...(copertura.get(r.stream_id) ?? []), r.project_id])
+    const grandezze = grandezzeCliente((streams ?? []) as RevenueStream[], (inst ?? []) as Installment[], fatture, oggiIso, copertura, incassoDi, fuoriBanca)
 
     const config: PlConfig = rowToPlConfig(cfg as Record<string, unknown> | null)
 
@@ -187,23 +239,24 @@ export default async function ClientePage({ params, searchParams }: Props) {
       clients: [client as RiskRows['clients'][number]],
       streams: (streams ?? []) as RiskRows['streams'],
       installments: (inst ?? []) as RiskRows['installments'],
-      lines: (plRows ?? []) as unknown as RiskRows['lines'],
+      history: storicoFatture.history,
     })[id]
 
     // RFM è relativo: serve la fotografia degli altri clienti per i quintili
-    const perClient = new Map<string, ClientMonth[]>()
-    for (const r of (allPl ?? []) as unknown as { client_id: string | null; amount_net: number; paid: boolean; pl_months: { month: string } }[]) {
-      if (!r.client_id || !r.pl_months?.month) continue
-      const arr = perClient.get(r.client_id) ?? []
-      const found = arr.find(x => x.month === r.pl_months.month)
-      if (found) { found.amount += Number(r.amount_net ?? 0); if (r.paid) found.paid += Number(r.amount_net ?? 0) }
-      else arr.push({ month: r.pl_months.month, amount: Number(r.amount_net ?? 0), paid: r.paid ? Number(r.amount_net ?? 0) : 0 })
-      perClient.set(r.client_id, arr)
+    const fatturePerCliente = new Map<string, Record<string, unknown>[]>()
+    for (const r of (allFattureRows ?? []) as unknown as Record<string, unknown>[]) {
+      const cid = r.client_id as string
+      fatturePerCliente.set(cid, [...(fatturePerCliente.get(cid) ?? []), r])
     }
+    const perClient = new Map<string, ClientMonth[]>()
+    for (const [cid, rows] of Array.from(fatturePerCliente.entries()))
+      perClient.set(cid, storicoDaFatture(toInvoices(rows), oggiIso))
     const base = Array.from(perClient.entries()).map(([cid, hist]) =>
       rfmRaw({ ...input, id: cid, history: hist, lastInteraction: null }))
 
     economics = streamErr ? null : (
+      <div className="space-y-4">
+      <Suspense fallback={<p className="rounded-2xl border border-border bg-surface p-4 text-2xs text-text-tertiary" aria-busy="true">Leggo la catena del cliente…</p>}><ClientChainPanel clientId={client.id} /></Suspense>
       <ClientEconomicsTab
         client={input} base={base} config={config}
         kind={kindFromClientType(client.client_type)}
@@ -214,14 +267,19 @@ export default async function ClientePage({ params, searchParams }: Props) {
         canEdit
         mrrStored={Number(client.mrr ?? 0)}
         mrrSource={client.mrr_source === 'contratti' ? 'contratti' : 'anagrafica'}
-        paymentStatus={String(client.payment_status ?? 'in_attesa')}
+        paymentStatus={paymentStatus ?? String(client.payment_status ?? 'in_attesa')}
         subItems={subItems}
         actuals={actuals}
         month={month}
+        storico={storico}
+        grandezze={grandezze}
+        copertura={(copRows ?? []) as { stream_id: string; project_id: string; share_pct: number | null }[]}
       />
+      </div>
     )
   }
 
+  const lab = !!economics && labAccess
   return (
     <ClientPageClient
       client={client as Client}
@@ -236,6 +294,8 @@ export default async function ClientePage({ params, searchParams }: Props) {
       hasSocial={(socialCount ?? 0) > 0}
       initialTab={tab ? parseInt(tab) : undefined}
       economics={economics}
+      paymentStatus={paymentStatus}
+      economicAlerts={lab ? <Suspense fallback={null}><ClientEconomicAlerts clientId={client.id} /></Suspense> : undefined}
       contractsCount={contractsCount}
       mrrFromContracts={mrrFromContracts}
       hasBilling={hasBilling}

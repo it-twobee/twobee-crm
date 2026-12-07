@@ -147,8 +147,7 @@ export async function createWorkstreamDaModello(input: {
     client_id: progetto.client_id, task_type: 'project',
     project_id: input.project_id, workstream_id: wsId, milestone_id: milestoneId,
     title: n.name, description: n.description,
-    priority: n.priority ?? 'media', estimated_hours: n.estimated_hours,
-    due_date: scadenza(n.relative_due_days), visibility: n.visibility,
+    priority: n.priority ?? 'media',     due_date: scadenza(n.relative_due_days), visibility: n.visibility,
     created_by: uid,
   })
   const aggiungiRicorrente = (n: ProjectTemplateNode, milestoneId: string | null) => ({
@@ -157,8 +156,7 @@ export async function createWorkstreamDaModello(input: {
     title: n.name, description: n.description,
     frequency: n.frequency ?? 'weekly', interval: 1,
     start_date: progetto.start_date || new Date().toISOString().slice(0, 10),
-    owner_id: responsabile, priority: n.priority ?? 'media',
-    estimated_hours: n.estimated_hours, visibility: n.visibility,
+    owner_id: responsabile, priority: n.priority ?? 'media', visibility: n.visibility,
     active: true, created_by: uid,
   })
 

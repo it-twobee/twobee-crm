@@ -9,11 +9,11 @@ const PRIORITIES = ['alta', 'media', 'bassa'] as const
 const TASK_TYPES = ['project', 'ad_hoc', 'cliente'] as const
 
 const TASK_SELECT =
-  'id, title, status, priority, due_date, estimated_hours, logged_hours, task_type, project_id, milestone_id, client_id, assignee_id'
+  'id, title, status, priority, due_date, logged_hours, task_type, project_id, milestone_id, client_id, assignee_id'
 
 interface TaskRow {
   id: string; title: string; status: string; priority: string
-  due_date: string | null; estimated_hours: number | null; logged_hours: number | null
+  due_date: string | null; logged_hours: number | null
   task_type: string; project_id: string | null; milestone_id: string | null
   client_id: string | null; assignee_id: string | null
 }
@@ -61,7 +61,6 @@ async function decorate(c: AssistantCtx, rows: TaskRow[]) {
       stato: t.status,
       priorita: t.priority,
       scadenza: t.due_date,
-      ore_stimate: t.estimated_hours,
       ore_registrate: t.logged_hours,
       tipo: t.task_type,
       progetto: p?.name ?? null,

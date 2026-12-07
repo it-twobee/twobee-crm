@@ -3,6 +3,7 @@ import { Inter, League_Spartan } from 'next/font/google'
 import { ThemeProvider } from '@/components/theme/ThemeProvider'
 import { ThemedToaster } from '@/components/theme/ThemedToaster'
 import { SCRIPT_TEMA } from '@/lib/tema'
+import { eTest } from '@/lib/ambiente'
 import { MemoriaPagine } from '@/components/shared/MemoriaPagine'
 import { RecuperoChunk } from '@/components/shared/RecuperoChunk'
 import './globals.css'
@@ -48,6 +49,11 @@ export default function RootLayout({
       <body className="bg-background antialiased">
         <ThemeProvider>
           <RecuperoChunk />
+          {eTest() && (
+            <div role="status" className="pointer-events-none fixed bottom-2 left-1/2 z-[100] -translate-x-1/2 rounded-full bg-error-dim px-4 py-1 text-xs font-bold uppercase tracking-wider text-error shadow-pop">
+              Ambiente di test
+            </div>
+          )}
           {children}
           <ThemedToaster />
           <MemoriaPagine />

@@ -2,7 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { INTERNAL_COARSE_ROLES, vedeTitoliColleghi } from '@/lib/permissions'
+import { INTERNAL_COARSE_ROLES, isSalesOnly, isSocialOnly, vedeTitoliColleghi } from '@/lib/permissions'
 import { normalize, blocchiAssenza, type RawLeave, type RawRequest } from '@/lib/leave-calendar'
 import { nonLavorativo } from '@/lib/calendario-lavorativo'
 import { ORARIO } from '@/lib/sales-agenda'
@@ -31,7 +31,7 @@ export async function leggiCalendario(dal: string, al: string, persone: string[]
   const { data: { user } } = await sb.auth.getUser()
   if (!user) throw new Error('Accesso richiesto')
   const { data: me } = await sb.from('profiles').select('role, app_role, email, is_active').eq('id', user.id).single()
-  if (!me || me.is_active === false || !(INTERNAL_COARSE_ROLES as readonly string[]).includes(me.role ?? '')) {
+  if (!me || me.is_active === false || !((INTERNAL_COARSE_ROLES as readonly string[]).includes(me.role ?? '') || isSocialOnly(me.app_role) || isSalesOnly(me.app_role))) {
     throw new Error('Il calendario è dello staff interno')
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dal) || !/^\d{4}-\d{2}-\d{2}$/.test(al) || al < dal) throw new Error('Intervallo non valido')
@@ -40,6 +40,8 @@ export async function leggiCalendario(dal: string, al: string, persone: string[]
   const colleghi = vedeTitoliColleghi(me.app_role, me.email)
   const chi = Array.from(new Set([user.id, ...persone.filter(p => uuid.test(p))])).filter(p => p === user.id || colleghi)
   const pre = base === '/workspace' ? '/workspace' : ''
+  // chi ha una sezione sola non ha una scheda di progetto: il link porta dove lavora
+  const casa = base === '/smm' ? '/smm?vista=lavori' : base === '/vendite' ? '/vendite' : null
 
   const admin = createAdminClient()
   const [richieste, registro, nomi, assegnate, primarie, membri, proprie] = await Promise.all([
@@ -84,7 +86,7 @@ export async function leggiCalendario(dal: string, al: string, persone: string[]
     if (viste.has(t.id) || !t.due_date) continue
     viste.add(t.id)
     out.push({ id: `t:${t.id}`, tipo: 'task', titolo: t.title, ...tuttoIlGiorno(t.due_date), tuttoIlGiorno: true,
-      profileId: user.id, link: `${pre}/${pre ? 'attivita' : 'le-mie-attivita'}` })
+      profileId: user.id, link: casa ?? `${pre}/${pre ? 'attivita' : 'le-mie-attivita'}` })
   }
 
   // ── le milestone: le mie, e quelle dei progetti di cui sono membro ────────
@@ -98,7 +100,7 @@ export async function leggiCalendario(dal: string, al: string, persone: string[]
     if (visteM.has(m.id) || !m.due_date || m.status === 'completata') continue
     visteM.add(m.id)
     out.push({ id: `m:${m.id}`, tipo: 'milestone', titolo: m.title, ...tuttoIlGiorno(m.due_date), tuttoIlGiorno: true,
-      profileId: null, dettaglio: m.projects?.name ?? null, link: `${pre}/progetti/${m.project_id}` })
+      profileId: null, dettaglio: m.projects?.name ?? null, link: casa ?? `${pre}/progetti/${m.project_id}` })
   }
 
   return out

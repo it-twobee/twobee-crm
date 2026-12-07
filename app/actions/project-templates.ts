@@ -109,7 +109,6 @@ export async function duplicateTemplate(id: string) {
         relative_due_days: n.relative_due_days,
         priority: n.priority,
         visibility: n.visibility,
-        estimated_hours: n.estimated_hours,
         sort_order: n.sort_order,
       })
       .select('id').single()
@@ -134,7 +133,6 @@ export async function createNode(input: {
   relative_due_days?: number | null
   priority?: Priority | null
   visibility?: Visibility
-  estimated_hours?: number | null
   sort_order?: number
 }) {
   await requireSuperAdmin()
@@ -153,7 +151,6 @@ export async function createNode(input: {
       relative_due_days: input.relative_due_days ?? null,
       priority: input.priority ?? null,
       visibility: input.visibility ?? 'internal',
-      estimated_hours: input.estimated_hours ?? null,
       sort_order: input.sort_order ?? 0,
     })
     .select().single()
@@ -167,7 +164,7 @@ export async function updateNode(
   updates: Partial<Pick<ProjectTemplateNode,
     'name' | 'description' | 'workstream_type' | 'milestone_type' | 'frequency' |
     'suggested_owner_role' | 'relative_due_days' | 'priority' | 'visibility' |
-    'estimated_hours' | 'sort_order'>>,
+    'sort_order'>>,
 ) {
   await requireSuperAdmin()
   const { error } = await createAdminClient().from('project_template_nodes').update(updates).eq('id', id)

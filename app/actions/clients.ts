@@ -64,6 +64,7 @@ export type NewClientContact = {
 export type NewClientInput = {
   display_name: string
   legal_name?: string | null
+  bank_aliases?: string[] | null
   client_type: ClientType
   client_label: ClientLabel
   is_internal: boolean
@@ -171,7 +172,7 @@ export async function createClientRecord(input: NewClientInput): Promise<Client>
 /** Colonne che l'anagrafica può toccare: il resto (risk_*, created_*, status) è calcolato. */
 const EDITABLE = [
   // §178: `client_type` non c'è più — lo derivano i progetti (trigger)
-  'display_name', 'legal_name', 'phone', 'website', 'client_label',
+  'display_name', 'legal_name', 'bank_aliases', 'phone', 'website', 'client_label',
   /* §326 — `is_internal` non è più qui: da solo lascia `internal_kind` vuoto e
      l'anagrafica finisce nell'area sbagliata (è successo con Elettra Group).
      L'area si cambia con `setClientSegment`, che scrive le due colonne insieme.

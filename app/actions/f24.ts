@@ -22,7 +22,7 @@ const SETUP = 'Manca la migration 215_f24_documents.sql: i modelli F24 non hanno
   + 'ancora un posto dove stare. Eseguila nel SQL Editor e questa sezione si accende da sé.'
 
 function rev() {
-  revalidatePath('/economics/fiscale')
+  revalidatePath('/economics/risorse')
   revalidatePath('/economics')
   revalidatePath('/economics/banca')
 }
@@ -33,6 +33,8 @@ export type F24Input = {
   total: number
   docRef?: string | null
   note?: string | null
+  /** come si è pagato: in banca (default) o con i crediti d'imposta */
+  paidVia?: 'banca' | 'crediti'
   lines: F24Line[]
 }
 
@@ -58,6 +60,8 @@ export async function saveF24(input: F24Input): Promise<{ id: string; iva: numbe
     due_date: input.dueDate, paid_on: input.paidOn ?? null,
     total: input.total, doc_ref: input.docRef ?? null, note: input.note ?? null,
     created_by: uid,
+    // la colonna nasce con la migration dei crediti: si scrive solo dove serve, così il caricamento normale non dipende da lei
+    ...(input.paidVia === 'crediti' ? { paid_via: 'crediti' } : {}),
   }).select('id').single()
   if (error) throw new Error(error.code === '42P01' ? SETUP : error.message)
   const docId = (head as { id: string }).id

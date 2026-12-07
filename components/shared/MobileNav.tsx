@@ -8,7 +8,8 @@ import { cn } from '@/lib/utils'
 import { usePermissions } from '@/lib/hooks/usePermissions'
 import { SUPER_ADMIN_EMAILS, isAdminRole } from '@/lib/permissions'
 import { Logo } from '@/components/shared/Logo'
-import { navSections, type NavItem } from '@/components/shared/nav-config'
+import { SoloTu } from '@/components/shared/SoloTu'
+import { navSections, voceDelAmbiente, type NavItem } from '@/components/shared/nav-config'
 
 export function MobileNav() {
   const pathname = usePathname()
@@ -25,7 +26,7 @@ export function MobileNav() {
   }, [open])
 
   const visible = (item: NavItem) =>
-    (!item.superAdminOnly || isSuperAdmin) && (!item.adminOnly || isAdmin)
+    voceDelAmbiente(item) && (!(item.superAdminOnly || item.sperimentale) || isSuperAdmin) && (!item.adminOnly || isAdmin)
 
   return (
     <>
@@ -73,6 +74,7 @@ export function MobileNav() {
                             )}>
                             <item.icon className={cn('w-5 h-5 shrink-0', active ? 'text-gold-text' : 'text-text-tertiary')} />
                             <span className="flex-1 truncate">{item.label}</span>
+                            {(item.sperimentale || item.superAdminOnly) && !isGod && <SoloTu className="h-4 w-4" />}
                             {isGod && <Crown className="w-3.5 h-3.5 text-gold-text shrink-0" />}
                           </Link>
                         )

@@ -1,10 +1,12 @@
 'use client'
 
+import { Segmented } from '@/components/shared/formkit'
 import { useState, useMemo, useEffect, useCallback, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { X, ChevronLeft, ChevronRight, Check, Loader2, Sparkles } from 'lucide-react'
 import { createProjectFromWizard, attachWizardEconomics, type WizardPayload } from '@/app/actions/create-project'
+import { accordiDelCliente, collegaProgettoAccordo, type AccordoDelCliente } from '@/app/actions/revenue'
 import { saveWizardTemplate } from '@/app/actions/wizard'
 import { apriPeriodi } from '@/app/actions/periodi'
 import { formaDelProgetto } from '@/lib/workstream-presets'
@@ -24,12 +26,12 @@ import { StepInfo, type InfoState } from './wizard/StepInfo'
 import { StepTeam } from './wizard/StepTeam'
 import { StepStruttura, applyNaming, offConventionCount, spreadDueDates } from './wizard/StepStruttura'
 import { StepConferma } from './wizard/StepConferma'
-import { StepEconomics, emptyEconomics, specOf, type EconomicsState } from './wizard/StepEconomics'
+import { StepEconomics, emptyEconomics, specOf, NEW_KEY, type EconomicsState } from './wizard/StepEconomics'
 import {
   STEPS, nk, countTree, recOwner, applyRelativeDates,
   newTask, newMilestone, newRecurring, newWorkstream,
   type Person, type ClientOpt, type ClientChoice, type WsPick, type CorsiaScelta,
-  type EventoScelto, type StepKey,
+  type EventoScelto, type StepKey, FASE_DI,
   type WWorkstream, type WMilestone, type WRecurring, type WTask,
 } from './wizard/types'
 
@@ -56,16 +58,41 @@ export function ProjectWizard({
   const [eco, setEco] = useState<EconomicsState>(() => emptyEconomics(new Date().toISOString().slice(0, 7)))
 
   const fixed = fixedClientId ? clients.find(c => c.id === fixedClientId) : undefined
-  const [step, setStep] = useState(fixed ? 1 : 0)
+  const [step, setStep] = useState(0)
   const [client, setClient] = useState<ClientChoice | null>(
     fixed ? { kind: 'client', id: fixed.id, name: fixed.name } : null,
   )
   // l'economics ha senso solo su un cliente vero, e solo dal portale admin
   const showEco = adminPortal && client?.kind === 'client'
-  const steps = useMemo(() => STEPS.filter(x => x.key !== 'economics' || showEco), [showEco])
+  /* ogni scelta porta alla domanda dopo: chi sceglie non deve cercarla scorrendo a mano */
+  const vaiA = useCallback((id: string) => {
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }, [])
+  const [accordi, setAccordi] = useState<AccordoDelCliente[] | null>(null)
+  const clientId = client?.kind === 'client' ? client.id : null
+  useEffect(() => {
+    setAccordi(null)
+    if (!showEco || !clientId) return
+    let vivo = true
+    accordiDelCliente(clientId).then(list => {
+      if (!vivo) return
+      setAccordi(list)
+      // un solo canone attivo: è quasi sempre l'accordo in cui il lavoro nuovo rientra
+      const canoni = list.filter(a => a.billing === 'recurring' && a.status === 'attivo')
+      if (canoni.length === 1) setEco(e => e.scelta === 'nuovo' && !e.label && !e.amount
+        ? { ...e, scelta: 'esistente', streamId: canoni[0].id, customShares: false, quote: {} } : e)
+    }).catch(() => vivo && setAccordi([]))
+    return () => { vivo = false }
+  }, [showEco, clientId])
+  const steps = STEPS
 
   const [area, setArea] = useState<ProjectArea | ''>('')
   const [picks, setPicks] = useState<WsPick[]>([])
+  const sceltaCliente = client ? (client.kind === 'client' ? client.id : 'interno') : ''
+  const havePick = picks.length > 0
+  useEffect(() => { if (sceltaCliente && !fixed) vaiA('wiz-area') }, [sceltaCliente, fixed, vaiA])
+  useEffect(() => { if (area) vaiA('wiz-servizio') }, [area, vaiA])
+  useEffect(() => { if (havePick) vaiA('wiz-partenza') }, [havePick, vaiA])
   /* §400 — le corsie scelte fra quelle del servizio, e se aprire i periodi
      appena il progetto esiste. Sono due cose diverse: le prime diventano righe
      dell'albero, i periodi no — li scrive il motore, con registro e scheletro. */
@@ -130,11 +157,11 @@ export function ProjectWizard({
     const asRecurring = (n: ProjectTemplateNode): WRecurring => ({
       ...newRecurring(n.name, n.visibility, null),
       frequency: n.frequency ?? 'weekly', owner_role: n.suggested_owner_role,
-      priority: n.priority ?? 'media', estimated_hours: n.estimated_hours, description: n.description,
+      priority: n.priority ?? 'media', description: n.description,
     })
     const asTask = (n: ProjectTemplateNode): WTask => ({
       ...newTask(n.name, n.visibility),
-      description: n.description, estimated_hours: n.estimated_hours,
+      description: n.description, 
       priority: n.priority ?? 'media', owner_role: n.suggested_owner_role,
       rel_days: n.relative_due_days,
     })
@@ -239,18 +266,18 @@ export function ProjectWizard({
 
   const offConvention = useMemo(() => offConventionCount(structure, ctx), [structure, ctx])
   const counts = useMemo(() => countTree(structure), [structure])
+  // la modalità si legge dalla struttura: è lì che vive il tipo (una tantum / continuativo)
+  const modo: 'project' | 'recurring' = structure[0]?.workstream_type ?? 'project'
 
   // ── navigazione ────────────────────────────────────────────────────────────
-  const minStep = fixed ? 1 : 0
+  const minStep = 0
   const valid = useCallback((s: number): boolean => {
     switch (steps[s]?.key) {
-      case 'cliente': return client !== null
-      case 'area': return !!area
-      case 'workstream': return picks.length > 0
-      case 'info': return !!info.name.trim()
+      case 'identita': return client !== null && !!area && picks.length > 0 && !!info.name.trim()
+      case 'modalita': return !(info.startDate && info.targetEnd && info.targetEnd < info.startDate)
       default: return true
     }
-  }, [steps, client, area, picks.length, info.name])
+  }, [steps, client, area, picks.length, info.name, info.startDate, info.targetEnd])
   const canNext = valid(step)
   const reachable = useCallback((s: number) => {
     for (let i = minStep; i < s; i++) if (!valid(i)) return false
@@ -265,7 +292,7 @@ export function ProjectWizard({
      nella Conferma puntava alla Struttura finché la Struttura era la settima:
      al primo riordino porta altrove, e senza dire niente. */
   const goToKey = useCallback((k: StepKey) => {
-    const i = steps.findIndex(x => x.key === k)
+    const i = steps.findIndex(x => x.key === FASE_DI[k])
     if (i >= 0) goTo(i)
   }, [steps, goTo])
 
@@ -331,7 +358,7 @@ export function ProjectWizard({
           due_date: m.due_date, visibility: m.visibility, sort_order: j * 10,
           tasks: m.tasks.map((t, k) => ({
             title: t.title, description: t.description, priority: t.priority,
-            estimated_hours: t.estimated_hours, assignee_id: t.assignee_id, due_date: t.due_date,
+             assignee_id: t.assignee_id, due_date: t.due_date,
             visibility: t.visibility, sort_order: k * 10,
           })),
         })),
@@ -341,7 +368,7 @@ export function ProjectWizard({
              Prima passava `r.owner_id` e basta, che dal template arriva sempre
              nullo: quindici regole nate di nessuno. */
           owner_id: recOwner(r, w, info.managerId || null),
-          priority: r.priority, visibility: r.visibility, estimated_hours: r.estimated_hours,
+          priority: r.priority, visibility: r.visibility, 
         })),
       })),
     }
@@ -370,7 +397,17 @@ export function ProjectWizard({
         /* L'accordo economico è una scrittura a parte: se fallisce resta il
            progetto, e la quotazione si rifà dalla sua scheda. Meglio un
            progetto senza numeri che nessun progetto. */
-        if (showEco && eco.enabled && eco.label.trim() && Number(eco.amount.replace(',', '.')) > 0) {
+        if (showEco && eco.scelta === 'esistente' && eco.streamId) {
+          try {
+            const custom = eco.customShares || (accordi?.find(a => a.id === eco.streamId)?.projects.some(p => p.percent !== null) ?? false)
+            await collegaProgettoAccordo(id, eco.streamId, custom
+              ? Object.entries(eco.quote).map(([k, v]) => ({ project_id: k === NEW_KEY ? id : k, percent: Number(v.replace(',', '.')) }))
+              : undefined)
+          } catch (e) {
+            toast.error(`Progetto creato, ma il collegamento all'accordo no: ${e instanceof Error ? e.message : 'errore'}`)
+          }
+        }
+        if (showEco && eco.scelta === 'nuovo' && eco.enabled && eco.label.trim() && Number(eco.amount.replace(',', '.')) > 0) {
           try {
             await attachWizardEconomics(id, {
               label: eco.label.trim(),
@@ -404,7 +441,7 @@ export function ProjectWizard({
                 workstream_type: w.workstream_type, visibility: w.visibility,
                 recurring: w.recurring.map(r => ({
                   name: r.title, description: r.description, frequency: r.frequency, priority: r.priority,
-                  visibility: r.visibility, estimated_hours: r.estimated_hours,
+                  visibility: r.visibility, 
                   suggested_owner_role: r.owner_role,
                 })),
                 milestones: w.milestones.map(m => ({
@@ -414,7 +451,7 @@ export function ProjectWizard({
                   relative_due_days: relDays(m.due_date, m.rel_days),
                   tasks: m.tasks.map(t => ({
                     name: bareTask(t.title), description: t.description, visibility: t.visibility,
-                    priority: t.priority, estimated_hours: t.estimated_hours,
+                    priority: t.priority, 
                     suggested_owner_role: t.owner_role,
                     relative_due_days: relDays(t.due_date, t.rel_days),
                   })),
@@ -502,49 +539,72 @@ export function ProjectWizard({
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 min-h-0">
-              {steps[step].key === 'cliente' && <StepCliente clients={clients} value={client} onChange={setClient} />}
-              {steps[step].key === 'area' && <StepArea value={area} onChange={a => {
-                setArea(a); setPicks([]); setCorsie([]); setEventi([]); setTemplateId(null); setStructureTouched(false)
-              }} counts={areaCounts} />}
-              {steps[step].key === 'workstream' && area && (
-                <StepWorkstream area={area} services={areaServices} templates={templates} nodes={nodes}
-                  picks={picks} setPicks={cambiaPicks}
-                  templateId={templateId} setTemplateId={scegliModello}
-                  corsie={corsie} setCorsie={cambiaCorsie} eventi={eventi} setEventi={cambiaEventi}
-                  periodi={periodiDaAprirsi} apriPeriodi={apriSubito} setApriPeriodi={setApriSubito}
-                  strutturaToccata={structureTouched} canPersist />
+              {steps[step].key === 'identita' && (
+                <div className="space-y-6">
+                  {!fixed && <StepCliente clients={clients} value={client} onChange={setClient} />}
+                  {client && <StepArea value={area} onChange={a => {
+                    setArea(a); setPicks([]); setCorsie([]); setEventi([]); setTemplateId(null); setStructureTouched(false)
+                  }} counts={areaCounts} />}
+                  {client && area && (
+                    <StepWorkstream area={area} services={areaServices} templates={templates} nodes={nodes}
+                      picks={picks} setPicks={cambiaPicks}
+                      templateId={templateId} setTemplateId={scegliModello}
+                      corsie={corsie} setCorsie={cambiaCorsie} eventi={eventi} setEventi={cambiaEventi}
+                      periodi={periodiDaAprirsi} apriPeriodi={apriSubito} setApriPeriodi={setApriSubito}
+                      strutturaToccata={structureTouched} canPersist />
+                  )}
+                  {client && area && picks.length > 0 && (
+                    <StepInfo parte="identita" state={info} suggestedName={suggestedName} profiles={profiles}
+                      hasClient={client?.kind === 'client'}
+                      patch={p => { if (p.name !== undefined) setNameTouched(true); setInfo(s => ({ ...s, ...p })) }} />
+                  )}
+                </div>
               )}
-              {steps[step].key === 'info' && (
-                <StepInfo state={info} suggestedName={suggestedName} profiles={profiles}
-                  hasClient={client?.kind === 'client'}
-                  patch={p => { if (p.name !== undefined) setNameTouched(true); setInfo(s => ({ ...s, ...p })) }} />
+              {steps[step].key === 'modalita' && (
+                <div className="space-y-5">
+                  <div>
+                    <h3 className="text-sm font-bold text-text-primary font-heading">Una tantum o continuativo?</h3>
+                    <p className="mb-2 text-2xs text-text-tertiary">Un lavoro con una fine, o un servizio che prosegue nel tempo. La fatturazione si decide a parte, nell&apos;accordo.</p>
+                    <Segmented ariaLabel="Modalità del progetto" value={modo}
+                      onChange={v => editStructure(s => s.map(w => ({ ...w, workstream_type: v })))}
+                      options={[{ value: 'project', label: 'Una tantum' }, { value: 'recurring', label: 'Continuativo' }]} />
+                  </div>
+                  <StepInfo parte="modalita" state={info} suggestedName={suggestedName} profiles={profiles}
+                    hasClient={client?.kind === 'client'}
+                    patch={p => setInfo(s => ({ ...s, ...p }))} />
+                </div>
               )}
-              {steps[step].key === 'team' && (
-                <StepTeam profiles={profiles} team={team} setTeam={setTeam}
-                  managerId={info.managerId} canInvite />
+              {steps[step].key === 'piano' && (
+                <div className="space-y-6">
+                  <StepTeam profiles={profiles} team={team} setTeam={setTeam}
+                    managerId={info.managerId} canInvite />
+                  <StepStruttura structure={structure} setStructure={editStructure} team={teamPeople}
+                    ctx={ctx} area={area || 'marketing'} services={areaServices}
+                    startDate={info.startDate} targetEnd={info.targetEnd}
+                    managerId={info.managerId || null}
+                    modello={templates.find(t => t.id === templateId)?.name ?? null}
+                    onCambiaModello={() => goToKey('workstream')} />
+                </div>
               )}
-              {steps[step].key === 'struttura' && (
-                <StepStruttura structure={structure} setStructure={editStructure} team={teamPeople}
-                  ctx={ctx} area={area || 'marketing'} services={areaServices}
-                  startDate={info.startDate} targetEnd={info.targetEnd}
-                  managerId={info.managerId || null}
-                  modello={templates.find(t => t.id === templateId)?.name ?? null}
-                  onCambiaModello={() => goToKey('workstream')} />
-              )}
-              {steps[step].key === 'economics' && client?.kind === 'client' && (
-                <StepEconomics value={eco} onChange={setEco} clientName={client.name} />
-              )}
-              {steps[step].key === 'conferma' && client && (
-                <StepConferma
-                  client={client} area={area} serviceLabel={picks.map(p => p.label).join(' · ')}
-                  name={info.name} description={info.description}
-                  startDate={info.startDate} targetEnd={info.targetEnd}
-                  managerId={info.managerId} priority={info.priority} visibility={info.visibility}
-                  team={team} profiles={profiles} structure={structure} offConvention={offConvention}
-                  periodi={apriSubito ? periodiDaAprirsi.map(p => p.etichetta) : []}
-                  modello={templates.find(t => t.id === templateId)?.name ?? null}
-                  status={status} setStatus={setStatus} saveTpl={saveTpl} setSaveTpl={setSaveTpl}
-                  goTo={goToKey} quickFix={quickFix} />
+              {steps[step].key === 'riepilogo' && client && (
+                <div className="space-y-5">
+                  <StepConferma
+                    client={client} area={area} serviceLabel={picks.map(p => p.label).join(' · ')}
+                    name={info.name} description={info.description}
+                    startDate={info.startDate} targetEnd={info.targetEnd}
+                    managerId={info.managerId} priority={info.priority} visibility={info.visibility}
+                    team={team} profiles={profiles} structure={structure} offConvention={offConvention}
+                    periodi={apriSubito ? periodiDaAprirsi.map(p => p.etichetta) : []}
+                    modello={templates.find(t => t.id === templateId)?.name ?? null}
+                    status={status} setStatus={setStatus} saveTpl={saveTpl} setSaveTpl={setSaveTpl}
+                    goTo={goToKey} quickFix={quickFix} />
+                  {showEco && client.kind === 'client' && (
+                    <details className="rounded-2xl border border-border bg-background/40 p-3">
+                      <summary className="cursor-pointer text-sm font-semibold text-text-primary">Accordo economico <span className="text-2xs font-normal text-text-tertiary">· facoltativo, si può compilare anche dopo</span></summary>
+                      <div className="mt-3"><StepEconomics value={eco} onChange={setEco} clientName={client.name} accordi={accordi} projectName={info.name} /></div>
+                    </details>
+                  )}
+                </div>
               )}
             </div>
           </div>
@@ -557,7 +617,7 @@ export function ProjectWizard({
           </button>
 
           <span className="ml-auto hidden sm:flex items-center gap-2 text-2xs text-text-tertiary">
-            {steps[step].key === 'struttura' && counts.ws > 0 && (
+            {steps[step].key === 'piano' && counts.ws > 0 && (
               <span className="flex items-center gap-1"><Sparkles className="w-3 h-3" />{counts.ms} milestone · {counts.tk} task</span>
             )}
             <kbd className="px-1.5 py-0.5 rounded bg-surface-active font-sans">⌘⏎</kbd> avanti

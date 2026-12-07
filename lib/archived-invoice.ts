@@ -31,6 +31,63 @@ function decimal(value?: string) {
   return value.lastIndexOf(',') > value.lastIndexOf('.') ? value.replaceAll('.', '').replace(',', '.') : value.replaceAll(',', '')
 }
 
+
+/* §549 — Il lettore generico. I lettori per fornitore (Meta, Anthropic, Canva, Slack, Regus) conoscono il loro
+   layout riga per riga; per tutti gli altri — Asana, e qualunque fornitore nuovo — si cercano le etichette che
+   ogni fattura o ricevuta porta, in italiano e in inglese: numero, data, imponibile, IVA, totale, riferimento
+   di addebito, partita IVA. Un campo che non si trova resta vuoto: sono suggerimenti da controllare sul PDF. */
+const KNOWN_SUPPLIERS: [RegExp, string][] = [
+  [/\bAsana,? (?:Inc\.?|Ireland(?: Limited| Ltd\.?)?|Limited)/i, ''], [/\bAsana\b/i, 'Asana, Inc.'],
+  [/\bOpenAI,? (?:Ireland Limited|LLC|OpCo)/i, ''], [/\bMicrosoft (?:Ireland Operations Limited|Corporation)/i, ''],
+  [/\bAmazon Web Services EMEA SARL\b/i, ''], [/\bAdobe Systems Software Ireland\b/i, ''], [/\bNotion Labs,? Inc\.?/i, ''],
+  [/\bAtlassian\b[\w .,]*(?:Pty|B\.V\.|Inc)\.?/i, ''], [/\bFigma,? Inc\.?/i, ''], [/\bZoom Video Communications,? Inc\.?/i, ''],
+  [/\bHubSpot Ireland Limited\b/i, ''], [/\bDropbox (?:International Unlimited Company|Inc\.?)/i, ''],
+]
+function amountAfter(text: string, labels: string[], pick: 'first' | 'last' = 'first') {
+  for (const label of labels) {
+    const all = Array.from(text.matchAll(new RegExp(`\\b${label}\\b[^0-9A-Za-z]{0,6}(?:EUR|USD|GBP|€|\\$|£)?\\s*(${euroAmount.source})\\s*(?:EUR|USD|GBP|€|\\$|£)?`, 'gi')))
+    const hit = pick === 'last' ? all[all.length - 1] : all[0]
+    if (hit) return decimal(hit[1])
+  }
+  return ''
+}
+function anyDate(text: string) {
+  const iso = text.match(/\b(\d{4})-(\d{2})-(\d{2})\b/)
+  if (iso) return iso[0]
+  const dmy = text.match(/\b(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})\b/)
+  if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`
+  return localDate(text.trim().replace(/^[:\s]+/, '').replace(/(\d)(st|nd|rd|th)\b/i, '$1'))
+}
+function dateAfter(text: string, labels: string[]) {
+  for (const label of labels) {
+    const m = text.match(new RegExp(`\\b${label}\\b\\s*[:\\-]?\\s*([A-Za-z0-9][A-Za-z0-9,./\\- ]{5,24})`, 'i'))
+    if (m) { const d = anyDate(m[1]); if (d) return d }
+  }
+  return ''
+}
+export function suggestGenericInvoice(raw: string): ArchiveInvoiceDraft {
+  const text = raw.replace(/\s+/g, ' ').trim()
+  const draft = { ...emptyArchiveInvoice }
+  for (const [pattern, canonical] of KNOWN_SUPPLIERS) { const m = text.match(pattern); if (m) { draft.supplier = canonical || m[0].replace(/\s+/g, ' ').trim(); break } }
+  draft.number = text.match(/\b(?:invoice|receipt|fattura|ricevuta|document|documento)\s*(?:number|no\.?|n°|nr\.?|num\.?|numero|n\.?|#)\s*[:#]?\s*([A-Z0-9][A-Z0-9\-/_.]{2,30})/i)?.[1]?.replace(/[.,;]+$/, '') ?? ''
+  draft.date = dateAfter(text, ['invoice date', 'date of issue', 'issue date', 'data fattura', 'data documento', 'data emissione', 'date paid', 'payment date', 'data pagamento', 'date', 'data'])
+  draft.due = dateAfter(text, ['due date', 'date due', 'data scadenza', 'scadenza', 'payment due'])
+  const total = amountAfter(text, ['grand total', 'total amount', 'amount paid', 'total paid', 'total due', 'amount due', 'totale documento', 'totale fattura', 'importo totale', 'totale', 'total'], 'last')
+  const net = amountAfter(text, ['total excluding tax', 'total excl\\. tax', 'subtotal', 'net amount', 'taxable amount', 'totale imponibile', 'imponibile', 'subtotale'])
+  let vat = amountAfter(text, ['vat amount', 'tax amount', 'total tax', 'iva', 'vat', 'tax'])
+  if (total && net && (!vat || Math.abs(Number(net) + Number(vat) - Number(total)) > 0.01)) {
+    const implied = Math.round((Number(total) - Number(net)) * 100) / 100
+    vat = implied >= 0 ? implied.toFixed(2) : vat
+  }
+  Object.assign(draft, { total, net, vat })
+  const currency = /(?:\bEUR\b|€)/.test(text) ? 'EUR' : /(?:\bUSD\b|\$)/.test(text) ? 'USD' : /(?:\bGBP\b|£)/.test(text) ? 'GBP' : ''
+  draft.currency = total ? currency : ''
+  draft.vatId = text.match(/\b(?:VAT|P\.?\s*IVA|Partita IVA|Tax ID|VAT Reg(?:istration)?\.? No\.?)\s*(?:number|no\.?|id)?\s*[:#]?\s*([A-Z]{2}\s?[A-Z0-9]{8,12})\b/i)?.[1]?.replace(/\s+/g, '') ?? ''
+  draft.reference = text.match(/\b(?:mandate(?: reference| id)?|mandato|sdd(?: core)?|reference|riferimento|rif\.?)\s*(?:number|id)?\s*[:#]?\s*([A-Za-z0-9]{8,24})\b/i)?.[1] ?? ''
+  if (/credit note|nota di credito/i.test(text)) draft.kind = 'TD04'
+  return draft
+}
+
 /** Suggerimenti da controllare sul PDF. Un campo assente rimane vuoto. */
 export function suggestArchivedInvoice(raw: string) {
   const text = raw.replace(/\s+/g, ' ').trim()
@@ -85,6 +142,17 @@ export function suggestArchivedInvoice(raw: string) {
       vat: total && net && reverse && Number(total) === Number(net) ? '0' : '',
       reference: text.match(/Numero ricevuta\s+(\d{4})[\s\x00-]+(\d{4})[\s\x00-]+(\d{4})\b/i)?.slice(1).join('-') ?? '',
     })
+  } else if (/Asana, Inc\./i.test(text)) {
+    // «Customer Invoice» di Asana: le etichette stanno in colonna e i valori sotto, nello stesso ordine
+    const number = value(/\b(INVEU\d+)\b/)
+    const head = text.match(/\bINVEU\d+\s+([a-z]{3,9} \d{1,2}, \d{4})\s+([A-Z]{3})\s+.+?\s+([a-z]{3,9} \d{1,2}, \d{4})\s+Date\b/i)
+    const sums = text.match(new RegExp(`Subtotal:\\s*Tax:\\s*Total:\\s*Payment Due:\\s*(${euroAmount.source})\\s+(${euroAmount.source})\\s+(${euroAmount.source})`, 'i'))
+    Object.assign(draft, {
+      supplier: 'Asana, Inc.', vatId: value(/OSS TRN:\s*(EU\d+)/i), number,
+      date: localDate(head?.[1] ?? ''), due: localDate(head?.[3] ?? ''), currency: sums ? (head?.[2] ?? 'EUR').toUpperCase() : '',
+      net: decimal(sums?.[1]), vat: decimal(sums?.[2]), total: decimal(sums?.[3]),
+      reference: value(/\b(PEU\d+)\b/),
+    })
   } else if (/Regus Business Centres Italia/i.test(text)) {
     const total = decimal(value(new RegExp(`Totale \\(IVA incl\\.\\)\\s*€\\s*(${euroAmount.source})`, 'i')))
     const net = decimal(value(new RegExp(`Totale \\(IVA escl\\.\\)\\s*€\\s*(${euroAmount.source})`, 'i')))
@@ -95,6 +163,8 @@ export function suggestArchivedInvoice(raw: string) {
       currency: total ? 'EUR' : '', total, net, vat: total && net ? (Number(total) - Number(net)).toFixed(2) : '',
     })
   }
+  // nessun lettore per fornitore l'ha riconosciuto: si prova con le etichette comuni a ogni fattura
+  if (!draft.supplier && !draft.number && !draft.total) Object.assign(draft, suggestGenericInvoice(raw))
   if (/prestazion[ei]\s+(?:di\s+lavoro\s+)?occasional[ei]|lavoro autonomo occasionale/i.test(text)) draft.kind = 'RICEVUTA_OCCASIONALE'
   return { draft, blocked: null }
 }

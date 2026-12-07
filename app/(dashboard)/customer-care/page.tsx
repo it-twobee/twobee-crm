@@ -1,3 +1,4 @@
+import { requireSperimentale } from '@/lib/sperimentale'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionProfile } from '@/lib/auth'
 import { redirect } from 'next/navigation'
@@ -10,6 +11,7 @@ import { PortalQueue } from '@/components/portal/PortalQueue'
 export const revalidate = 0
 
 export default async function CustomerCarePage({ searchParams }: { searchParams: { vista?: string } }) {
+  await requireSperimentale()
   const profile = await getSessionProfile()
   if (!profile) redirect('/login')
   if (searchParams.vista === 'da-gestire') return <><CustomerCareTabs base="/customer-care" active="coda" /><PortalQueue /></>

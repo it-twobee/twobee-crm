@@ -29,7 +29,7 @@ const meseDi = (req: NextRequest) =>
 const ctxDi = (month: string): GateCtx => ({
   resource: 'compensi', scope: month,
   titolo: `Compensi di ${monthLabel(month)}`,
-  link: `/economics?m=${month}#compensi`,
+  link: `/economics/compensi?m=${month}`,
 })
 
 /**

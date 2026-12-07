@@ -222,7 +222,7 @@ async function scheletroDi(
   if (!scelto) return []
 
   const { data } = await admin.from('project_template_nodes')
-    .select('id, parent_id, node_type, name, description, relative_due_days, suggested_owner_role, priority, visibility, estimated_hours, sort_order')
+    .select('id, parent_id, node_type, name, description, relative_due_days, suggested_owner_role, priority, visibility, sort_order')
     .eq('template_id', scelto.id).order('sort_order')
   return ((data ?? []) as NodoScheletro[]).filter(n => n.node_type === 'milestone' || n.node_type === 'task')
 }
@@ -275,7 +275,6 @@ async function riempi(
     status: 'da_fare',
     priority: t.priority ?? 'media',
     due_date: t.due_date,
-    estimated_hours: t.estimated_hours,
   })).filter(r => r.milestone_id)
 
   if (righe.length) {

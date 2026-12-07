@@ -360,3 +360,21 @@ Le server action in `app/actions/revenue.ts` prendono un `RevCtx`
 stesso contratto. Passalo sempre completo.
 
 
+
+## Contrattualizzato, fatturato, incassato — §532
+
+Nella scheda Economics di un cliente il riquadro «Contrattualizzato · fatturato ·
+incassato» (`lib/client-grandezze.ts`) affianca tre grandezze che **non si sommano**:
+
+| Grandezza | Fonte | Significato |
+|---|---|---|
+| Contrattualizzato | accordi e scadenze (`linesForMonth`) | impegni economici maturati, mese per mese |
+| Fatturato | fatture emesse e note di credito (`billingSeries`) | vendite documentate, nel mese dell'emissione |
+| Incassato | le stesse fatture, nel mese della data di pagamento | denaro arrivato — la data viene dal movimento riconciliato in banca |
+
+Una fattura e il suo bonifico sono la stessa vendita vista due volte. **Senza fatture
+in archivio fatturato e incassato sono n/d**, non zero. «Da fatturare» e «da incassare»
+si calcolano solo dal mese del primo documento in poi: prima l'archivio non c'era, e
+confrontare tutto lo storico farebbe sembrare «da fatturare» ciò che l'archivio non ha
+mai visto. La frequenza di fatturazione dell'accordo (§528) governa il «Manca il
+riscontro», non questo confronto. Gate: `npx tsx lib/client-grandezze.check.ts`.

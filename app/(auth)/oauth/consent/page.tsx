@@ -12,8 +12,8 @@ import { Logo } from '@/components/shared/Logo'
 export const dynamic = 'force-dynamic'
 
 const PUO = [
-  'leggere task, progetti, workstream, milestone, clienti e team',
-  'creare e modificare task, milestone, workstream e progetti',
+  'leggere task, progetti, milestone, clienti e team',
+  'creare e modificare task, milestone e progetti',
 ]
 const NON_PUO = [
   'eliminare qualcosa',

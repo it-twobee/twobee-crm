@@ -1,3 +1,4 @@
+import { requireSperimentale } from '@/lib/sperimentale'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionUser, getSessionProfile } from '@/lib/auth'
 import { redirect } from 'next/navigation'
@@ -10,6 +11,7 @@ import { ClientPortalPreviewLink } from '@/components/portal/ClientPortalPreview
 export const revalidate = 0
 
 export default async function TicketsPage() {
+  await requireSperimentale()
   const user = await getSessionUser()
   if (!user) redirect('/login')
   const supabase = await createClient()

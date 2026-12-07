@@ -15,6 +15,7 @@ import { createWorkstream, createWorkstreamDaModello } from '@/app/actions/works
 import { apriPeriodi } from '@/app/actions/periodi'
 import { createMilestone, updateMilestone, createMilestoneDaModello } from '@/app/actions/milestones'
 import { NewMilestoneModal, type NewMilestoneValues } from './NewMilestoneModal'
+import { StrutturaMilestone } from './StrutturaMilestone'
 import {
   ModalShell, Field, Segmented, SearchInput, Avatar, inputCls,
 } from '@/components/shared/formkit'
@@ -194,6 +195,21 @@ export function ProjectDetailClient({
       } catch (e) { toast.error(e instanceof Error ? e.message : 'Errore') }
     })
 
+  /* §519 — un progetto con una workstream sola (tutti i nuovi) non la nomina:
+     si vedono le milestone. Più di una è un progetto storico, e resta l'elenco. */
+  const unico = workstreams.length === 1
+  const senzaWs = workstreams.length === 0
+  const nuovaMilestone = () => {
+    if (unico) return setMsWs(workstreams[0])
+    // prima milestone di un progetto senza struttura: nasce il contenitore, che non si nomina
+    start(async () => {
+      try {
+        const id = await createWorkstream({ project_id: project.id, name: project.name, workstream_type: 'project' })
+        router.refresh()
+        void id
+      } catch (e) { toast.error(e instanceof Error ? e.message : 'Errore') }
+    })
+  }
   const recurringWs = workstreams.filter(w => w.workstream_type === 'recurring')
   const projectWs = workstreams.filter(w => w.workstream_type === 'project')
 
@@ -213,7 +229,7 @@ export function ProjectDetailClient({
        un bottone che non può fare niente. */
     if (senzaOwner === attive.length) return {
       tone: 'text-error',
-      text: `${senzaOwner} regole ferme: senza responsabile non generano niente. Assegnale dalla workstream.`,
+      text: `${senzaOwner} regole ferme: senza responsabile non generano niente. Assegnale dalla struttura del progetto.`,
     }
     if (!generate) return { tone: 'text-error', text: 'Mai generate: le occorrenze non esistono ancora. Premi «Genera ricorrenti».' }
     if (senzaOwner) return { tone: 'text-warning', text: `${senzaOwner} ferme senza responsabile: quelle occorrenze non nascono.` }
@@ -405,7 +421,7 @@ export function ProjectDetailClient({
       <div className="flex border-b border-border px-4 sm:px-6 scroll-x-touch
                       sticky top-0 z-20 bg-background/95 backdrop-blur-sm">
         {([
-          ['workstream', 'Workstream'], ['panoramica', 'Panoramica'],
+          ['workstream', 'Struttura'], ['panoramica', 'Panoramica'],
           ...(economics ? [['economics', 'Economics'] as const] : []),
           ...(portale ? [['portale', 'Portale'] as const] : []),
         ] as const).map(([key, label]) => (
@@ -425,7 +441,7 @@ export function ProjectDetailClient({
             {/* verdetto: la prima riga da leggere */}
             <Verdict tone={verdict.tone} label={verdict.label} why={verdict.why}
               action={verdict.tone === 'error' || verdict.tone === 'warning'
-                ? { label: 'Vai ai workstream', run: () => { setWsFilter(overdue.length ? 'late' : 'all'); setTab('workstream') } }
+                ? { label: 'Vai alla struttura', run: () => { setWsFilter(overdue.length ? 'late' : 'all'); setTab('workstream') } }
                 : undefined} />
 
             {/* tempo vs lavoro + numeri chiave */}
@@ -461,7 +477,7 @@ export function ProjectDetailClient({
               </section>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 lg:col-span-2 lg:grid-cols-2 xl:grid-cols-4">
-                <Stat label="Workstream" value={workstreams.length} icon={<FolderTree className="w-4 h-4 text-gold-text" />}
+                <Stat label={unico || senzaWs ? 'Milestone' : 'Aree di lavoro'} value={unico ? milestones.length : workstreams.length} icon={<FolderTree className="w-4 h-4 text-gold-text" />}
                   onClick={() => setTab('workstream')} />
                 <Stat label="Milestone aperte" value={openMs.length} icon={<Flag className="w-4 h-4 text-info" />}
                   hint={msOverdue ? `${msOverdue} scadute` : undefined} tone={msOverdue ? 'error' : undefined}
@@ -567,7 +583,7 @@ export function ProjectDetailClient({
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
                     <FolderTree className="w-4 h-4 text-gold-text" />
-                    <h3 className="text-sm font-bold text-text-primary">Workstream</h3>
+                    <h3 className="text-sm font-bold text-text-primary">Aree di lavoro</h3>
                   </div>
                   <button onClick={() => setTab('workstream')} className="text-2xs font-semibold text-gold-text hover:opacity-80 flex items-center gap-0.5">
                     Vedi tutte<ChevronRight className="w-3 h-3" />
@@ -647,7 +663,7 @@ export function ProjectDetailClient({
             {/* ── toolbar ── */}
             <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
               <h3 className="text-xl font-bold text-text-primary font-heading">
-                Workstream <span className="text-text-tertiary text-sm font-sans">· {filtering ? `${shown} di ${workstreams.length}` : workstreams.length}</span>
+                {unico || senzaWs ? 'Milestone' : 'Aree di lavoro'} <span className="text-text-tertiary text-sm font-sans">· {unico ? milestones.length : filtering ? `${shown} di ${workstreams.length}` : workstreams.length}</span>
               </h3>
               <div className="flex items-center gap-2">
                 {recurring.some(r => r.active) && (
@@ -669,10 +685,16 @@ export function ProjectDetailClient({
                     <CalendarRange className="w-3.5 h-3.5" />Apri i periodi
                   </button>
                 )}
-                {canManageProject && (
+                {canManageProject && (unico || senzaWs) && (
+                  <button onClick={nuovaMilestone} disabled={pending}
+                    className="flex items-center gap-1.5 text-2xs font-semibold bg-gold text-on-gold px-3 py-1.5 rounded-lg shadow-soft press">
+                    <Plus className="w-3.5 h-3.5" />Nuova milestone
+                  </button>
+                )}
+                {canManageProject && workstreams.length > 1 && (
                   <button onClick={() => setCreatingWs(true)}
                     className="flex items-center gap-1.5 text-2xs font-semibold bg-gold text-on-gold px-3 py-1.5 rounded-lg shadow-soft press">
-                    <Plus className="w-3.5 h-3.5" />Nuova workstream
+                    <Plus className="w-3.5 h-3.5" />Nuova area di lavoro
                   </button>
                 )}
               </div>
@@ -681,7 +703,7 @@ export function ProjectDetailClient({
             {workstreams.length > 1 && (
               <div className="flex items-center gap-2 flex-wrap">
                 <div className="flex-1 min-w-[180px]">
-                  <SearchInput value={wsQuery} onChange={setWsQuery} placeholder="Cerca workstream…" />
+                  <SearchInput value={wsQuery} onChange={setWsQuery} placeholder="Cerca un'area di lavoro…" />
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <SlidersHorizontal className="w-3.5 h-3.5 text-text-tertiary" />
@@ -704,29 +726,34 @@ export function ProjectDetailClient({
               </div>
             )}
 
-            {workstreams.length === 0 && (
+            {unico && (
+              <StrutturaMilestone milestones={milestones.filter(m => m.workstream_id === workstreams[0].id)} tasks={tasks} profiles={profiles}
+                onOpen={id => openMilestone(workstreams[0].id, id)} onNew={canManageProject ? nuovaMilestone : undefined} />
+            )}
+
+            {senzaWs && (
               <div className="text-center py-14 border border-dashed border-border rounded-2xl">
                 <div className="w-12 h-12 rounded-full bg-gold-dim flex items-center justify-center mx-auto mb-3">
                   <FolderTree className="w-6 h-6 text-gold-text" />
                 </div>
-                <p className="text-sm text-text-secondary mb-3">Nessuna workstream. Organizza il progetto in filoni operativi.</p>
+                <p className="text-sm text-text-secondary mb-3">Il progetto non ha ancora una struttura. Parti dalla prima milestone.</p>
                 {canManageProject && (
-                  <button onClick={() => setCreatingWs(true)} className="text-2xs font-semibold bg-gold text-on-gold px-4 py-2 rounded-lg shadow-soft press">
-                    Crea la prima workstream
+                  <button onClick={nuovaMilestone} className="text-2xs font-semibold bg-gold text-on-gold px-4 py-2 rounded-lg shadow-soft press">
+                    Crea la prima milestone
                   </button>
                 )}
               </div>
             )}
 
-            {workstreams.length > 0 && shown === 0 && (
+            {workstreams.length > 1 && shown === 0 && (
               <div className="text-center py-10 border border-dashed border-border rounded-2xl">
-                <p className="text-sm text-text-secondary">Nessuna workstream corrisponde al filtro.</p>
+                <p className="text-sm text-text-secondary">Nessuna area di lavoro corrisponde al filtro.</p>
                 <button onClick={() => { setWsFilter('all'); setWsQuery('') }} className="text-2xs font-semibold text-gold-text mt-2">Azzera i filtri</button>
               </div>
             )}
 
             {/* Continuative */}
-            {viewRecurring.length > 0 && (
+            {!unico && viewRecurring.length > 0 && (
               <WsGroup title="Continuative" hint="Attività ricorrenti senza fine definita"
                 items={viewRecurring} onOpen={openWorkstream} progress={wsProgress}
                 health={wsHealth} nextMs={wsNextMilestone} overdueOf={wsOverdueCount}
@@ -735,7 +762,7 @@ export function ProjectDetailClient({
                 onAddMilestone={canManageProject ? setMsWs : undefined} />
             )}
             {/* A termine */}
-            {viewProject.length > 0 && (
+            {!unico && viewProject.length > 0 && (
               <WsGroup title="A termine" hint="Con data di inizio e fine"
                 items={viewProject} onOpen={openWorkstream} progress={wsProgress}
                 health={wsHealth} nextMs={wsNextMilestone} overdueOf={wsOverdueCount}
@@ -766,7 +793,7 @@ export function ProjectDetailClient({
                   ? (wsId) => { const w = workstreams.find(x => x.id === wsId); if (w) setMsWs(w) }
                   : undefined}
                 emptyHint={workstreams.length > 1
-                  ? 'Nessuna milestone datata: aggiungine una col tasto «Milestone» sulla riga del workstream qui sopra, o metti una scadenza a una esistente.'
+                  ? 'Nessuna milestone datata: aggiungine una col tasto «Milestone» sulla riga qui sopra, o metti una scadenza a una esistente.'
                   : undefined}
                 emptyAction={canManageProject && workstreams.length === 1 ? (
                   <button onClick={() => setMsWs(workstreams[0])}
@@ -821,7 +848,7 @@ export function ProjectDetailClient({
           defaults={{ start: project.start_date, end: project.target_end_date }} pending={pending}
           onClose={() => setCreatingWs(false)}
           onCreate={(input) => start(async () => {
-            try { const id = await createWorkstream(input); toast.success('Workstream creata'); setCreatingWs(false); openWorkstream(id) }
+            try { const id = await createWorkstream(input); toast.success('Area di lavoro creata'); setCreatingWs(false); openWorkstream(id) }
             catch (e) { toast.error(e instanceof Error ? e.message : 'Errore') }
           })} />
       )}
@@ -990,7 +1017,7 @@ function ProjectMenu({ onDelete }: { onDelete: () => void }) {
             </button>
           ) : (
             <div className="p-2">
-              <p className="text-2xs text-text-secondary mb-2 leading-snug">Eliminare l&apos;intero progetto con workstream, milestone e task? L&apos;azione sposta tutto nel cestino.</p>
+              <p className="text-2xs text-text-secondary mb-2 leading-snug">Eliminare l&apos;intero progetto con milestone e task? L&apos;azione sposta tutto nel cestino.</p>
               <div className="flex gap-2">
                 <button onClick={() => { setConfirm(false); setOpen(false) }} className="flex-1 text-2xs font-semibold text-text-secondary px-2 py-1.5 rounded-lg border border-border">Annulla</button>
                 <button onClick={() => { onDelete(); setOpen(false) }} className="flex-1 text-2xs font-semibold bg-error-dim text-error border border-error/40 px-2 py-1.5 rounded-lg press">Elimina</button>
@@ -1160,7 +1187,7 @@ function NewWorkstreamModal({
   const query = prefix ? stripWorkstreamPrefix(prefix, name) : name
 
   return (
-    <ModalShell title="Nuova workstream" hint={projectName} icon={<FolderTree className="w-4 h-4 text-gold-text" />}
+    <ModalShell title="Nuova area di lavoro" hint={projectName} icon={<FolderTree className="w-4 h-4 text-gold-text" />}
       onClose={onClose} pending={pending} canSubmit={fuori && !!name.trim() && !badRange}
       onSubmit={() => onCreate({
         project_id: projectId, name: name.trim(), workstream_type: type,
@@ -1196,7 +1223,7 @@ function NewWorkstreamModal({
             <>
               <div>
                 <span className="block text-2xs font-semibold text-text-secondary mb-1.5">Tipo</span>
-                <Segmented ariaLabel="Tipo workstream" value={type} onChange={setType}
+                <Segmented ariaLabel="Tipo di progetto" value={type} onChange={setType}
                   options={[{ value: 'project', label: 'A termine' }, { value: 'recurring', label: 'Continuativa' }]} />
                 <p className="text-2xs text-text-tertiary mt-1.5">
                   {type === 'project'
@@ -1209,7 +1236,7 @@ function NewWorkstreamModal({
                 <div className="flex gap-2">
                   {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
                   <input value={name} onChange={e => { setName(e.target.value); setScelto(false) }} autoFocus className={inputCls}
-                    placeholder="Cerca a catalogo o scrivi un workstream nuovo…" />
+                    placeholder="Cerca nel catalogo o scrivi un nome…" />
                   {offConvention && (
                     <button type="button" onClick={() => setName(conform)} title={`Riallinea a: ${conform}`}
                       className="flex items-center gap-1.5 px-3 rounded-xl border border-border-interactive text-2xs font-semibold text-gold-text hover:bg-surface-hover shrink-0">
@@ -1223,7 +1250,7 @@ function NewWorkstreamModal({
               {scelto ? (
                 <button type="button" onClick={() => setScelto(false)}
                   className="flex items-center gap-1.5 text-2xs font-semibold text-gold-text hover:opacity-80">
-                  <FolderTree className="w-3.5 h-3.5" />Scegli un altro workstream
+                  <FolderTree className="w-3.5 h-3.5" />Scegli un altro servizio
                 </button>
               ) : (
                 <WorkstreamPresets area={area} services={services} query={query}

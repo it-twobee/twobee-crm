@@ -64,7 +64,6 @@ export async function updateTask(taskId: string, updates: {
   status?: TaskStatusV2
   start_date?: string | null
   due_date?: string | null
-  estimated_hours?: number | null
   visibility?: Visibility
 }) {
   const uid = await requireStaff()

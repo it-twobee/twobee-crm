@@ -137,8 +137,7 @@ export function QuickCreate({ context = 'admin' }: { context?: 'admin' | 'worksp
               <MenuRow icon={<Users className="w-4 h-4 text-gold-text" />} title="Nuova anagrafica" hint="Aggiungi un cliente" onClick={() => start('client')} />
             )}
             <MenuRow icon={<Briefcase className="w-4 h-4 text-gold-text" />} title="Nuovo progetto" hint="Con il wizard" onClick={() => start('project')} />
-            <MenuRow icon={<FolderTree className="w-4 h-4 text-gold-text" />} title="Nuovo workstream" hint="In un progetto" onClick={() => start('workstream')} />
-            <MenuRow icon={<Flag className="w-4 h-4 text-gold-text" />} title="Nuova milestone" hint="Una consegna in una corsia" onClick={() => start('milestone')} />
+            <MenuRow icon={<Flag className="w-4 h-4 text-gold-text" />} title="Nuova milestone" hint="Una consegna in un progetto" onClick={() => start('milestone')} />
             <MenuRow icon={<CheckSquare className="w-4 h-4 text-gold-text" />} title="Nuova task" hint="In progetto, ad hoc o al cliente" onClick={() => start('task')} />
           </div>
         </>,
@@ -153,9 +152,6 @@ export function QuickCreate({ context = 'admin' }: { context?: 'admin' | 'worksp
       {mounted && mode === 'project' && wizardLoaded && createPortal(
         <ProjectWizard clients={clients} profiles={profiles} services={services} templates={templates} nodes={nodes}
           basePath={`${base}/progetti`} onClose={() => setMode(null)} />, document.body)}
-      {mounted && mode === 'workstream' && createPortal(
-        <WorkstreamModal projects={projects} base={base} canPersist={canPersistCatalog}
-          onClose={() => setMode(null)} onDone={() => setMode(null)} notify={notifyCreated} />, document.body)}
       {mounted && mode === 'milestone' && createPortal(
         <MilestoneModal projects={projects} base={base}
           onClose={() => setMode(null)} onDone={() => setMode(null)} notify={notifyCreated} />, document.body)}
@@ -448,15 +444,17 @@ function MilestoneModal({ projects, base, onClose, onDone, notify }: {
   }, [projectId])
 
 
-  const apri = (id: string) => `${base}/progetti/${projectId}/workstream/${wsId}?ms=${id}`
+  const apri = (id: string, w = wsId) => `${base}/progetti/${projectId}/workstream/${w}?ms=${id}`
+  /* il progetto senza struttura la riceve alla prima milestone: un contenitore che non si nomina */
+  const dove = async () => wsId || await createWorkstream({ project_id: projectId, name: project?.name ?? 'Progetto', workstream_type: 'project' })
 
   return (
     <NewMilestoneModal
-      context={ws ? ws.name : project ? project.name : 'In quale corsia?'}
+      context={project ? project.name : 'In quale progetto?'}
       profiles={profili} pending={pending}
       clientVisibleAllowed={!!project?.client_id}
       servizio={project ? { service_type: project.service_type, service_subtype: project.service_subtype } : null}
-      destinazionePronta={!!projectId && !!wsId}
+      destinazionePronta={!!projectId && (!!wsId || corsie.length === 0)}
       destinazione={
         <>
           <Group label="Progetto" meta={projectId
@@ -480,16 +478,12 @@ function MilestoneModal({ projects, base, onClose, onDone, notify }: {
             )}
           </Group>
 
-          {projectId && (
-            <Group label="Workstream">
-              {corsie.length === 0 ? (
-                <Empty>Questo progetto non ha ancora workstream: creane uno prima.</Empty>
-              ) : (
-                <select value={wsId} onChange={e => setWsId(e.target.value)} aria-label="Workstream"
-                  className={inputCls}>
-                  {corsie.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              )}
+          {/* §519 — la workstream non si chiede: si sceglie solo nei progetti storici che ne hanno più di una */}
+          {projectId && corsie.length > 1 && (
+            <Group label="Area di lavoro">
+              <select value={wsId} onChange={e => setWsId(e.target.value)} aria-label="Area di lavoro" className={inputCls}>
+                {corsie.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
             </Group>
           )}
         </>
@@ -497,21 +491,23 @@ function MilestoneModal({ projects, base, onClose, onDone, notify }: {
       onClose={onClose}
       onCreate={v => start(async () => {
         try {
+          const w = await dove()
           const id = await createMilestone({
-            project_id: projectId, workstream_id: wsId, title: v.title,
+            project_id: projectId, workstream_id: w, title: v.title,
             due_date: v.due_date, visibility: v.visibility, approval_required: v.approval_required,
           })
           if (v.owner_id) await updateMilestone(id, projectId, { owner_id: v.owner_id })
-          notify('Milestone creata', apri(id)); onDone(); router.refresh()
+          notify('Milestone creata', apri(id, w)); onDone(); router.refresh()
         } catch (e) { toast.error(e instanceof Error ? e.message : 'Errore') }
       })}
       onCreaDaModello={m => start(async () => {
         try {
+          const w = await dove()
           const r = await createMilestoneDaModello({
-            project_id: projectId, workstream_id: wsId, node_id: m.nodeId,
+            project_id: projectId, workstream_id: w, node_id: m.nodeId,
             title: milestoneName(m.nome),
           })
-          notify(`«${m.nome}» creata${r.task ? `: ${r.task} task` : ''}`, apri(r.id))
+          notify(`«${m.nome}» creata${r.task ? `: ${r.task} task` : ''}`, apri(r.id, w))
           onDone(); router.refresh()
         } catch (e) { toast.error(e instanceof Error ? e.message : 'Errore') }
       })} />

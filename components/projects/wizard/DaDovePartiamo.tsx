@@ -40,7 +40,6 @@ export function contaNodi(nodes: ProjectTemplateNode[], templateId: string) {
     ms: own.filter(n => n.node_type === 'milestone').length,
     tk: own.filter(n => n.node_type === 'task').length,
     rc: own.filter(n => n.node_type === 'recurring_task').length,
-    hours: own.reduce((s, n) => s + (n.node_type === 'task' ? n.estimated_hours ?? 0 : 0), 0),
     span: days.length ? Math.max(...days) : 0,
     roles: Array.from(new Set(own.map(n => n.suggested_owner_role).filter((r): r is string => !!r))),
   }
@@ -145,7 +144,7 @@ export function DaDovePartiamo({
   const niente = !modelli.length && !proposteCorsie.length && !eventiVisibili.length && !nuovo
 
   return (
-    <section className="border border-border rounded-xl overflow-hidden">
+    <section id="wiz-partenza" className="border border-border rounded-xl overflow-hidden scroll-mt-2">
       <header className="px-3 py-2.5 bg-surface border-b border-border">
         <h3 className="text-xs font-bold text-text-primary">Da dove partiamo?</h3>
         <p className="text-2xs text-text-secondary mt-0.5">
@@ -200,7 +199,6 @@ export function DaDovePartiamo({
                     <span className="flex items-center gap-1"><Flag className="w-3 h-3 text-info" />{c.ms}</span>
                     <span className="flex items-center gap-1"><CheckSquare className="w-3 h-3" />{c.tk}</span>
                     {c.rc > 0 && <span className="flex items-center gap-1 text-success"><Repeat className="w-3 h-3" />{c.rc}</span>}
-                    {c.hours > 0 && <span className="flex items-center gap-1 text-accent"><Clock className="w-3 h-3" />{c.hours}h</span>}
                   </span>
                 }
                 onClick={() => setTemplateId(t.id)} />
@@ -208,7 +206,7 @@ export function DaDovePartiamo({
           })}
         </Gruppo>
 
-        {proposteCorsie.length > 0 && (
+        {false && proposteCorsie.length > 0 && (
           <Gruppo titolo="Corsie da aggiungere" nota="quante ne servono, col loro contenuto" icona={<FolderTree className="w-3 h-3" />}>
             {proposteCorsie.map(c => (
               <Riga key={c.key} scelto={scelta(c.key)}
@@ -224,7 +222,7 @@ export function DaDovePartiamo({
           </Gruppo>
         )}
 
-        {(eventiVisibili.length > 0 || caricando) && (
+        {false && (eventiVisibili.length > 0 || caricando) && (
           <Gruppo titolo="Ricorrenze commerciali" nota="si sanno da un anno, si aprono a novembre" icona={<CalendarHeart className="w-3 h-3" />}>
             {caricando ? (
               <p className="flex items-center gap-2 px-3 py-2 text-2xs text-text-tertiary">

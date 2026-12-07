@@ -58,9 +58,17 @@ export function vatPayment(settlement: ResourceRow | null, heads: ResourceRow[],
     || cents(sum(own.map(l => Number(l.amount)))) !== cents(Number(settlement.to_pay))) return empty('Componenti IVA da raccordare alla liquidazione')
   const models = Array.from(new Set(own.map(l => String(l.doc_id))))
   const entries: { date: string; amount: number }[] = []
+  let withCredits = false
   for (const id of models) {
     const head = heads.find(h => h.id === id)
     if (!head) return { ...empty('Modello F24 mancante'), models }
+    /* pagato con i crediti d'imposta: nessun addebito in banca da provare. Vale la data del versamento
+       scritta sul modello, che il caricamento mette solo quando il commercialista ha comunicato la compensazione. */
+    if (head.paid_via === 'crediti' && typeof head.paid_on === 'string' && head.paid_on) {
+      for (const line of own.filter(l => l.doc_id === id)) entries.push({ date: head.paid_on, amount: Number(line.amount) })
+      withCredits = true
+      continue
+    }
     const result = resourceF24(head, lines, allocations, txs.filter(t => !t.payslipId && !t.hrInvoiceId && !t.invoiceId), today)
     if (!result.checked?.ok || result.moved == null || cents(result.moved) !== cents(Number(head.total)) || result.overpaid
       || lines.some(l => l.doc_id === id && l.kind === 'credito')) return { ...empty('Pagamento parziale, compensazioni o componenti da verificare: nessuna ripartizione automatica'), models }
@@ -69,7 +77,7 @@ export function vatPayment(settlement: ResourceRow | null, heads: ResourceRow[],
   const paid = sum(entries.map(e => e.amount))
   return { paid, residual: Math.round((Number(settlement.to_pay) - paid) * 100) / 100,
     completedOn: entries.map(e => e.date).sort().at(-1) ?? null, models,
-    why: 'Componente IVA in modelli integralmente coperti da quote bancarie certificate, senza compensazioni' }
+    why: withCredits ? 'Componente IVA di un modello pagato con i crediti d’imposta (compensazione), non in banca' : 'Componente IVA in modelli integralmente coperti da quote bancarie certificate, senza compensazioni' }
 }
 
 export function vatCash(txs: LabBankTx[], accounts: LabBankAccount[], invoices: LabInvoice[], allocations: ResourceRow[], from: string, upTo: string) {

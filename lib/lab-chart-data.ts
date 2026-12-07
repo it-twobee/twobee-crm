@@ -12,7 +12,7 @@ export function bankDailyChart(accounts: LabBankAccount[], txs: LabBankTx[], mon
     return Array.from(new Set(period.map(t => t.booked_on))).sort().map(date => {
       const flows = balance({ opening_balance: 0 }, period.filter(t => t.booked_on === date))
       return { id: `${account.id}:${date}`, label: date, date, group: account.label, groupId: account.id,
-        href: `/lab/banca?${new URLSearchParams({ ...filters, m: month, conto: account.id, giorno: date })}#dati-prove`,
+        href: `/economics/banca?${new URLSearchParams({ ...filters, m: month, conto: account.id, giorno: date })}#dati-prove`,
         values: { incoming: flows.inflow, outgoing: Math.abs(flows.outflow) } }
     })
   })

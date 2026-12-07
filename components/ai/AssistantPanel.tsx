@@ -53,9 +53,11 @@ interface Props {
   onClose: () => void
   surface: Surface
   userName?: string | null
+  /** una domanda da inviare appena il pannello è aperto (id nuovo = domanda nuova) */
+  ask?: { id: number; text: string } | null
 }
 
-export function AssistantPanel({ open, onClose, surface, userName }: Props) {
+export function AssistantPanel({ open, onClose, surface, userName, ask }: Props) {
   const router = useRouter()
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
@@ -106,6 +108,13 @@ export function AssistantPanel({ open, onClose, surface, userName }: Props) {
     }
     setLoading(false)
   }, [loading, surface, conversationId, router])
+
+  const lastAsk = useRef<number | null>(null)
+  useEffect(() => {
+    if (!open || !ask || lastAsk.current === ask.id || loading) return
+    lastAsk.current = ask.id
+    void send(ask.text)
+  }, [open, ask, loading, send])
 
   const resolvePending = async (index: number, confirm: boolean) => {
     const msg = messages[index]

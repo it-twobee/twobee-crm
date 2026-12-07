@@ -25,7 +25,7 @@ export type HrRequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled'
 export type ProfilePermissionKey =
   | 'can_view_full_financials' | 'can_view_macro_revenue' | 'can_view_manager_economics'
   | 'can_view_deals' | 'can_view_all_deals' | 'can_view_team_data' | 'can_view_strategy'
-  | 'can_approve_hr' | 'can_configure_workspace' | 'can_manage_partners'
+  | 'can_approve_hr' | 'can_configure_workspace' | 'can_manage_partners' | 'is_it_manager' | 'is_sales_manager'
 export type PermissionSection = 'clienti' | 'fatturazione' | 'task' | 'chat' | 'report' | 'customer_care' | 'impostazioni' | 'mrr' | 'anagrafica_fiscale'
 export type PermissionAction = 'view' | 'create' | 'edit' | 'delete'
 /* §187: i pacchetti («Hive Basic», «Worker Bee Start», «Partner Quota») non
@@ -123,6 +123,11 @@ export interface OrgUnit {
   lead_id: string | null
   position: number
   created_at: string
+  /** §521 — da quale unità dipende; nessuna = in cima */
+  parent_id?: string | null
+  /** §521 — dove l'ha messa chi l'ha spostata; vuote = le dispone il disegno */
+  pos_x?: number | null
+  pos_y?: number | null
 }
 
 export interface OrgMember {
@@ -177,6 +182,8 @@ export interface Client {
   display_name?: string | null
   /** §24: ragione sociale legale — fatture, preventivi, documenti fiscali. */
   legal_name?: string | null
+  /** Diciture con cui i bonifici del cliente compaiono in banca (migration `clienti_nomi_banca`). */
+  bank_aliases?: string[] | null
   mrr: number
   /**
    * §169: chi ha scritto `mrr`, `contract_start/end` e `payment_status`.
@@ -961,7 +968,6 @@ export interface RecurringTaskTemplate {
   generation_lead_days: number
   owner_id: string | null
   priority: Priority
-  estimated_hours: number | null
   visibility: Visibility
   active: boolean
   last_generated_at: string | null
@@ -989,7 +995,6 @@ export interface Task {
   assignee_id: string | null
   start_date: string | null
   due_date: string | null
-  estimated_hours: number | null
   logged_hours: number
   visibility: Visibility
   recurring_template_id: string | null
@@ -1062,7 +1067,6 @@ export interface ProjectTemplateNode {
   relative_due_days: number | null
   priority: Priority | null
   visibility: Visibility
-  estimated_hours: number | null
   sort_order: number
   created_at: string
 }

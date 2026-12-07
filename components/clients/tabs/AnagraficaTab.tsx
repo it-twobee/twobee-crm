@@ -33,7 +33,7 @@ type Section = 'azienda' | 'fiscale'
 
 /** Si salva solo la sezione aperta: prima partiva l'intera riga, risk score e created_at compresi. */
 const SECTION_FIELDS: Record<Section, readonly (keyof ClientPatch)[]> = {
-  azienda: ['display_name', 'legal_name', 'phone', 'website', 'client_label', 'industry', 'market_area', 'notes', 'active_channels', 'workspace_hidden', 'sales_owner_id', 'sales_owner_name'],
+  azienda: ['display_name', 'legal_name', 'bank_aliases', 'phone', 'website', 'client_label', 'industry', 'market_area', 'notes', 'active_channels', 'workspace_hidden', 'sales_owner_id', 'sales_owner_name'],
   fiscale: ['piva', 'fiscal_code', 'address', 'city', 'cap', 'country', 'sdi_code', 'pec'],
 }
 
@@ -120,7 +120,8 @@ export function AnagraficaTab({
 
   const save = async (section: Section) => {
     const patch: ClientPatch = {}
-    for (const k of SECTION_FIELDS[section]) (patch as Record<string, unknown>)[k] = form[k]
+    // la colonna dei nomi in banca esiste solo dopo la migration: senza, il salvataggio dell'anagrafica non deve rompersi
+    for (const k of SECTION_FIELDS[section]) if (k !== 'bank_aliases' || client.bank_aliases !== undefined) (patch as Record<string, unknown>)[k] = form[k]
 
     setSaving(true)
     try {
@@ -198,6 +199,9 @@ export function AnagraficaTab({
           </Field>
           {!hideEconomics && <Field label="Ragione Sociale" value={client.legal_name} editMode={editAzienda}>
             <Input label="Ragione sociale" value={form.legal_name ?? ''} onChange={(v) => setForm((p) => ({ ...p, legal_name: v }))} placeholder="es. Seven Holding S.r.l." />
+          </Field>}
+          {!hideEconomics && <Field label="Nomi in banca" value={client.bank_aliases === undefined ? 'migration non ancora applicata' : (client.bank_aliases ?? []).join(', ')} editMode={editAzienda && client.bank_aliases !== undefined}>
+            <Input label="Nomi in banca" value={(form.bank_aliases ?? []).join(', ')} onChange={(v) => setForm((p) => ({ ...p, bank_aliases: v.split(',').map((x) => x.trim()).filter(Boolean) }))} placeholder="es. SVN HOLDING, Seven Group — come compare nei bonifici" />
           </Field>}
           <Field label="Telefono" value={client.phone} editMode={editAzienda}>
             <Input label="Telefono" value={form.phone ?? ''} onChange={(v) => setForm((p) => ({ ...p, phone: v }))} placeholder="+39 ..." />

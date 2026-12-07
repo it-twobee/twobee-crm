@@ -44,6 +44,8 @@ export type RevenueStream = {
   billing: Billing
   amount: number
   vat_rate: number
+  /** §528 — ogni quanti mesi si emette la fattura di un canone: 1, 2, 3, 6, 12 */
+  invoice_every?: number
   start_date: string | null
   end_date: string | null
   status: StreamStatus
@@ -126,6 +128,55 @@ export function coveredProjects(s: RevenueStream, coverage?: Coverage): string[]
   if (listed.length > 1) return listed
   return s.project_id ? [s.project_id] : []
 }
+
+/**
+ * §531 — le quote di un accordo che copre più progetti, da `revenue_stream_projects.share_pct`
+ * (frazioni di 1). Accordo → progetto → quota; `null` = non dichiarata.
+ */
+export type Shares = Map<string, Map<string, number | null>>
+
+export type RipartoStato = 'singolo' | 'uguali' | 'definite' | 'incoerenti'
+
+/**
+ * Come si divide un accordo fra i progetti che copre.
+ *
+ *  · un progetto solo → tutto lì;
+ *  · nessuna quota scritta → **parti uguali** (la regola della 188);
+ *  · quote scritte su tutti e che fanno 100% → quelle;
+ *  · altrimenti **incoerenti**: il motore non le riscala di nascosto e non
+ *    attribuisce niente — il margine dice n/d invece di un numero inventato.
+ */
+export function ripartoAccordo(s: RevenueStream, coverage?: Coverage, shares?: Shares): { stato: RipartoStato; quote: Record<string, number> } {
+  const ids = coveredProjects(s, coverage)
+  if (ids.length === 0) return { stato: 'singolo', quote: {} }
+  if (ids.length === 1) return { stato: 'singolo', quote: { [ids[0]]: 1 } }
+  const dichiarate = ids.map(id => shares?.get(s.id)?.get(id) ?? null)
+  if (dichiarate.every(q => q === null)) return { stato: 'uguali', quote: Object.fromEntries(ids.map(id => [id, 1 / ids.length])) }
+  const somma = dichiarate.reduce<number>((t, q) => t + (q ?? 0), 0)
+  if (dichiarate.some(q => q === null) || Math.abs(somma - 1) > 0.0101) return { stato: 'incoerenti', quote: {} }
+  return { stato: 'definite', quote: Object.fromEntries(ids.map((id, i) => [id, dichiarate[i] as number])) }
+}
+
+/**
+ * Gli accordi che pesano su un progetto, **con il valore che gli spetta**: un
+ * accordo condiviso entra con `amount × quota`, uno solo del progetto per intero.
+ * Servono a leggere il margine; per modificare un accordo si usa l'originale.
+ */
+export function accordiDelProgetto(streams: RevenueStream[], projectId: string, coverage?: Coverage, shares?: Shares): RevenueStream[] {
+  const out: RevenueStream[] = []
+  for (const s of streams) {
+    const ids = coveredProjects(s, coverage)
+    if (!ids.includes(projectId)) continue
+    if (ids.length === 1) { out.push(s); continue }
+    const q = ripartoAccordo(s, coverage, shares).quote[projectId]
+    if (q !== undefined) out.push({ ...s, amount: Math.round(s.amount * q * 100) / 100 })
+  }
+  return out
+}
+
+/** gli accordi condivisi le cui quote non tornano: il margine dei loro progetti non è attribuibile */
+export const accordiIncoerenti = (streams: RevenueStream[], coverage?: Coverage, shares?: Shares) =>
+  streams.filter(s => s.status !== 'bozza' && ripartoAccordo(s, coverage, shares).stato === 'incoerenti')
 
 /** Il progetto da scrivere sulla riga: uno solo, oppure nessuno. */
 const singleProject = (ids: string[]) => (ids.length === 1 ? ids[0] : null)

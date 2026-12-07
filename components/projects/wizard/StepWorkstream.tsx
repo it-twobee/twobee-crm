@@ -69,13 +69,11 @@ export function StepWorkstream({
   })
 
   return (
-    <div>
+    <div id="wiz-servizio" className="scroll-mt-2">
       <StepHead
-        title="Cosa consegniamo?"
+        title="Che servizio è?"
         hint="Il servizio dà il nome al progetto. Sotto scegli da dove parte la struttura."
-        aside={picks.length > 0
-          ? <span className="text-2xs font-semibold text-gold-text tabular shrink-0">{picks.length} selezionati</span>
-          : undefined}
+        aside={undefined}
       />
 
       {picks.length > 0 && (
@@ -90,14 +88,6 @@ export function StepWorkstream({
                   <Sparkles className="w-3 h-3" />su misura
                 </span>
               )}
-              <button type="button" onClick={() => move(i, -1)} disabled={i === 0}
-                aria-label="Sposta su" className="text-text-tertiary hover:text-text-primary disabled:opacity-25">
-                <ArrowUp className="w-3.5 h-3.5" />
-              </button>
-              <button type="button" onClick={() => move(i, 1)} disabled={i === picks.length - 1}
-                aria-label="Sposta giù" className="text-text-tertiary hover:text-text-primary disabled:opacity-25">
-                <ArrowDown className="w-3.5 h-3.5" />
-              </button>
               <button type="button" onClick={() => setPicks(ps => ps.filter(x => x.key !== p.key))}
                 aria-label={`Togli ${p.label}`} className="text-text-tertiary hover:text-error">
                 <X className="w-3.5 h-3.5" />
@@ -108,7 +98,7 @@ export function StepWorkstream({
       )}
 
       <div className="space-y-3">
-        <SearchInput value={q} onChange={setQ} placeholder="Cerca a catalogo o scrivi un servizio nuovo…" autoFocus />
+        <SearchInput value={q} onChange={setQ} placeholder="Cerca nel catalogo o scrivi un servizio nuovo…" autoFocus />
 
         {/* §394 — l'elenco è quello di ogni altro «nuovo workstream»: qui si
             sceglie anche il servizio del progetto, quindi niente altre aree. */}
@@ -125,16 +115,19 @@ export function StepWorkstream({
           }}
           onPick={pick => {
             if (pick.custom) {
-              setPicks(ps => [...ps, { key: `custom:${nk()}`, label: pick.label, service_type: pick.service_type, service_subtype: null, custom: true }])
+              // §519 — un progetto è un servizio: scegliere sostituisce
+              setPicks([{ key: `custom:${nk()}`, label: pick.label, service_type: pick.service_type, service_subtype: null, custom: true }])
               setQ('')
               return
             }
             const k = keyOf(pick)
             setPicks(ps => ps.some(p => p.key === k)
-              ? ps.filter(p => p.key !== k)
-              : [...ps, { key: k, label: pick.label, service_type: pick.service_type, service_subtype: pick.service_subtype, custom: false }])
+              ? []
+              : [{ key: k, label: pick.label, service_type: pick.service_type, service_subtype: pick.service_subtype, custom: false }])
           }}
         />
+
+        <a href="/impostazioni/catalogo" className="inline-block text-2xs font-semibold text-text-secondary hover:text-text-primary">Gestisci il catalogo dei servizi</a>
 
         {picks.length > 0 && (
           <DaDovePartiamo

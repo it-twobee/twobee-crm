@@ -36,9 +36,11 @@ export const LIMITI = {
   latoSticker: 512,
 } as const
 
-/** Chi entra: lo staff interno attivo. Il portale cliente no, mai. */
+/** Chi entra: lo staff interno attivo e chi ha il solo Social. Il portale cliente no, mai. */
 export function canSeeLavagna(p: { role?: string | null; app_role?: string | null; is_active?: boolean | null } | null): boolean {
   if (!p || p.is_active === false) return false
+  // §517 — l'accesso «solo Social» è un ospite per la RLS, ma la lavagna passa dal server
+  if (p.app_role === 'smm') return true
   if (p.role === 'admin') return isAdminRole(p.app_role)
   if (p.role === 'team') return isWorkspaceRole(p.app_role) || p.app_role === 'viewer'
   return false

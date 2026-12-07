@@ -1,10 +1,12 @@
-import type { SavedInvoiceShare } from '@/lib/lab-invoice-bank'
+import type { InvoiceBankMark, SavedInvoiceShare } from '@/lib/lab-invoice-bank'
 import type { LabBankTx } from '@/lib/lab-bank'
 import { invoiceEconomicLinks } from '@/lib/lab-invoices'
 
 type Row = Record<string, unknown>
 export type LabConnectionData = {
   invoiceShares?: SavedInvoiceShare[]
+  /** §538 — fatture senza movimento in banca: pagate da una fonte esterna, o in attesa */
+  invoiceMarks?: InvoiceBankMark[]
   revenue: Row[]; costs: Row[]; months: Row[]; allocations: Row[]; legacy: Row[]
   slips: Row[]; hrInvoices: Row[]; pdfs: Row[]; salaryLinks: Row[]; people: Row[]
   f24: Row[]; f24Lines: Row[]; settlements: Row[]; payouts: Row[]
@@ -32,35 +34,35 @@ function collector() {
 function addPerson(c: ReturnType<typeof collector>, data: LabConnectionData, personId: unknown, month: string | null, origin: string) {
   const person = data.people.find(p => p.id === personId)
   if (!person || !id(person.id) || !month) { c.issue('Risorsa o competenza del documento da raccordare'); return }
-  c.add(`/lab/risorse?m=${month}&persona=${enc(String(person.id))}#risorsa-${enc(String(person.id))}`, `${String(person.full_name || 'Risorsa')} · ${month.slice(0, 7)}`, origin)
+  c.add(`/economics/risorse?m=${month}&persona=${enc(String(person.id))}#risorsa-${enc(String(person.id))}`, `${String(person.full_name || 'Risorsa')} · ${month.slice(0, 7)}`, origin)
 }
 
 function addLine(c: ReturnType<typeof collector>, data: LabConnectionData, lineId: string, side: 'ricavo' | 'costo', origin: string) {
   const row = (side === 'ricavo' ? data.revenue : data.costs).find(r => r.id === lineId)
   if (!row) { c.issue(`Riga ${side} riferita ma non disponibile`); return }
   const month = monthOf(data.months.find(m => m.id === row.month_id)?.month)
-  if (month) c.add(`/lab/conto-economico?m=${month}&vista=maturato&riga=${enc(lineId)}&tipoRiga=${side}#righe-economiche`, `${String(row.label || side)} · ${month.slice(0, 7)}`, origin)
+  if (month) c.add(`/economics/conto-economico?m=${month}&vista=maturato&riga=${enc(lineId)}&tipoRiga=${side}#righe-economiche`, `${String(row.label || side)} · ${month.slice(0, 7)}`, origin)
   else c.issue(`Competenza della riga ${side} da raccordare`)
-  if (id(row.invoice_id)) c.add(`/lab/fatturazione?documento=${enc(String(row.invoice_id))}`, 'Fattura riferita dalla riga', origin)
-  if (side === 'ricavo' && id(row.stream_id)) c.add(`/lab/accordi?accordo=${enc(String(row.stream_id))}`, 'Accordo della riga', origin)
+  if (id(row.invoice_id)) c.add(`/economics/fatturazione?documento=${enc(String(row.invoice_id))}`, 'Fattura riferita dalla riga', origin)
+  if (side === 'ricavo' && id(row.stream_id)) c.add(`/economics/accordi?accordo=${enc(String(row.stream_id))}`, 'Accordo della riga', origin)
 }
 
 function addF24(c: ReturnType<typeof collector>, data: LabConnectionData, f24Id: string, origin: string) {
   const head = data.f24.find(f => f.id === f24Id)
   if (!head) { c.issue('Modello F24 riferito ma non disponibile'); return }
-  c.add(`/lab/risorse?vista=versamenti&f24=${enc(f24Id)}#f24-${enc(f24Id)}`, `F24 · scadenza ${String(head.due_date || 'n/d')}`, origin)
+  c.add(`/economics/risorse?vista=versamenti&f24=${enc(f24Id)}#f24-${enc(f24Id)}`, `F24 · scadenza ${String(head.due_date || 'n/d')}`, origin)
   for (const line of data.f24Lines.filter(l => l.doc_id === f24Id && id(l.vat_settlement_id))) {
     const settlement = data.settlements.find(s => s.id === line.vat_settlement_id)
     if (!settlement || !Number.isInteger(Number(settlement.year)) || ![1, 2, 3, 4].includes(Number(settlement.quarter))) { c.issue('Liquidazione IVA riferita dal modello da raccordare'); continue }
     const key = `${settlement.year}-T${settlement.quarter}`
-    c.add(`/lab/iva?periodo=${key}`, `IVA · ${key}`, 'Componente F24 riferita alla liquidazione')
+    c.add(`/economics/iva?periodo=${key}`, `IVA · ${key}`, 'Componente F24 riferita alla liquidazione')
   }
 }
 
 export function transactionConnections(tx: LabBankTx, data: LabConnectionData): LabConnections {
   const c = collector()
-  for (const share of (data.invoiceShares ?? []).filter(s => s.tx_id === tx.id)) c.add(`/lab/fatturazione?documento=${enc(share.invoice_id)}`, 'Fattura del raccordo confermato', 'Registro raccordi')
-  if (id(tx.invoice_id)) c.add(`/lab/fatturazione?documento=${enc(tx.invoice_id!)}`, 'Fattura collegata al movimento', 'Riferimento diretto')
+  for (const share of (data.invoiceShares ?? []).filter(s => s.tx_id === tx.id)) c.add(`/economics/fatturazione?documento=${enc(share.invoice_id)}`, 'Fattura del raccordo confermato', 'Registro raccordi')
+  if (id(tx.invoice_id)) c.add(`/economics/fatturazione?documento=${enc(tx.invoice_id!)}`, 'Fattura collegata al movimento', 'Riferimento diretto')
   const addReferences = (row: Row, origin: string) => {
     if (id(row.revenue_line_id)) addLine(c, data, String(row.revenue_line_id), 'ricavo', origin)
     if (id(row.cost_line_id)) addLine(c, data, String(row.cost_line_id), 'costo', origin)
@@ -68,7 +70,7 @@ export function transactionConnections(tx: LabBankTx, data: LabConnectionData): 
     if (id(row.payout_id)) {
       const payout = data.payouts.find(p => p.id === row.payout_id)
       const month = monthOf(data.months.find(m => m.id === payout?.month_id)?.month)
-      if (payout && month) c.add(`/lab/conto-economico?m=${month}#compensi`, `Compensi · ${String(payout.person_label || 'Beneficiario da verificare')} · ${month.slice(0, 7)}`, origin)
+      if (payout && month) c.add(`/economics/compensi?m=${month}`, `Compensi · ${String(payout.person_label || 'Beneficiario da verificare')} · ${month.slice(0, 7)}`, origin)
       else c.issue('Registro compensi o competenza riferita da raccordare')
     }
   }
@@ -84,7 +86,7 @@ export function transactionConnections(tx: LabBankTx, data: LabConnectionData): 
     const invoice = data.hrInvoices.find(i => i.id === tx.hr_invoice_id)
     if (invoice) {
       addPerson(c, data, invoice.person_id, monthOf(invoice.month), 'Riferimento alla fattura HR')
-      if (id(invoice.invoice_id)) c.add(`/lab/fatturazione?documento=${enc(String(invoice.invoice_id))}`, 'Fattura canonica della risorsa', 'Riferimento dal registro HR')
+      if (id(invoice.invoice_id)) c.add(`/economics/fatturazione?documento=${enc(String(invoice.invoice_id))}`, 'Fattura canonica della risorsa', 'Riferimento dal registro HR')
     } else c.issue('Fattura HR riferita ma non disponibile')
   }
   for (const link of data.salaryLinks.filter(l => l.tx_id === tx.id)) {

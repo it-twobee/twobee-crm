@@ -17,7 +17,7 @@ const invoices = toLabInvoices([
   { id: 'b', direction: 'emessa', sign: 1, taxable: 200, total: 244, issued_on: '2026-03-01', currency: 'EUR' },
   { id: 'usd', direction: 'emessa', sign: 1, taxable: 999, total: 999, issued_on: '2026-01-01', currency: 'USD' },
 ].map(row => ({ ...row, withholding: 0, vat_amount: row.total - row.taxable })))
-const monthly = invoiceMonthlyChart(invoices, 'emessa', '/lab/fatturazione?tipo=emessa&stato=note&q=prova')
+const monthly = invoiceMonthlyChart(invoices, 'emessa', '/economics/fatturazione?tipo=emessa&stato=note&q=prova')
 assert.deepEqual(monthly.map(m => m.values.documents), [80, 0, 200])
 assert.equal(new URL(monthly[0].href!, 'https://lab.invalid').searchParams.get('stato'), 'note')
 assert.equal(new URL(monthly[0].href!, 'https://lab.invalid').searchParams.get('q'), 'prova')

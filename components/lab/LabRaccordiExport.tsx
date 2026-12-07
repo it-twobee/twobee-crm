@@ -16,7 +16,7 @@ export default function LabRaccordiExport({ anni, oggi }: { anni: number[]; oggi
       <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl border border-border-interactive px-3 text-sm text-text-primary hover:bg-surface-hover">
         <Download className="h-4 w-4" aria-hidden />Esporta per il commercialista
       </summary>
-      <form method="get" action="/api/lab/raccordi/export" className="absolute right-0 z-30 mt-2 w-72 max-w-[90vw] space-y-3 rounded-2xl border border-border bg-surface p-4 shadow-soft">
+      <form method="get" action="/api/economics/raccordi/export" className="absolute right-0 z-30 mt-2 w-72 max-w-[90vw] space-y-3 rounded-2xl border border-border bg-surface p-4 shadow-soft">
         <label className="block space-y-1 text-sm font-semibold text-text-primary">Periodo
           <select name="periodo" value={periodo} onChange={e => setPeriodo(e.target.value)} className={campo}>
             {TIPI.map(([v, n]) => <option key={v} value={v}>{n}</option>)}

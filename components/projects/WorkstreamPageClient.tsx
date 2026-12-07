@@ -181,7 +181,7 @@ export function WorkstreamPageClient({
               {canEdit ? (
                 <select value={ws.status} disabled={pending}
                   onChange={e => act(() => updateWorkstream(ws.id, project.id, { status: e.target.value as WorkstreamStatus }), 'Stato aggiornato')}
-                  aria-label="Stato workstream"
+                  aria-label="Stato"
                   className="text-2xs font-semibold bg-background border border-border-interactive rounded-lg px-2 py-1 text-text-primary">
                   {WS_STATUS.map(s => <option key={s} value={s}>{WS_STATUS_LABEL[s]}</option>)}
                 </select>
@@ -223,7 +223,7 @@ export function WorkstreamPageClient({
             </div>
             {editingName && canEdit ? (
               // eslint-disable-next-line jsx-a11y/no-autofocus
-              <input value={wsName} onChange={e => setWsName(e.target.value)} autoFocus aria-label="Nome workstream"
+              <input value={wsName} onChange={e => setWsName(e.target.value)} autoFocus aria-label="Nome"
                 onBlur={() => { if (wsName.trim() && wsName !== ws.name) act(() => updateWorkstream(ws.id, project.id, { name: wsName.trim() }), 'Nome aggiornato'); else setWsName(ws.name); setEditingName(false) }}
                 onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setWsName(ws.name); setEditingName(false) } }}
                 className="w-full text-2xl sm:text-3xl font-black text-text-primary font-heading bg-background border border-border-interactive rounded-lg px-2 py-1" />
@@ -371,9 +371,9 @@ export function WorkstreamPageClient({
           {/* elimina workstream */}
           {canEdit && (
             <div className="pt-4 border-t border-border">
-              <button onClick={() => { if (confirm(`Eliminare la workstream "${ws.name}" e tutto il suo contenuto?`)) { act(() => deleteWorkstream(ws.id, project.id)); router.push(`${backHref}?tab=workstream`) } }}
+              <button onClick={() => { if (confirm(`Eliminare "${ws.name}" e tutto il suo contenuto?`)) { act(() => deleteWorkstream(ws.id, project.id)); router.push(`${backHref}?tab=workstream`) } }}
                 className="flex items-center gap-1 text-2xs font-semibold text-error hover:opacity-80">
-                <Trash2 className="w-3.5 h-3.5" />Elimina workstream
+                <Trash2 className="w-3.5 h-3.5" />Elimina
               </button>
             </div>
           )}

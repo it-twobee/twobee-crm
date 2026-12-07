@@ -10,7 +10,7 @@
  * versione: cambiare brand o vista non lo perde.
  */
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, BadgeCheck, Check, ClipboardCopy, Heart, History, Lightbulb, MessageCircle, Mic, MousePointerClick, Palette, Pencil, Search, ShieldCheck, Target, Users } from 'lucide-react'
+import { ArrowRight, BadgeCheck, BookOpenText, Check, ClipboardCopy, Heart, History, Lightbulb, MessageCircle, Mic, MousePointerClick, Palette, Pencil, Search, ShieldCheck, Target, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { aggiungiSegnale, approvaBrief, salvaBrief, verificaSegnale } from '@/app/actions/social-ped'
 import { CAMPI_BRIEF, briefMancante, type Brief } from '@/lib/social-ped'
@@ -18,9 +18,11 @@ import type { DatiSocial } from '@/lib/social-ped-types'
 import { Chip, Pannello, Titolo, Vuoto, bottone, campo, collegamento, nomeDi, primario, quando, useAzione } from './parti'
 import type { Navigazione } from './SocialApp'
 import { Reference } from './Reference'
+import { PerAI } from './PerAI'
 
 type Chiave = typeof CAMPI_BRIEF[number][0]
 const GUIDA: Record<Chiave, { icona: typeof Target; domanda: string; esempio: string }> = {
+  contesto: { icona: BookOpenText, domanda: 'Chi è il cliente e che cosa dobbiamo sapere?', esempio: 'Es. storia, offerta, stagionalità, cose da evitare, competitor' },
   obiettivo: { icona: Target, domanda: 'Che cosa deve succedere grazie ai contenuti?', esempio: 'Es. più richieste di preventivo dalle aziende della zona' },
   pubblico: { icona: Users, domanda: 'A chi stiamo parlando?', esempio: 'Es. titolari di piccole imprese, 35–55 anni, che decidono da soli' },
   messaggio: { icona: MessageCircle, domanda: 'La cosa che devono ricordare', esempio: 'Es. consegniamo nei tempi detti, e lo dimostriamo' },
@@ -229,7 +231,7 @@ function Tela({ dati, voce, aggiunta }: { dati: DatiSocial; voce: Voce; aggiunta
       <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
         {CAMPI_BRIEF.map(([k, nome], i) => (
           <Scheda key={k} chiave={k} nome={nome} valore={campi[k] ?? ''} cambiata={diversa(k, campi)} aperta={aperta === k} scrive={scrive}
-            obbligatoria={k !== 'tono' && k !== 'format'} ultima={i === CAMPI_BRIEF.length - 1 && n >= CAMPI_BRIEF.length - 1}
+            obbligatoria={k !== 'contesto' && k !== 'tono' && k !== 'format'} ultima={i === CAMPI_BRIEF.length - 1 && n >= CAMPI_BRIEF.length - 1}
             onApri={() => setAperta(k)} onChiudi={() => setAperta(null)} onAvanti={() => avanti(k)} onCambia={v => setCampi(c => ({ ...c, [k]: v }))} />
         ))}
       </div>
@@ -348,6 +350,11 @@ export function Direzione({ dati, nav }: { dati: DatiSocial; nav: Navigazione })
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <Tela key={`${scelta.id}:${ultimoBrief(dati, scelta.id)?.version ?? 0}`} dati={dati} voce={scelta} aggiunta={aggiunta?.brand === scelta.id ? aggiunta : null} />
             <div className="space-y-4">
+              <PerAI key={`ai-${scelta.id}`} contesto={{
+                brand: scelta.nome, cliente: scelta.cliente, brief: ultimoBrief(dati, scelta.id)?.fields ?? {}, approvato: !!ultimoBrief(dati, scelta.id)?.approved_at,
+                reference: dati.ciclo?.reference.filter(r => r.project_id === scelta.id) ?? [],
+                contributi: dati.segnali.filter(s => s.project_id === scelta.id).map(s => ({ text: s.text, source: s.source, verificato: !!s.verified_at })),
+              }} />
               <Reference key={`r-${scelta.id}`} dati={dati} brand={scelta.id} />
               <Contributi key={scelta.id} dati={dati} brand={scelta.id}
                 onPorta={scrive ? (c, testo) => setAggiunta(a => ({ brand: scelta.id, campo: c, testo, n: (a?.n ?? 0) + 1 })) : null} />

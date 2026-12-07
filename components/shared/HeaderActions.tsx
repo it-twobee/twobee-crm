@@ -18,7 +18,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Bell, LogOut, User, Settings, ChevronDown, Crown, CheckCheck } from 'lucide-react'
+import { Bell, LogOut, User, Settings, ChevronDown, Crown, CheckCheck, ShieldCheck } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { toast } from 'sonner'
 import { getInitials } from '@/lib/utils'
@@ -222,6 +222,11 @@ export function HeaderActions({ profile, portal = 'admin' }: {
                     <Settings className="w-4 h-4" /> Impostazioni
                   </Link>
                 )}
+                {/* §525 — il codice a due passaggi: da ogni portale, anche dove non c'è un profilo */}
+                <Link href="/sicurezza" onClick={() => setDropdownOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2 text-sm text-text-secondary hover:text-text-primary hover:bg-surface-hover rounded-xl transition-colors">
+                  <ShieldCheck className="w-4 h-4" /> Codice a due passaggi
+                </Link>
                 <button onClick={handleLogout}
                   className="w-full flex items-center gap-2 px-3 py-2 text-sm text-error hover:bg-error/10 rounded-xl transition-colors">
                   <LogOut className="w-4 h-4" /> Esci

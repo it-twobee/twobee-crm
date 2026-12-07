@@ -574,5 +574,21 @@ console.log('\n— §208: il netto si fa mese per mese, sulla rata di quel mese 
   eq('i costi del mese restano quelli usciti', giusta.costs.actual, 3000)
 }
 
+console.log('\n— Più commerciali sullo stesso cliente —')
+{
+  // growth 10.000: provvigione 15% = 1.500, divisa fra i nominati
+  const due = computeMonth([rev({ amount_net: 10000, kind: 'growth', sales_owner: 'Walter Giacobbe + Marco Lucci' })], [], C, partners)
+  is('due soci: due righe di provvigione', due.salesByOwner.map(o => o.label).sort(), ['Marco Lucci', 'Walter Giacobbe'])
+  eq('due soci: 750 a testa', due.salesByOwner[0].amount, 750)
+  eq('due soci: somma = 1.500', due.salesByOwner.reduce((n, o) => n + o.amount, 0), 1500)
+  const tre = computeMonth([rev({ amount_net: 10000, kind: 'growth', sales_owner: 'Walter, Marco e Toto' })], [], C, partners)
+  is('tre soci: tre righe', tre.salesByOwner.length, 3)
+  eq('tre soci: somma = 1.500', tre.salesByOwner.reduce((n, o) => n + o.amount, 0), 1500)
+  const dispari = computeMonth([rev({ amount_net: 10000.01, kind: 'growth', sales_owner: 'A + B + C' })], [], C, partners)
+  eq('resto al centesimo sul primo: somma esatta', dispari.salesByOwner.reduce((n, o) => n + o.amount, 0), 1500)
+  const uno = computeMonth([rev({ amount_net: 10000, kind: 'growth', sales_owner: 'Walter' })], [], C, partners)
+  is('un solo nome: invariato', uno.salesByOwner.map(o => [o.label, o.amount]), [['Walter', 1500]])
+}
+
 console.log(fail === 0 ? '\nTutti i controlli passano.' : `\n${fail} controlli falliti.`)
 process.exit(fail ? 1 : 0)

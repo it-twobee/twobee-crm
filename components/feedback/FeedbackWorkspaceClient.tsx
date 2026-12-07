@@ -7,7 +7,7 @@ import { formatDistanceToNow } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { Lightbulb, Wand2, PlusSquare, ChevronUp, Loader2, ImagePlus } from 'lucide-react'
 import { getInitials } from '@/lib/utils'
-import { createFeedback, voteFeedback } from '@/app/actions/feedback'
+import { createFeedback, voteFeedback, rispondiChiarimento } from '@/app/actions/feedback'
 import { ImagePicker, AttachmentThumbs, uploadFeedbackImages, MAX_IMAGES } from './attachments'
 import { FeedbackItem, FeedbackSection, FeedbackKind, STATUS_LABELS, STATUS_STYLE, KIND_LABELS, IMPACT_LABELS } from './types'
 import { SearchInput } from '@/components/shared/formkit'
@@ -280,7 +280,28 @@ function WorkspaceCard({ f, sectionLabel, voted, voting, onVote }: {
             <span className="font-semibold text-gold-text">Risposta: </span>{f.admin_note}
           </p>
         )}
+        {f.status === 'chiarimento' && <RispostaChiarimento id={f.id} />}
       </div>
     </article>
+  )
+}
+
+/** §535 — a chi ha scritto il feedback viene chiesto un chiarimento: qui risponde, e il feedback torna in valutazione */
+function RispostaChiarimento({ id }: { id: string }) {
+  const router = useRouter()
+  const [testo, setTesto] = useState('')
+  const [busy, setBusy] = useState(false)
+  return (
+    <div className="mt-2 space-y-2">
+      <textarea value={testo} onChange={e => setTesto(e.target.value)} rows={3} aria-label="Risposta al chiarimento"
+        placeholder="Scrivi qui la risposta" className={`${inputCls} resize-none`} />
+      <button type="button" disabled={busy || testo.trim().length < 3} onClick={async () => {
+        setBusy(true)
+        const r = await rispondiChiarimento(id, testo)
+        setBusy(false)
+        if (!r.ok) { toast.error(r.error ?? 'Errore'); return }
+        toast.success('Risposta inviata'); setTesto(''); router.refresh()
+      }} className="rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-on-gold disabled:opacity-40">Invia risposta</button>
+    </div>
   )
 }

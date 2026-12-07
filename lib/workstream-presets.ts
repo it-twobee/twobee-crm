@@ -272,7 +272,6 @@ export type ModelloNodo = {
   descrizione: string | null
   frequenza: string | null
   priorita: string | null
-  ore: number | null
   ruolo: string | null
   /** giorni dall'avvio del progetto, se il modello ha un'ancora */
   giorni: number | null
@@ -287,7 +286,6 @@ type NodoPieno = {
   description?: string | null
   frequency?: string | null
   priority?: string | null
-  estimated_hours?: number | null
   suggested_owner_role?: string | null
   relative_due_days?: number | null
   sort_order?: number
@@ -326,7 +324,6 @@ export function modelliDiTipo(
           descrizione: n.description ?? null,
           frequenza: n.frequency ?? null,
           priorita: n.priority ?? null,
-          ore: n.estimated_hours ?? null,
           ruolo: n.suggested_owner_role ?? null,
           giorni: n.relative_due_days ?? null,
         })
@@ -340,7 +337,6 @@ export function modelliDiTipo(
         gia.descrizione = n.description ?? null
         gia.frequenza = n.frequency ?? null
         gia.priorita = n.priority ?? null
-        gia.ore = n.estimated_hours ?? null
         gia.ruolo = n.suggested_owner_role ?? null
         gia.giorni = n.relative_due_days ?? null
       }

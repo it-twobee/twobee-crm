@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { revalidatePath } from 'next/cache'
+import { faCiclo } from '@/lib/org-chart'
 
 async function assertAdmin() {
   const sb = await createClient()
@@ -12,18 +13,31 @@ async function assertAdmin() {
   if (profile?.role !== 'admin') throw new Error('Permesso negato')
 }
 
-export async function createOrgUnit(name: string, color: string, position: number) {
+export async function createOrgUnit(name: string, color: string, position: number, parentId: string | null = null) {
   await assertAdmin()
   const { data, error } = await createAdminClient()
-    .from('org_units').insert({ name, color, position }).select().single()
+    .from('org_units').insert({ name, color, position, parent_id: parentId }).select().single()
   if (error) throw new Error(error.message)
   revalidatePath('/hr')
   return data
 }
 
-export async function updateOrgUnit(id: string, updates: { name?: string; color?: string; responsibilities?: string | null; lead_id?: string | null }) {
+export async function updateOrgUnit(id: string, updates: {
+  name?: string; color?: string; responsibilities?: string | null; lead_id?: string | null
+  parent_id?: string | null; pos_x?: number | null; pos_y?: number | null
+}) {
   await assertAdmin()
-  const { error } = await createAdminClient().from('org_units').update(updates).eq('id', id)
+  const db = createAdminClient()
+  // §521 — il grafico non gira su sé stesso: il controllo sta qui, non nel disegno
+  if (updates.parent_id) {
+    const { data: tutte } = await db.from('org_units').select('id, parent_id')
+    if (faCiclo((tutte ?? []) as { id: string; parent_id: string | null }[], id, updates.parent_id)) throw new Error('Un’unità non può dipendere da una delle sue dipendenti')
+  }
+  for (const k of ['pos_x', 'pos_y'] as const) {
+    const v = updates[k]
+    if (v != null && (!Number.isFinite(v) || Math.abs(v) > 20000)) throw new Error('Posizione non valida')
+  }
+  const { error } = await db.from('org_units').update(updates).eq('id', id)
   if (error) throw new Error(error.message)
   revalidatePath('/hr')
 }

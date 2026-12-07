@@ -32,7 +32,7 @@ const lines = [
 ]
 assert.deepEqual(installmentLines('r1', lines).map(l => l.id), ['a'], 'Stesso contratto non attribuisce una fattura a tutte le rate')
 assert.deepEqual(installmentLines('missing', lines), [])
-for (const path of ['lib/lab-deals-load.ts', 'app/(dashboard)/lab/accordi/page.tsx']) {
+for (const path of ['lib/lab-deals-load.ts', 'app/(dashboard)/economics/(lab)/accordi/page.tsx']) {
   const source = readFileSync(path, 'utf8')
   assert.match(source, /await requireLabAdmin\(\)/)
   assert.doesNotMatch(source, /\.\s*(insert|update|upsert|delete|rpc)\s*\(/)

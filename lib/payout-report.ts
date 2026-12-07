@@ -28,7 +28,7 @@
  * su ogni macchina senza portarsi dietro un motore di stampa — e il file resta
  * leggibile anche fra due anni, quando il tool avrà un'altra faccia.
  */
-import { monthLabel, pct as plPct, type PlConfig, type PlTotals, type QuotaRow } from '@/lib/pl'
+import { monthLabel, splitOwners, pct as plPct, type PlConfig, type PlTotals, type QuotaRow } from '@/lib/pl'
 import { mergePeople } from '@/lib/cash-certify'
 import type { PayoutWindow } from '@/lib/payout-window'
 import { eur2 } from '@/lib/money'
@@ -163,7 +163,7 @@ export function payoutPeople(i: Pick<PayoutReportInput, 't' | 'lines' | 'owners'
      `mergePeople`, che è la regola che esiste già. */
   const merged = mergePeople(
     t.perPartner.map(p => ({ id: p.partner.id, label: p.partner.label })),
-    Array.from(new Set([...(i.owners ?? []), ...t.salesByOwner.map(s => s.label)])))
+    Array.from(new Set([...(i.owners ?? []).flatMap(o => splitOwners(o)), ...t.salesByOwner.map(s => s.label)])))
 
   return merged.map(m => {
     const p = m.partnerId ? t.perPartner.find(x => x.partner.id === m.partnerId) : undefined

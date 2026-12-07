@@ -2,7 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getSessionUser, getSessionProfile } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { ImpostazioniClient } from '@/components/impostazioni/ImpostazioniClient'
-import { SUPER_ADMIN_EMAILS } from '@/lib/permissions'
+import { SUPER_ADMIN_EMAILS, isAdminRole } from '@/lib/permissions'
 import type { Profile, RolePermission, Invitation } from '@/lib/types/database'
 import { PROFILE_COLUMNS } from '@/lib/profile-columns'
 
@@ -16,7 +16,8 @@ export default async function ImpostazioniPage() {
   const profile = await getSessionProfile()
   if (!profile) redirect('/login')
 
-  const isAdmin = SUPER_ADMIN_EMAILS.includes(profile.email) || profile.app_role === 'admin'
+  // §522 — un founder è admin di funzione: restava fuori dalla pagina che governa le persone
+  const isAdmin = SUPER_ADMIN_EMAILS.includes(profile.email) || isAdminRole(profile.app_role)
   if (!isAdmin) redirect('/dashboard')
 
   const [
