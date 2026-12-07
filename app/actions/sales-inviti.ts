@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { createActorClient, createAdminClient } from '@/lib/supabase/admin'
-import { requireSalesInvite } from '@/lib/sales-guard'
+import { requireSalesConfig, requireSalesInvite } from '@/lib/sales-guard'
 import { uuid } from '@/lib/sales'
 import { randomBytes } from 'crypto'
 import { emailSegnaposto } from '@/lib/sales-link-libero'
@@ -85,5 +85,19 @@ export async function rifiutaCommerciale(id: string) {
   const { error } = await db.auth.admin.deleteUser(profilo)
   if (error) throw new Error('Rifiuto non riuscito')
   await db.from('invitations').delete().eq('id', invito)
+  revalidatePath('/vendite/inviti'); revalidatePath('/impostazioni/commerciale')
+}
+
+/** accesso di un account «solo Commerciale»: spento non entra, acceso sì. Lo decide l'admin, e mai su un altro ruolo */
+export async function setCommercialeAttivo(profileId: string, attivo: boolean) {
+  const actor = await requireSalesConfig()
+  uuid(profileId)
+  if (typeof attivo !== 'boolean') throw new Error('Richiesta non valida')
+  if (profileId === actor) throw new Error('Non puoi spegnere il tuo accesso')
+  const db = createAdminClient()
+  const { data: p } = await db.from('profiles').select('app_role').eq('id', profileId).maybeSingle()
+  if (!p || p.app_role !== 'commerciale') throw new Error('Vale solo per gli account «solo Commerciale»')
+  const { error } = await db.from('profiles').update({ is_active: attivo }).eq('id', profileId).eq('app_role', 'commerciale')
+  if (error) throw new Error('Operazione non riuscita')
   revalidatePath('/vendite/inviti'); revalidatePath('/impostazioni/commerciale')
 }
