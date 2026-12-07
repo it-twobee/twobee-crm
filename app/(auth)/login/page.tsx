@@ -11,7 +11,7 @@ import { portalLoginDestination } from '@/lib/portal/access'
 
 export default function LoginPage() {
   const router = useRouter()
-  const [blocco, setBlocco] = useState<'attesa' | 'profilo' | null>(null)
+  const [blocco, setBlocco] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -30,13 +30,13 @@ export default function LoginPage() {
     const { data: p, error } = await supabase.from('profiles').select('app_role, is_active').eq('id', user.id).maybeSingle()
     if (error) return meta // la lettura è fallita: decide il middleware
     if (!p || p.is_active === false) {
-      setBlocco(p ? 'attesa' : 'profilo')
-      setLoading(false)
       await supabase.auth.signOut()
+      if (p) router.replace('/attesa')
+      else { setBlocco(true); setLoading(false) }
       return null
     }
     return meta === '/dashboard' ? sezioneUnica(p.app_role) ?? meta : meta
-  }, [])
+  }, [router])
 
   /* dopo la password: se c'è un codice da dare si chiede qui, altrimenti si entra.
      Il controllo vero sta nel middleware; questo è il modo di superarlo. */
@@ -57,9 +57,9 @@ export default function LoginPage() {
   useEffect(() => {
     // arrivati dal middleware con un account che non può entrare: si dice perché e si chiude la sessione
     const q = new URLSearchParams(window.location.search)
-    const motivo = q.has('attesa') ? 'attesa' : q.has('profilo') ? 'profilo' : null
-    if (motivo) { setBlocco(motivo); void createClient().auth.signOut() }
-  }, [])
+    if (q.has('attesa')) router.replace('/attesa')
+    else if (q.has('profilo')) { setBlocco(true); void createClient().auth.signOut() }
+  }, [router])
 
   useEffect(() => {
     const supabase = createClient()
@@ -140,9 +140,7 @@ export default function LoginPage() {
           </p>
         </div>
 
-        {blocco && <p role="status" className="mb-4 rounded-2xl border border-border bg-surface px-4 py-3 text-center text-sm text-text-secondary">{blocco === 'attesa'
-          ? 'Il tuo accesso non è ancora attivo: se ti sei appena registrato, un amministratore di TwoBee deve approvarlo.'
-          : 'Questo account non ha un profilo in TwoBee OS: chiedi a un amministratore un nuovo invito.'}</p>}
+        {blocco && <p role="status" className="mb-4 rounded-2xl border border-border bg-surface px-4 py-3 text-center text-sm text-text-secondary">Questo account non ha un profilo in TwoBee OS: chiedi a un amministratore un nuovo invito.</p>}
 
         {/* Card */}
         <div className="glass-strong rounded-3xl p-8 shadow-pop animate-scale-in">

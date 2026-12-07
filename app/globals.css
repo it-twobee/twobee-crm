@@ -15,7 +15,8 @@
    ~1.9:1 as text on a white surface. --color-gold stays vivid for fills;
    --color-gold-text darkens in light mode so gold *text* clears 4.5:1.
    Every value below is verified against WCAG AA (4.5:1 text, 3:1 UI). */
-:root {
+:root,
+[data-theme="dark"] {
   --color-background: #0B0B0C;
   --color-surface: #141416;
   --color-surface-hover: #1B1B1E;

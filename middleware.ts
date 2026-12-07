@@ -210,7 +210,7 @@ export async function middleware(request: NextRequest) {
   }
   // senza riga in `profiles` non si sa chi sia: non entra da nessuna parte
   if (!profile.role && !profile.app_role) return pathname === '/login' ? supabaseResponse : redirectTo('/login?profilo=1')
-  if (profile?.is_active === false) return pathname === '/login' ? supabaseResponse : redirectTo('/login?attesa=1')
+  if (profile?.is_active === false) return pathname === '/login' || pathname === '/attesa' ? supabaseResponse : redirectTo('/attesa')
 
   if (process.env.MFA_DISABLED !== '1') {
     const fattore = await haFattoreAttivo(user.id)

@@ -37,7 +37,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   const { user, profile, isSuperAdmin } = await getViewer()
   if (!user) redirect('/login')
   if (!profile) redirect('/login?profilo=1')
-  if (profile.is_active === false) redirect('/login?attesa=1')
+  if (profile.is_active === false) redirect('/attesa')
   await richiediConsenso(user.id)
   if (isPortalRole(profile)) redirect('/portale')
   const casa = sezioneUnica(profile?.app_role)
