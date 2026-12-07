@@ -173,7 +173,9 @@ export async function middleware(request: NextRequest) {
 
   const redirectTo = (path: string) => {
     const url = request.nextUrl.clone()
-    url.pathname = path
+    const [percorso, query] = path.split('?')
+    url.pathname = percorso
+    if (query !== undefined) url.search = `?${query}`
     return NextResponse.redirect(url)
   }
 
@@ -206,6 +208,8 @@ export async function middleware(request: NextRequest) {
     return casa && !API_SEZIONE[casa].some((p) => pathname.startsWith(p))
       ? NextResponse.json({ error: 'Non autorizzato' }, { status: 403 }) : supabaseResponse
   }
+  // senza riga in `profiles` non si sa chi sia: non entra da nessuna parte
+  if (!profile.role && !profile.app_role) return pathname === '/login' ? supabaseResponse : redirectTo('/login?profilo=1')
   if (profile?.is_active === false) return pathname === '/login' ? supabaseResponse : redirectTo('/login?attesa=1')
 
   if (process.env.MFA_DISABLED !== '1') {

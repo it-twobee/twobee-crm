@@ -11,7 +11,7 @@ import { portalLoginDestination } from '@/lib/portal/access'
 
 export default function LoginPage() {
   const router = useRouter()
-  const [attesa, setAttesa] = useState(false)
+  const [blocco, setBlocco] = useState<'attesa' | 'profilo' | null>(null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -20,15 +20,22 @@ export default function LoginPage() {
   const [fattore, setFattore] = useState<string | null>(null)
   const [codice, setCodice] = useState('')
 
-  // chi ha una sezione sola va dritto lì, senza passare dall'indirizzo del gestionale
+  /* dove si va dopo l'accesso. `null` = non si entra: senza profilo o non attivo si chiude la
+     sessione e si dice perché, restando qui. Chi ha una sezione sola va dritto lì. */
   const destinazione = useCallback(async () => {
     const meta = portalLoginDestination(window.location.search)
-    if (meta !== '/dashboard') return meta
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return meta
-    const { data: p } = await supabase.from('profiles').select('app_role').eq('id', user.id).maybeSingle()
-    return sezioneUnica(p?.app_role) ?? meta
+    if (!user) { setLoading(false); return null }
+    const { data: p, error } = await supabase.from('profiles').select('app_role, is_active').eq('id', user.id).maybeSingle()
+    if (error) return meta // la lettura è fallita: decide il middleware
+    if (!p || p.is_active === false) {
+      setBlocco(p ? 'attesa' : 'profilo')
+      setLoading(false)
+      await supabase.auth.signOut()
+      return null
+    }
+    return meta === '/dashboard' ? sezioneUnica(p.app_role) ?? meta : meta
   }, [])
 
   /* dopo la password: se c'è un codice da dare si chiede qui, altrimenti si entra.
@@ -41,13 +48,17 @@ export default function LoginPage() {
       const totp = f?.totp?.[0]
       if (totp) { setFattore(totp.id); setLoading(false); return }
     }
-    router.push(await destinazione())
+    const meta = await destinazione()
+    if (!meta) return
+    router.push(meta)
     router.refresh()
   }, [router, destinazione])
 
   useEffect(() => {
-    // arrivati dal middleware con un account non ancora attivo: si dice perché e si chiude la sessione
-    if (new URLSearchParams(window.location.search).has('attesa')) { setAttesa(true); void createClient().auth.signOut() }
+    // arrivati dal middleware con un account che non può entrare: si dice perché e si chiude la sessione
+    const q = new URLSearchParams(window.location.search)
+    const motivo = q.has('attesa') ? 'attesa' : q.has('profilo') ? 'profilo' : null
+    if (motivo) { setBlocco(motivo); void createClient().auth.signOut() }
   }, [])
 
   useEffect(() => {
@@ -72,7 +83,9 @@ export default function LoginPage() {
     setLoading(true)
     const { error } = await createClient().auth.mfa.challengeAndVerify({ factorId: fattore, code: codice.replace(/\s/g, '') })
     if (error) { toast.error('Codice non valido o scaduto. Riprova.'); setCodice(''); setLoading(false); return }
-    router.push(await destinazione())
+    const meta = await destinazione()
+    if (!meta) return
+    router.push(meta)
     router.refresh()
   }
 
@@ -127,7 +140,9 @@ export default function LoginPage() {
           </p>
         </div>
 
-        {attesa && <p role="status" className="mb-4 rounded-2xl border border-border bg-surface px-4 py-3 text-center text-sm text-text-secondary">Il tuo accesso non è ancora attivo: se ti sei appena registrato, un amministratore di TwoBee deve approvarlo.</p>}
+        {blocco && <p role="status" className="mb-4 rounded-2xl border border-border bg-surface px-4 py-3 text-center text-sm text-text-secondary">{blocco === 'attesa'
+          ? 'Il tuo accesso non è ancora attivo: se ti sei appena registrato, un amministratore di TwoBee deve approvarlo.'
+          : 'Questo account non ha un profilo in TwoBee OS: chiedi a un amministratore un nuovo invito.'}</p>}
 
         {/* Card */}
         <div className="glass-strong rounded-3xl p-8 shadow-pop animate-scale-in">
