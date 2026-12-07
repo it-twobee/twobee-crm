@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { google } from 'googleapis'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { OSPITI_AUDIT_EMAIL } from '@/lib/sales-audit'
 import { isSuperAdminRaw, isAdminRole, isWorkspaceRole, vedeTitoliColleghi } from '@/lib/permissions'
 import { ensureCalendarWatch } from '@/lib/google-calendar'
 
@@ -77,7 +78,11 @@ export async function GET(req: NextRequest) {
   // La propria agenda sempre; quelle altrui solo allo staff interno.
   const others = requested.filter(id => id !== user.id)
   if (others.length > 0 && !canSeeColleagues(me?.role ?? null, me?.app_role ?? null, me?.email ?? null)) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    // la commerciale legge solo i due ospiti dell'audit, mai in chiaro (titoli sempre «Occupato»)
+    const ammessi = me?.app_role === 'commerciale'
+      ? (await createAdminClient().from('profiles').select('id').in('email', [...OSPITI_AUDIT_EMAIL])).data?.map(p => p.id as string) ?? []
+      : []
+    if (!others.every(id => ammessi.includes(id))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
   const timeMin = req.nextUrl.searchParams.get('timeMin') ?? new Date().toISOString()
