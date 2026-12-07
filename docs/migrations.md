@@ -50,7 +50,7 @@ non ce l'ha, si rilancia.
 
 `305_raccordi_ritenuta.sql`: **applicata** il 2026-12-07 dal SQL Editor (verificata la presenza degli oggetti in produzione, non riletta con `pg_get_functiondef`) — §552 — fattura ricevuta con ritenuta.
 
-`306_smm_area_file.sql`: **da applicare** — §536 — l'account «solo Social» carica e organizza nell'area file dei soli clienti assegnati. Si ferma da sola se le funzioni in produzione non sono quelle della 251/254. Senza, legge e scarica ma caricamento e cartelle sono rifiutati.
+`306_smm_area_file.sql`: **applicata** il 2026-12-07 dal SQL Editor (provata dall'app: l'account solo Social legge, scarica e carica sui clienti assegnati) — §536 — l'account «solo Social» carica e organizza nell'area file dei soli clienti assegnati. Si ferma da sola se le funzioni in produzione non sono quelle della 251/254. Senza, legge e scarica ma caricamento e cartelle sono rifiutati.
 
 `286_social_ped.sql`: **applicata** il 2026-11-30 dall'utente. Verificato via
 API: le 10 tabelle rispondono al server e a chi non ha fatto login rispondono
