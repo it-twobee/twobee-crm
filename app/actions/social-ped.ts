@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createActorClient } from '@/lib/supabase/admin'
 import { requireBrand, requireSocial, requireSocialGestione, requireSocialSperimentale } from '@/lib/social-ped-server'
-import { CAMPI_BRIEF, STATI_FEEDBACK, giornoValido, meseValido, problemiPunti, type Azione, type Brief, type Punto, type StatoFeedback } from '@/lib/social-ped'
+import { CAMPI_BRIEF, STATI_FEEDBACK, giornoValido, isRisorsaSocial, meseValido, problemiPunti, type Azione, type Brief, type Punto, type StatoFeedback } from '@/lib/social-ped'
 import { TAPPE } from '@/lib/social-calendario'
 import { isStorageUuid } from '@/lib/storage/access'
 
@@ -52,6 +52,10 @@ export async function assegnaClienti(cambi: CambioAssegnazione[]): Promise<{ sal
   const salvati: string[] = []
   const falliti: { clientId: string; errore: string }[] = []
   for (const c of cambi) {
+    if (c?.smmId) {
+      const { data: p } = await db.from('profiles').select('role, app_role, job_title, is_active').eq('id', uuid(c.smmId)).maybeSingle()
+      if (!p || p.is_active === false || !isRisorsaSocial(p)) { falliti.push({ clientId: String(c.clientId ?? ''), errore: 'Si assegna solo a una risorsa Social attiva' }); continue }
+    }
     const r = await prova(async () => db.rpc('social_assegna', {
       p_actor: chi.userId, p_client: uuid(c?.clientId), p_smm: c.smmId ? uuid(c.smmId) : null, p_attuale: c.attuale ? uuid(c.attuale) : null,
     }))

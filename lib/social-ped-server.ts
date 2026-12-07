@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { INTERNAL_COARSE_ROLES, isSocialOnly } from '@/lib/permissions'
 import { SOCIAL_SERVICE_TYPE } from '@/lib/social'
 import { oggiLocale } from '@/lib/calendario-lavorativo'
-import { capacitaDi, nomeBrand, puoVedere, type Capacita } from './social-ped'
+import { capacitaDi, isRisorsaSocial, nomeBrand, puoVedere, type Capacita } from './social-ped'
 import { caricaLavori } from './social-lavori-server'
 import type { DatiSocial, Evento, Ped, Versione } from './social-ped-types'
 
@@ -153,12 +153,13 @@ export async function caricaSocial(chi: ChiSocial, soloCliente?: string): Promis
       tutte<DatiSocial['segnali'][number]>('social_signals', 'id, project_id, text, source, author_id, created_at, verified_by, verified_at', ['created_at'], { colonna: 'project_id', valori: idBrand }),
       tutte<DatiSocial['passaggi'][number]>('social_cycle_steps', 'id, period, day, title, detail, owner', ['day', 'id']),
       tutte<DatiSocial['cambi'][number]>('social_assignment_history', 'id, client_id, from_id, to_id, changed_by, changed_at', ['changed_at'], { colonna: 'client_id', valori: ids }),
-      db.from('profiles').select('id, full_name, email, role, app_role, is_active').or(`role.in.(${INTERNAL_COARSE_ROLES.join(',')}),app_role.eq.smm`).order('full_name'),
+      db.from('profiles').select('id, full_name, email, role, app_role, job_title, is_active').or(`role.in.(${INTERNAL_COARSE_ROLES.join(',')}),app_role.eq.smm`).order('full_name'),
       idBrand.length ? db.from('social_contents').select('id', { count: 'exact', head: true }).in('project_id', idBrand) : Promise.resolve({ count: 0 }),
     ])
     if (profili.error) throw new Error(profili.error.message)
-    const persone = (profili.data ?? []) as { id: string; full_name: string | null; email: string | null; app_role: string | null; is_active: boolean | null }[]
-    const team = persone.filter(p => p.is_active !== false && p.app_role !== 'viewer')
+    const persone = (profili.data ?? []) as { id: string; full_name: string | null; email: string | null; role: string | null; app_role: string | null; job_title: string | null; is_active: boolean | null }[]
+    // l'elenco di chi può ricevere clienti e task social: le sole risorse Social
+    const team = persone.filter(p => p.is_active !== false && isRisorsaSocial(p))
       .map(p => ({ id: p.id, nome: `${p.full_name ?? 'Senza nome'}${isSocialOnly(p.app_role) ? ' (solo Social)' : ''}` }))
     // §509 — gli accessi «solo Social» li governa chi invita: la direzione
     const accessi = chi.capacita.direzione ? {

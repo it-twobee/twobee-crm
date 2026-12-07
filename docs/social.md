@@ -31,6 +31,10 @@ approvato (pacchetto «TwoBee Social», commit sorgente `157e9d7`).
 | **approva il brief** | direzione: super admin, founder, admin |
 | niente | viewer (sola lettura), portale cliente, account commerciali |
 
+Si assegna solo alle **risorse Social** (`isRisorsaSocial`): gli account «solo
+Social» e gli interni con «social» nella qualifica. Il filtro è nell'elenco e
+nelle azioni.
+
 L'assegnazione è **per cliente** (`social_assignments`), con storico. Riassegnare
 revoca subito, anche sui PDF: si scaricano solo dalla rotta, mai con URL firmati.
 

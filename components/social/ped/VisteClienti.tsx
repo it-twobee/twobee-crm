@@ -94,7 +94,7 @@ function Assegnazioni({ dati, nav }: Props) {
                 <select value={scelto} onChange={e => setScelte(s => ({ ...s, [c.id]: e.target.value }))} aria-label={`Responsabile social di ${c.nome}`}
                   disabled={!scrive} className={`${campo} lg:w-64`}>
                   <option value="">Non assegnato</option>
-                  {c.smm && !dati.team.some(p => p.id === c.smm) && <option value={c.smm}>{nomeDi(dati, c.smm)} (non più attivo)</option>}
+                  {c.smm && !dati.team.some(p => p.id === c.smm) && <option value={c.smm}>{nomeDi(dati, c.smm)} (non è più fra le risorse Social)</option>}
                   {dati.team.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
                 </select>
               </li>

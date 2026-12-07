@@ -7,7 +7,7 @@
  * che è la porta da cui passano tutti: queste servono a dirlo prima.
  * Gate: `npx tsx lib/social-ped.check.ts`.
  */
-import { isAdminRole, isSuperAdminRaw, canGovernProjects } from './permissions'
+import { isAdminRole, isSuperAdminRaw, canGovernProjects, INTERNAL_COARSE_ROLES, isSocialOnly } from './permissions'
 
 /* §516 — Brainstorming interno → Da consegnare → In verifica → Da revisionare →
    Approvato. «Approvato» è l'ok interno: l'invio e l'ok del cliente sono due
@@ -109,6 +109,10 @@ export function capacitaDi(p: { role?: string | null; app_role?: string | null; 
     sperimentale: isSuperAdminRaw(p.email, p.app_role),
   }
 }
+/** a chi si dà lavoro social: gli account «solo Social», e gli interni con «social» nella qualifica */
+export const isRisorsaSocial = (p: { role?: string | null; app_role?: string | null; job_title?: string | null }) =>
+  p.app_role !== 'viewer' && (isSocialOnly(p.app_role)
+    || ((INTERNAL_COARSE_ROLES as readonly string[]).includes(p.role ?? '') && /social/i.test(p.job_title ?? '')))
 export const puoVedere = (c: Capacita, io: string, smm: string | null | undefined) => c.gestione || smm === io
 export const puoConsegnare = (c: Capacita, io: string, smm: string | null | undefined) => !c.sola_lettura && puoVedere(c, io, smm)
 

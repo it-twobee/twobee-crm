@@ -5,9 +5,8 @@ import { createActorClient, createAdminClient } from '@/lib/supabase/admin'
 import { requireSocial } from '@/lib/social-ped-server'
 import { scriviAssegnatari } from '@/lib/task-assignees'
 import { SOCIAL_SERVICE_TYPE } from '@/lib/social'
-import { giornoValido } from '@/lib/social-ped'
+import { giornoValido, isRisorsaSocial } from '@/lib/social-ped'
 import { STATI_MILESTONE, STATI_TASK, puoAssegnareTask, puoCreareIn, puoLavorareTask, puoVedereTask, type ChiTask } from '@/lib/social-lavori'
-import { INTERNAL_COARSE_ROLES } from '@/lib/permissions'
 import { isStorageUuid } from '@/lib/storage/access'
 
 /* §513, §514 — le scritture di Social → Lavori, per il team e per le SMM «solo
@@ -163,13 +162,12 @@ export async function creaLavoro(v: { milestoneId: string; titolo: string; scade
   })
 }
 
-/** una persona a cui si può dare lavoro social: attiva, del team o SMM */
+/** una persona a cui si può dare lavoro social: una risorsa Social attiva */
 async function persona(db: ReturnType<typeof createAdminClient>, id: string) {
-  const p = await db.from('profiles').select('role, app_role, is_active').eq('id', uuid(id)).maybeSingle()
+  const p = await db.from('profiles').select('role, app_role, job_title, is_active').eq('id', uuid(id)).maybeSingle()
   controlla(p)
-  if (!p.data || p.data.is_active === false || p.data.app_role === 'viewer'
-    || !((INTERNAL_COARSE_ROLES as readonly string[]).includes(p.data.role) || p.data.app_role === 'smm')) {
-    throw new Rifiuto('Si assegna solo a una persona attiva del team')
+  if (!p.data || p.data.is_active === false || !isRisorsaSocial(p.data)) {
+    throw new Rifiuto('Si assegna solo a una risorsa Social attiva')
   }
   return id
 }
