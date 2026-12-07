@@ -1,4 +1,4 @@
--- XXX — IT Manager: il permesso che riceve i feedback (§520)
+-- 291 — IT Manager: il permesso che riceve i feedback (§520)
 --
 -- Aggiunge `is_it_manager` ai permessi ammessi. Chi lo ha riceve in campanella i
 -- feedback nuovi e crea le task per realizzarli; l'autore viene avvisato a ogni

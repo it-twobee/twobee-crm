@@ -1,4 +1,4 @@
--- XXX — Privacy: informativa, consensi e registro delle accettazioni (§524)
+-- 294 — Privacy: informativa, consensi e registro delle accettazioni (§524)
 --
 -- `privacy_versions`: ogni versione dell'informativa e dei consensi, scritta da
 -- chi amministra e **pubblicata** quando è pronta. Pubblicare una versione nuova

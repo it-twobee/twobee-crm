@@ -1,4 +1,4 @@
--- XXX — Raccordi: un movimento storico con sole righe costo si può acquisire nel registro (§542)
+-- 304 — Raccordi: un movimento storico con sole righe costo si può acquisire nel registro (§542)
 --
 -- «Acquisisci nel registro» su un collegamento storico il cui movimento ha righe costo (o quote) senza
 -- fattura propria — gli addebiti Vivid di «spese marketing e software» — rispondeva «Riferimenti bancari

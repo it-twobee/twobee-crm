@@ -177,7 +177,7 @@ La ricerca globale e quella del workspace escludono le aziende nascoste al team 
 file**, anche per gli admin (prima `clients` e `documents` rispondevano con tutto quello che la
 RLS lasciava passare, e la RLS non conosce `workspace_hidden`). Nota: la ripartizione di un
 accordo su più progetti vive su `revenue_stream_projects.share_pct` (la tabella
-`revenue_stream_allocations` citata più sopra è stata tolta da `XXX_ripartizione_ponte`).
+`revenue_stream_allocations` citata più sopra è stata tolta da `298_ripartizione_ponte`).
 
 ## Raccordi banca e fatture — primo giro (§538)
 Popup «Collega banca e fatture» (`components/lab/LabReconciliationPopup.tsx`):
@@ -186,7 +186,7 @@ Popup «Collega banca e fatture» (`components/lab/LabReconciliationPopup.tsx`):
   più parole, per numero, controparte, riferimento di pagamento e importo (anche «1.234,50»).
 - **«Nessun riscontro trovato»**: ogni voce che nessuna proposta sfiora lo dichiara, e il
   filtro «Riscontro» (tutti / con una controparte probabile / nessun riscontro) le isola.
-- **Stati delle fatture** (`XXX_stati_fatture_banca.sql`, tabella `invoice_bank_marks`,
+- **Stati delle fatture** (`301_stati_fatture_banca.sql`, tabella `invoice_bank_marks`,
   `/api/economics/invoice-marks`): *pagata da fonte esterna* (con la fonte: contanti, carta,
   compensazione…) e *in attesa di pagamento*. Valgono solo senza movimento in banca: se la
   fattura viene raccordata vince la banca, e una pagata esterna non diventa mai cassa
@@ -197,7 +197,7 @@ Popup «Collega banca e fatture» (`components/lab/LabReconciliationPopup.tsx`):
 Aperto: riesame in blocco dei raccordi già fatti, punteggio con storico, lettura dei PDF.
 
 ## Acquisire un collegamento storico con righe costo (§542)
-`XXX_raccordi_storici_righe_costo.sql`: il controllo lato fattura di `save_bank_invoice_reconciliation`
+`304_raccordi_storici_righe_costo.sql`: il controllo lato fattura di `save_bank_invoice_reconciliation`
 (283) bloccava come anomalo il movimento stesso che si stava acquisendo, se aveva righe costo senza
 fattura propria (addebiti Vivid «spese marketing e software»): «Riferimenti bancari della fattura da
 verificare» e niente salvataggio. Ora il controllo lato fattura accetta gli stessi riferimenti che la 283
@@ -308,7 +308,7 @@ Restano: Giacobbe 28/4 −1.200 € senza fattura; i 2 GCITD da 0,00 €; i 5 Go
 ## Fatture ricevute con ritenuta: si pagano al netto (§552)
 Roberto Annunziata: ricevuta occasionale 187,50 €, ritenuta 37,50 €, bonifico 150,00 €. Prima ogni
 documento con ritenuta era escluso dal raccordo. Ora, per le fatture **ricevute** non rettificate con
-0 < ritenuta < totale, il dovuto è `totale − ritenuta` (`invoiceBankReconciliation`, `XXX_raccordi_ritenuta.sql`
+0 < ritenuta < totale, il dovuto è `totale − ritenuta` (`invoiceBankReconciliation`, `305_raccordi_ritenuta.sql`
 per la funzione del database); nel popup si legge «Totale documento − ritenuta = netto da pagare».
 Emesse con ritenuta, ritenute negative o ≥ totale restano da raccordare a mano. In test: Roberto
 (150 €) e Sabrina Nastro (2.000 € − 400 € = 1.600 €; due bonifici da 1.600 € l'1/8 e l'1/9, una sola ricevuta).

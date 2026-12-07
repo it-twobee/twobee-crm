@@ -1,4 +1,4 @@
--- XXX — Fatture senza movimento in banca: pagata da fonte esterna, o in attesa (§538)
+-- 301 — Fatture senza movimento in banca: pagata da fonte esterna, o in attesa (§538)
 --
 -- Una fattura che non trova riscontro nei movimenti BPM e Vivid può avere due
 -- ragioni oneste: è stata pagata da un'altra fonte (contanti, carta di un socio,

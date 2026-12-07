@@ -1,4 +1,4 @@
--- XXX — Conto crediti d'imposta: cessioni ricevute, fatture che chiudono, utilizzi in F24
+-- 303 — Conto crediti d'imposta: cessioni ricevute, fatture che chiudono, utilizzi in F24
 --
 -- Un cliente salda una fattura cedendo un credito d'imposta: in banca non entra niente, ma
 -- l'azienda ha un credito da compensare negli F24. Qui è un conto a sé: le entrate sono le

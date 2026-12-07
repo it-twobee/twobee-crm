@@ -1,4 +1,4 @@
--- XXX — Nomi con cui il cliente compare in banca (può differire dalla ragione sociale)
+-- 302 — Nomi con cui il cliente compare in banca (può differire dalla ragione sociale)
 -- Additiva: una colonna con default vuoto. Senza, la scheda cliente funziona lo stesso
 -- e il riconoscimento dei movimenti usa nome visualizzato e ragione sociale.
 ALTER TABLE public.clients ADD COLUMN IF NOT EXISTS bank_aliases text[] NOT NULL DEFAULT '{}';

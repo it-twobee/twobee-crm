@@ -1,4 +1,4 @@
--- XXX — Social: chi approva, cosa vuol dire «approvato», e il rigetto di un feedback (§530)
+-- 297 — Social: chi approva, cosa vuol dire «approvato», e il rigetto di un feedback (§530)
 --
 --  · nessuno approva un PED che ha caricato lui: la verifica è di un altro;
 --  · «approvato internamente», «approvato dal cliente» e «pubblicato» sono tre
@@ -6,7 +6,7 @@
 --  · il rigetto di un feedback da parte della SMM **non lo chiude**: resta da
 --    decidere a chi ha chiesto la modifica, che lo accetta (`chiuso`) o lo riapre.
 --
--- Prerequisiti: 286, XXX_social_flusso. Rilanciabile.
+-- Prerequisiti: 286, 290_social_flusso. Rilanciabile.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 

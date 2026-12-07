@@ -1,4 +1,4 @@
--- XXX — Raccordi: la fattura ricevuta con ritenuta si paga al netto (§552)
+-- 305 — Raccordi: la fattura ricevuta con ritenuta si paga al netto (§552)
 --
 -- Una ricevuta per prestazione occasionale (o una fattura di un professionista) con ritenuta d'acconto si
 -- paga al prestatore **al netto della ritenuta**: 187,50 € lordi, 37,50 € di ritenuta, bonifico da 150,00 €.
@@ -8,7 +8,7 @@
 -- Restano bloccate le ritenute su fatture emesse, negative o uguali/superiori al totale.
 -- La stessa regola è in `invoiceBankReconciliation` (lib/lab-invoice-bank.ts): devono dire la stessa cosa.
 --
--- Prerequisiti: XXX_raccordi_storici_righe_costo (283 + controllo lato fattura). Si ferma da sola se la
+-- Prerequisiti: 304_raccordi_storici_righe_costo (283 + controllo lato fattura). Si ferma da sola se la
 -- funzione in produzione non è quella. Rilanciabile.
 
 begin;

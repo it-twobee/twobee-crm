@@ -1,4 +1,4 @@
--- XXX — Accordi: ogni quanto si fattura, e come si ripartisce su più progetti (§528)
+-- 296 — Accordi: ogni quanto si fattura, e come si ripartisce su più progetti (§528)
 --
 --  · `invoice_every`: ogni quanti mesi si emette la fattura di un canone. Il
 --    lavoro resta mensile: un servizio può prevedere attività ogni mese e una

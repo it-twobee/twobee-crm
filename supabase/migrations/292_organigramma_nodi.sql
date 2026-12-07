@@ -1,4 +1,4 @@
--- XXX — Organigramma a nodi: chi dipende da chi, e dove sta il nodo (§521)
+-- 292 — Organigramma a nodi: chi dipende da chi, e dove sta il nodo (§521)
 --
 -- Le unità diventano nodi di un grafico: `parent_id` dice da quale unità
 -- dipendono (nessuna = in cima), `pos_x`/`pos_y` dove l'ha messa chi l'ha

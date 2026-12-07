@@ -1,4 +1,4 @@
--- XXX — Social: flusso del PED, un solo file, feedback puntuale, calendario (§516)
+-- 290 — Social: flusso del PED, un solo file, feedback puntuale, calendario (§516)
 --
 --   · Brainstorming interno → Da consegnare → In verifica → Da revisionare → Approvato
 --   · di un PED si conserva solo l'ultimo file: le versioni restano, senza byte

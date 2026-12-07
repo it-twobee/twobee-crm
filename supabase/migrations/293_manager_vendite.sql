@@ -1,11 +1,11 @@
--- XXX — Manager vendite: governa le vendite e nient'altro (§523)
+-- 293 — Manager vendite: governa le vendite e nient'altro (§523)
 --
 -- Non è un ruolo nuovo: è un permesso (`is_sales_manager`) su un account
 -- «commerciale». Chi lo ha vede tutta la pipeline, assegna gli owner, passa alla
 -- delivery e invita altri commerciali — dentro /vendite, senza uscirne. Lo
 -- nominano solo admin e super admin.
 --
--- Prerequisiti: 285, XXX_it_manager (il vincolo dei permessi). Rilanciabile.
+-- Prerequisiti: 285, 291_it_manager (il vincolo dei permessi). Rilanciabile.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 

@@ -1,4 +1,4 @@
--- XXX — Il cliente passa a «in pending» quando non ha più progetti attivi (§176)
+-- 289 — Il cliente passa a «in pending» quando non ha più progetti attivi (§176)
 --
 -- Regola: un cliente `stabile` o `in_bilico`, non interno, che ha almeno un progetto e nessuno
 -- attivo o in avvio (`active`, `draft`) passa a `pending` e segna `paused_at`. Quando un progetto

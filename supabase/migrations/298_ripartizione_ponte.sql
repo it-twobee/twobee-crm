@@ -1,4 +1,4 @@
--- XXX — Ripartizione degli accordi: una tabella sola, quella del ponte (§531)
+-- 298 — Ripartizione degli accordi: una tabella sola, quella del ponte (§531)
 --
 -- La 188 aveva già `revenue_stream_projects` con `share_pct` (quota di ogni
 -- progetto, in frazioni di 1; NULL = parti uguali). La tabella
@@ -6,7 +6,7 @@
 -- duplicava: si toglie, e le quote stanno dove le legge il motore. In più un
 -- trigger impedisce che le quote di un accordo superino il 100%.
 --
--- Prerequisiti: 188, XXX_fatturazione_accordi. Rilanciabile.
+-- Prerequisiti: 188, 296_fatturazione_accordi. Rilanciabile.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 

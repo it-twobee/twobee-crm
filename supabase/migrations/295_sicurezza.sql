@@ -1,4 +1,4 @@
--- XXX — Sicurezza: a chi si chiede il codice a due passaggi (§525)
+-- 295 — Sicurezza: a chi si chiede il codice a due passaggi (§525)
 --
 -- Una riga sola: la politica del codice di verifica (app di autenticazione).
 -- `nessuno` = chi lo attiva da sé lo usa, nessuno è obbligato (default);

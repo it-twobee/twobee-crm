@@ -1,4 +1,4 @@
--- XXX — Feedback: un percorso fino all'esito (§534)
+-- 300 — Feedback: un percorso fino all'esito (§534)
 --
 -- Due stati nuovi — `chiarimento` (serve altro dall'autore) e `da_verificare`
 -- (la soluzione è pronta: la guarda chi l'aveva chiesta) — e il legame con la

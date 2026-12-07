@@ -1,4 +1,4 @@
--- XXX — Un progetto può rientrare in un accordo senza quota del prezzo (incluso nel pacchetto)
+-- 299 — Un progetto può rientrare in un accordo senza quota del prezzo (incluso nel pacchetto)
 --
 -- `share_pct` ammetteva solo valori > 0. Un progetto già consegnato e incluso nel
 -- canone di un altro (es. il sito web dentro il canone growth) deve restare
