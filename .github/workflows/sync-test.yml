@@ -1,0 +1,41 @@
+# Ogni push su main porta le stesse modifiche sul ramo test (§567).
+# Il verso opposto non è automatico: ciò che si prova su test arriva su main
+# solo quando qualcuno lo decide, altrimenti una prova andrebbe in produzione.
+# Se il merge ha conflitti il lavoro si ferma e lo dice: niente forzature,
+# niente riscrittura della storia di test.
+name: Allinea test a main
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-test
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: test
+          fetch-depth: 0
+      - name: Unisci main in test
+        run: |
+          git config user.name "twobee-sync"
+          git config user.email "sync@twobee.it"
+          git fetch origin main
+          if git merge-base --is-ancestor origin/main HEAD; then
+            echo "test ha già tutto di main"
+            exit 0
+          fi
+          if ! git merge --no-edit origin/main -m "chore: allinea test a main (${GITHUB_SHA::7})"; then
+            git merge --abort
+            echo "::error::Conflitto fra main e test: va risolto a mano (git checkout test && git merge origin/main)"
+            exit 1
+          fi
+          git push origin test
