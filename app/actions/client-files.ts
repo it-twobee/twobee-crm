@@ -75,7 +75,9 @@ export async function getClientFiles(clientId: string): Promise<PortalResult<Cli
     if (solo && !await socialHaCliente(actor.userId, clientId)) throw new Error('Cliente non disponibile o non autorizzato.')
     const db = (solo ? createAdminClient() : await createClient()) as Awaited<ReturnType<typeof createClient>>
     // Un'azienda nascosta al workspace non ha un'area, per chi non la vede (§213).
-    const visible = await db.from(isStorageAdmin(actor) ? 'clients' : 'clients_workspace')
+    // `clients_workspace` filtra su `auth.uid()`: letta col service role è sempre vuota. Per il «solo Social»
+    // l'azienda l'ha già controllata `socialHaCliente` (assegnata e non nascosta)
+    const visible = await db.from(solo || isStorageAdmin(actor) ? 'clients' : 'clients_workspace')
       .select('id').eq('id', clientId).maybeSingle()
     if (visible.error) throw new Error('Non è stato possibile leggere l’azienda. Riprova.')
     if (!visible.data) throw new Error('Cliente non disponibile o non autorizzato.')

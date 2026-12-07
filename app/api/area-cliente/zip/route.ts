@@ -66,7 +66,7 @@ async function build(req: Request, clientId: string, selection: Selection): Prom
   if (!rows.length) return NextResponse.json({ error: 'Niente da scaricare: la cartella è vuota, o i file sono archiviati.' }, { status: 404 })
   if (rows.length > MAX_FILES) return NextResponse.json({ error: `Più di ${MAX_FILES} file in un solo zip: scarica una cartella alla volta.` }, { status: 413 })
 
-  const company = await caller.session.from(isStorageAdmin(caller) ? 'clients' : 'clients_workspace')
+  const company = await caller.session.from(caller.soloSocial || isStorageAdmin(caller) ? 'clients' : 'clients_workspace')
     .select('company_name').eq('id', clientId).maybeSingle()
   // Tutto lo spazio si chiama come lo spazio; una cartella, come la cartella, ed è la radice dello zip.
   const folderName = selection.kind === 'cartella' ? (lastSegment(selection.path) || SPACE_LABEL[selection.space]) : 'selezione'
