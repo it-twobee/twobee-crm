@@ -8,9 +8,8 @@ import { Chip, ChipStato, IconaDoc, Pannello, Scadenza, Titolo, Vuoto, bottone, 
 import type { Navigazione } from './SocialApp'
 
 type Props = { dati: DatiSocial; nav: Navigazione }
-/* un cliente senza progetto social attivo resta solo nei mesi in cui un PED c'è */
+/* i clienti arrivano già filtrati: solo chi ha un progetto social media attivo */
 const righeDelMese = (dati: DatiSocial, mese: string) => dati.clienti.map(c => rigaDi(dati, c, mese))
-  .filter(r => r.ped || r.cliente.brand.some(b => b.stato === 'active'))
 const senzaClienti = (dati: DatiSocial) => dati.capacita.gestione
   ? 'Nessun cliente ha un progetto social.' : 'Non hai ancora clienti assegnati. Un admin o un manager può assegnartene uno.'
 

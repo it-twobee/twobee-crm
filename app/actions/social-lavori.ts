@@ -34,7 +34,7 @@ function controlla(r: { error: { message: string } | null }) { if (r.error) thro
 async function contesto() {
   const io = await requireSocial()
   const db = createAdminClient()
-  let progetti = db.from('projects').select('id').eq('service_type', SOCIAL_SERVICE_TYPE).is('deleted_at', null).neq('status', 'cancelled')
+  let progetti = db.from('projects').select('id').eq('service_type', SOCIAL_SERVICE_TYPE).is('deleted_at', null).eq('status', 'active')
   if (!io.capacita.gestione) {
     const a = await db.from('social_assignments').select('client_id').eq('smm_id', io.userId)
     controlla(a)

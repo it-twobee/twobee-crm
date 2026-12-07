@@ -127,12 +127,12 @@ export async function caricaSocial(chi: ChiSocial, soloCliente?: string): Promis
     const progetti = await tutte<{ id: string; client_id: string; name: string; status: string }>(
       'projects', 'id, client_id, name, status, service_type, deleted_at', ['name'], { colonna: 'service_type', valori: [SOCIAL_SERVICE_TYPE] })
       .then(r => (r as unknown as { id: string; client_id: string; name: string; status: string; deleted_at: string | null }[])
-        .filter(p => !p.deleted_at && p.status !== 'cancelled' && p.client_id))
+        .filter(p => !p.deleted_at && p.status === 'active' && p.client_id))
     const assegnazioni = await tutte<{ client_id: string; smm_id: string | null }>('social_assignments', 'client_id, smm_id', ['client_id'])
     const smm = new Map(assegnazioni.map(a => [a.client_id, a.smm_id]))
     const testate = await tutte<Omit<Ped, 'versioni' | 'eventi'>>('social_peds', 'id, client_id, period, due_date, status, current_version', ['period', 'id'])
-    // il perimetro: clienti con un progetto social, un'assegnazione o un PED
-    const ids = Array.from(new Set([...progetti.map(p => p.client_id), ...Array.from(smm.keys()), ...testate.map(p => p.client_id)]))
+    // il perimetro: i soli clienti con un progetto social media attivo. Senza, non compaiono
+    const ids = Array.from(new Set(progetti.map(p => p.client_id)))
       .filter(id => (!soloCliente || id === soloCliente) && puoVedere(chi.capacita, chi.userId, smm.get(id)))
     const visibili = new Set(ids)
     const miei = testate.filter(p => visibili.has(p.client_id))
