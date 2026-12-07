@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import { Loader2 } from 'lucide-react'
 import { Logo } from '@/components/shared/Logo'
+import { sezioneUnica } from '@/lib/permissions'
 import { portalLoginDestination } from '@/lib/portal/access'
 
 export default function LoginPage() {
@@ -19,6 +20,17 @@ export default function LoginPage() {
   const [fattore, setFattore] = useState<string | null>(null)
   const [codice, setCodice] = useState('')
 
+  // chi ha una sezione sola va dritto lì, senza passare dall'indirizzo del gestionale
+  const destinazione = useCallback(async () => {
+    const meta = portalLoginDestination(window.location.search)
+    if (meta !== '/dashboard') return meta
+    const supabase = createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return meta
+    const { data: p } = await supabase.from('profiles').select('app_role').eq('id', user.id).maybeSingle()
+    return sezioneUnica(p?.app_role) ?? meta
+  }, [])
+
   /* dopo la password: se c'è un codice da dare si chiede qui, altrimenti si entra.
      Il controllo vero sta nel middleware; questo è il modo di superarlo. */
   const dopoAccesso = useCallback(async () => {
@@ -29,9 +41,9 @@ export default function LoginPage() {
       const totp = f?.totp?.[0]
       if (totp) { setFattore(totp.id); setLoading(false); return }
     }
-    router.push(portalLoginDestination(window.location.search))
+    router.push(await destinazione())
     router.refresh()
-  }, [router])
+  }, [router, destinazione])
 
   useEffect(() => {
     // arrivati dal middleware con un account non ancora attivo: si dice perché e si chiude la sessione
@@ -60,7 +72,7 @@ export default function LoginPage() {
     setLoading(true)
     const { error } = await createClient().auth.mfa.challengeAndVerify({ factorId: fattore, code: codice.replace(/\s/g, '') })
     if (error) { toast.error('Codice non valido o scaduto. Riprova.'); setCodice(''); setLoading(false); return }
-    router.push(portalLoginDestination(window.location.search))
+    router.push(await destinazione())
     router.refresh()
   }
 
