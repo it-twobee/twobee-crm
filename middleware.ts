@@ -42,7 +42,7 @@ function writeRole(userId: string, row: Omit<CachedRole, 'at'>) {
    perché ognuna si autentica per conto suo, e più di una si accontenta di
    «c'è una sessione» pensando che chi ce l'ha sia di casa. */
 const API_COMUNI = ['/api/invite/', '/api/public/', '/api/version', '/api/auth/']
-const API_SEZIONE = { '/vendite': ['/api/sales/', '/api/google/auth', '/api/google/callback'], '/smm': ['/api/social/', '/api/area-cliente/', '/api/portale/materiali/'] }
+const API_SEZIONE = { '/vendite': ['/api/sales/', '/api/google/auth', '/api/google/callback', '/api/google/events', '/api/google/disconnect'], '/smm': ['/api/social/', '/api/area-cliente/', '/api/portale/materiali/'] }
 
 const PROTECTED_PATHS = [
   '/vendite',

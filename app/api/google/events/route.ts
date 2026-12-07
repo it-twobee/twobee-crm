@@ -58,6 +58,8 @@ function canSeeColleagues(role: string | null, appRole: string | null, email: st
     || isWorkspaceRole(appRole)
     || role === 'admin'
     || role === 'team'
+    // §517 — il solo Social vede gli impegni del team (sempre «Occupato») per fissare riunioni
+    || appRole === 'smm'
 }
 
 export async function GET(req: NextRequest) {

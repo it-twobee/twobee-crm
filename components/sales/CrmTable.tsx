@@ -442,7 +442,7 @@ export function CrmTable({ righe: iniziali, puoiEliminare = false, persone = [],
                   {puoiEliminare && (
                     <input type="checkbox" checked={selezione.includes(r.id)} onChange={() => scegli(r.id)}
                       aria-label={`Seleziona ${r.company_name || 'il lead senza nome'}`}
-                      className="accent-gold w-3.5 h-3.5 cursor-pointer shrink-0 opacity-0 transition-opacity
+                      className="accent-gold w-3.5 h-3.5 [@media(hover:none)]:w-5 [@media(hover:none)]:h-5 cursor-pointer shrink-0 opacity-0 transition-opacity
                         group-hover:opacity-100 focus-visible:opacity-100 checked:opacity-100
                         [@media(hover:none)]:opacity-100" />
                   )}

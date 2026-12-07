@@ -45,6 +45,8 @@ const GUARD_CONDIVISE = [
      admin e super admin. Chi ha `can_view_deals` lavora i lead, non riordina le
      fasi a tutti. */
   'requireSalesConfig',
+  /* §523 — gli inviti alle vendite: admin e manager vendite, riletti dal database */
+  'requireSalesInvite',
   /* §430 — `requireDealAccess` passa da `requireSalesAccess` e in più chiede
      se quella riga è di chi chiama: la stessa porta, più stretta. */
   'requireDealAccess',

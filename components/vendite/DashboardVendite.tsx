@@ -16,7 +16,7 @@ import { plusDays, salesToday } from '@/lib/sales'
 export type LeadAnalisi = RigaAnalisi & { id: string; created_at: string | null }
 type Fasi = Omit<React.ComponentProps<typeof FasiProvider>, 'children'>
 
-const riquadro = 'bg-surface border border-border rounded-2xl p-4'
+const riquadro = 'bg-surface border border-border rounded-2xl p-3 sm:p-4'
 const barra = 'bg-gold'
 
 function Cifra({ valore, nome, nota }: { valore: string; nome: string; nota: string }) {
@@ -68,10 +68,10 @@ export function DashboardVendite({ lead, voci, nomi, fasi, adesso }: {
 
   return (
     <div className="space-y-4">
-      <div role="radiogroup" aria-label="Periodo" className="flex flex-wrap gap-1.5">
+      <div role="radiogroup" aria-label="Periodo" className="-mx-3 flex gap-1.5 overflow-x-auto px-3 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
         {PERIODI.map(p => (
           <button key={p.chiave} type="button" role="radio" aria-checked={periodo === p.chiave} onClick={() => setPeriodo(p.chiave)}
-            className={`text-sm font-semibold px-3 py-1.5 rounded-xl border ${periodo === p.chiave ? 'bg-gold text-on-gold border-gold' : 'border-border text-text-secondary hover:text-text-primary hover:bg-surface-hover'}`}>
+            className={`min-h-10 shrink-0 text-sm font-semibold px-4 rounded-xl border ${periodo === p.chiave ? 'bg-gold text-on-gold border-gold' : 'border-border text-text-secondary hover:text-text-primary hover:bg-surface-hover'}`}>
             {p.etichetta}
           </button>
         ))}

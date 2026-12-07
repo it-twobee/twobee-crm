@@ -12,15 +12,16 @@
 import { useState, useTransition } from 'react'
 import { Loader2, Users } from 'lucide-react'
 import { toast } from 'sonner'
-import { setSalesAllPermission, setSalesPermission } from '@/app/actions/sales'
+import { setSalesAllPermission, setSalesManager, setSalesPermission } from '@/app/actions/sales'
 import { ROLE_LABELS } from '@/lib/permissions'
 import type { AppRole } from '@/lib/types/database'
 
-export type PersonaAccesso = { id: string; nome: string; ruolo: AppRole; abilitato: boolean; tutti: boolean }
+export type PersonaAccesso = { id: string; nome: string; ruolo: AppRole; abilitato: boolean; tutti: boolean; manager?: boolean }
 
 export function AccessoCommercialeClient({ persone }: { persone: PersonaAccesso[] }) {
   const [stato, setStato] = useState(() => Object.fromEntries(persone.map(p => [p.id, p.abilitato])))
   const [tutti, setTutti] = useState(() => Object.fromEntries(persone.map(p => [p.id, p.tutti])))
+  const [manager, setManager] = useState(() => Object.fromEntries(persone.map(p => [p.id, !!p.manager])))
   const [inCorso, setInCorso] = useState<string | null>(null)
   const [, startTransition] = useTransition()
 
@@ -32,6 +33,22 @@ export function AccessoCommercialeClient({ persone }: { persone: PersonaAccesso[
         await setSalesPermission(p.id, nuovo)
         setStato(s => ({ ...s, [p.id]: nuovo }))
         toast.success(nuovo ? `${p.nome} lavora i lead` : `${p.nome} non vede più l'area commerciale`)
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : 'Operazione non riuscita')
+      } finally {
+        setInCorso(null)
+      }
+    })
+  }
+
+  function cambiaManager(p: PersonaAccesso) {
+    const nuovo = !manager[p.id]
+    setInCorso(p.id)
+    startTransition(async () => {
+      try {
+        await setSalesManager(p.id, nuovo)
+        setManager(s => ({ ...s, [p.id]: nuovo }))
+        toast.success(nuovo ? `${p.nome} è manager vendite` : `${p.nome} non è più manager vendite`)
       } catch (e) {
         toast.error(e instanceof Error ? e.message : 'Operazione non riuscita')
       } finally {
@@ -68,7 +85,8 @@ export function AccessoCommercialeClient({ persone }: { persone: PersonaAccesso[
           <h2 className="text-lg font-black text-text-primary font-heading">Chi lavora i lead</h2>
           <p className="text-xs text-text-secondary max-w-xl">
             Gli admin vedono sempre l&apos;area. Qui si abilita il resto del team: un manager vede tutte
-            le trattative, gli altri solo quelle assegnate a loro. {abilitati} su {persone.length} abilitati.
+            le trattative, gli altri solo quelle assegnate a loro. Un account «solo Commerciale» può diventare
+            <strong> manager vendite</strong>: governa la pipeline e invita altri commerciali, dentro Vendite e basta. {abilitati} su {persone.length} abilitati.
           </p>
         </div>
       </div>
@@ -88,6 +106,7 @@ export function AccessoCommercialeClient({ persone }: { persone: PersonaAccesso[
                   <th scope="col" className="px-3 py-2.5 text-left w-48">Vede</th>
                   <th scope="col" className="px-3 py-2.5 text-center w-28">Abilitato</th>
                   <th scope="col" className="px-3 py-2.5 text-center w-32">Vede tutti i lead</th>
+                  <th scope="col" className="px-3 py-2.5 text-center w-32">Manager vendite</th>
                 </tr>
               </thead>
               <tbody>
@@ -98,7 +117,7 @@ export function AccessoCommercialeClient({ persone }: { persone: PersonaAccesso[
                       <td className="px-3 py-2 text-text-primary font-medium">{p.nome}</td>
                       <td className="px-3 py-2 text-text-secondary">{ROLE_LABELS[p.ruolo] ?? p.ruolo}</td>
                       <td className="px-3 py-2 text-text-secondary">
-                        {!on ? '—' : p.ruolo === 'manager' || tutti[p.id] ? 'Tutte le trattative' : 'Solo le sue'}
+                        {manager[p.id] ? 'Tutte le trattative e gli inviti' : !on ? '—' : p.ruolo === 'manager' || tutti[p.id] ? 'Tutte le trattative' : 'Solo le sue'}
                       </td>
                       <td className="px-3 py-2 text-center">
                         <button role="switch" aria-checked={on} aria-label={`Area commerciale per ${p.nome}`}
@@ -117,6 +136,15 @@ export function AccessoCommercialeClient({ persone }: { persone: PersonaAccesso[
                             <span className={`inline-block h-3.5 w-3.5 rounded-full transition-transform ${tutti[p.id] ? 'translate-x-[18px] bg-on-gold' : 'translate-x-[3px] bg-text-tertiary'}`} />
                           </button>
                         )}
+                      </td>
+                      <td className="px-3 py-2 text-center">
+                        {p.ruolo === 'commerciale' ? (
+                          <button role="switch" aria-checked={!!manager[p.id]} aria-label={`Manager vendite: ${p.nome}`}
+                            onClick={() => cambiaManager(p)} disabled={inCorso !== null}
+                            className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors disabled:opacity-50 ${manager[p.id] ? 'bg-gold' : 'bg-surface-active border border-border-interactive'}`}>
+                            <span className={`inline-block h-3.5 w-3.5 rounded-full transition-transform ${manager[p.id] ? 'translate-x-[18px] bg-on-gold' : 'translate-x-[3px] bg-text-tertiary'}`} />
+                          </button>
+                        ) : <span className="text-text-tertiary">—</span>}
                       </td>
                     </tr>
                   )

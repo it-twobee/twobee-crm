@@ -9,26 +9,37 @@
  * messaggio è partito.
  */
 import { useEffect, useState } from 'react'
-import { Check, Loader2, Mail, MessageCircle, Phone } from 'lucide-react'
+import { Check, Loader2, Mail, MessageCircle, Phone, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { testiFlusso } from '@/app/actions/sales-flusso'
 import { compila, linkEmail, linkWhatsapp, numeroWhatsapp, type Modelli } from '@/lib/sales-messaggi'
 import { PASSI, inFlusso, statoFlusso, type Passo } from '@/lib/sales-flusso'
-import { ETICHETTA_ESITO, ESITI, type Direzione } from '@/lib/sales-timeline'
+import { ETICHETTA_ESITO, ESITI, giornoEOraRoma, istanteRoma, type Direzione } from '@/lib/sales-timeline'
 import { ruoloDi } from '@/lib/sales-stages'
 import { useFasi } from './FasiContext'
 import { useTimeline } from './CrmTimeline'
 import type { RigaCrm } from './CrmTable'
 
 const CANALI = { chiamata: ['Chiamata', Phone], email: ['Email', Mail], whatsapp: ['WhatsApp', MessageCircle] } as const
-const esito = 'text-sm font-semibold border border-border text-text-primary hover:bg-surface-hover hover:border-border-strong px-3 py-2 rounded-xl disabled:opacity-40'
-const primario = 'flex items-center justify-center gap-2 w-full text-sm font-bold bg-gold text-on-gold px-3 py-2.5 rounded-xl'
+const esito = 'min-h-11 text-sm font-semibold border border-border text-text-primary hover:bg-surface-hover hover:border-border-strong px-3 py-2 rounded-xl disabled:opacity-40'
+const primario = 'flex min-h-12 items-center justify-center gap-2 w-full text-sm font-bold bg-gold text-on-gold px-3 py-2.5 rounded-xl'
 
+const chipQ = (on: boolean) => `min-h-10 rounded-xl border px-3 text-sm font-semibold transition-colors ${on
+  ? 'border-gold bg-gold-dim text-gold-text' : 'border-border text-text-secondary hover:text-text-primary hover:bg-surface-hover'}`
+const secondario = 'flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface px-3 text-sm font-bold text-text-primary hover:bg-surface-hover'
+
+/**
+ * §567 — chiama, scrivi, WhatsApp: tre bottoni secondari. Il clic apre
+ * l'app (telefono, posta, WhatsApp) **e** mostra com'è andata, con quando:
+ * adesso, oggi a un'ora, ieri. Non c'è un secondo modulo per registrare.
+ */
 export function RegistraRapido({ riga }: { riga: RigaCrm }) {
   const { TUTTE } = useFasi()
   const { voci, registra, lavoro } = useTimeline()
-  const [scelto, setScelto] = useState<Passo | null>(null)
+  const [aperto, setAperto] = useState<Passo | null>(null)
   const [nota, setNota] = useState('')
+  const [giorno, setGiorno] = useState<'oggi' | 'ieri'>('oggi')
+  const [ora, setOra] = useState('')
   const [testi, setTesti] = useState<{ modelli: Modelli; mioNome: string } | null>(null)
   const attivo = inFlusso(ruoloDi(TUTTE, riga.stage as string), riga.created_at as string | null)
 
@@ -38,39 +49,53 @@ export function RegistraRapido({ riga }: { riga: RigaCrm }) {
   }, [attivo])
 
   const { fatti, prossimo } = statoFlusso(voci ?? [])
-  const canale: Passo = scelto ?? (attivo && voci ? prossimo : null) ?? 'chiamata'
-
   const testo = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
   const telefono = testo(riga.contact_phone)
   const email = testo(riga.contact_email)
   const numero = numeroWhatsapp(telefono)
   const dati = { nome: testo(riga.contact_name), azienda: testo(riga.company_name), mioNome: testi?.mioNome }
-  /* il testo di presentazione serve solo al primo contatto: a chi si è già
-     presentato si apre un messaggio vuoto */
-  const presenta = attivo && canale !== 'chiamata' && !fatti[canale]
-  const modello = presenta ? testi?.modelli[canale as 'email' | 'whatsapp'] : null
 
-  const href = canale === 'chiamata'
-    ? telefono && `tel:${telefono.replace(/\s/g, '')}`
-    : canale === 'email'
-      ? email && linkEmail(email, modello ? compila(modello.oggetto, dati) : '', modello ? compila(modello.testo, dati) : '')
+  const hrefDi = (c: Passo) => {
+    /* il testo di presentazione serve solo al primo contatto */
+    const modello = attivo && c !== 'chiamata' && !fatti[c] ? testi?.modelli[c as 'email' | 'whatsapp'] : null
+    return c === 'chiamata' ? telefono && `tel:${telefono.replace(/\s/g, '')}`
+      : c === 'email' ? email && linkEmail(email, modello ? compila(modello.oggetto, dati) : '', modello ? compila(modello.testo, dati) : '')
       : numero && (modello ? linkWhatsapp(numero, compila(modello.testo, dati)) : `https://wa.me/${numero}`)
-  const manca = canale === 'email' ? 'Manca l’email' : canale === 'whatsapp' && telefono ? 'Numero non valido per WhatsApp' : 'Manca il telefono'
-  const Icona = CANALI[canale][1]
-  const apri = canale === 'chiamata' ? `Chiama ${telefono}` : canale === 'email'
-    ? (presenta ? 'Apri l’email di presentazione' : 'Scrivi un’email') : 'Apri WhatsApp'
-
-  const segna = async (outcome: string | null, direction: Direzione | null) => {
-    const fatto = await registra({
-      type: canale, outcome, direction, occurred_at: new Date().toISOString(), has_time: true, content: nota.trim() || null,
-    })
-    if (!fatto) return
-    setNota(''); setScelto(null)
-    toast.success(`${CANALI[canale][0]} registrata nel diario`.replace('WhatsApp registrata', 'WhatsApp registrato'))
   }
 
+  const apri = (c: Passo) => {
+    setAperto(c); setGiorno('oggi'); setOra(giornoEOraRoma(Date.now()).ora); setNota('')
+  }
+
+  const segna = async (outcome: string | null, direction: Direzione | null) => {
+    if (!aperto) return
+    const adesso = giornoEOraRoma(Date.now())
+    const g = giorno === 'oggi' ? adesso.giorno : giornoEOraRoma(Date.now() - 86_400_000).giorno
+    const istante = istanteRoma(g, ora || adesso.ora)
+    if (!istante) { toast.error('Ora non valida'); return }
+    if (Date.parse(istante) > Date.now() + 5 * 60_000) { toast.error('È nel futuro: per un contatto da fare c’è il follow-up'); return }
+    const fatto = await registra({ type: aperto, outcome, direction, occurred_at: istante, has_time: true, content: nota.trim() || null })
+    if (!fatto) return
+    toast.success(`${CANALI[aperto][0]} registrat${aperto === 'whatsapp' ? 'o' : 'a'} nel diario`)
+    setAperto(null)
+  }
+
+  const bottone = (c: Passo, pieno: boolean) => {
+    const [nome, I] = CANALI[c]
+    const href = hrefDi(c)
+    const spunta = attivo && !!fatti[c]
+    const etichetta = c === 'chiamata' ? (telefono ? `Chiama ${telefono}` : 'Chiama') : nome
+    const classi = `${secondario} ${aperto === c ? 'border-gold bg-gold-dim text-gold-text' : ''} ${!href ? 'opacity-50' : ''}`
+    const dentro = <><I className="h-4 w-4 shrink-0" aria-hidden /><span className="truncate">{etichetta}</span>{spunta && <Check className="h-4 w-4 shrink-0 text-success" aria-label="fatto" />}</>
+    return href
+      ? <a key={c} href={href} target={c === 'whatsapp' ? '_blank' : undefined} rel="noopener noreferrer" onClick={() => apri(c)} className={classi}>{dentro}</a>
+      : <button key={c} type="button" disabled aria-label={`${nome}: ${c === 'email' ? 'manca l’email' : 'manca il telefono'}`} className={classi}>{dentro}</button>
+  }
+
+  const mancano = [!telefono && 'il telefono', !email && 'l’email'].filter(Boolean)
+
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2">
       {attivo && voci && (
         <p className={`text-xs font-semibold ${prossimo ? 'text-text-primary' : 'text-success'}`}>
           {prossimo
@@ -78,44 +103,48 @@ export function RegistraRapido({ riga }: { riga: RigaCrm }) {
             : 'Primo contatto completato: aggiorna la fase e pianifica il follow-up.'}
         </p>
       )}
-      <div role="tablist" aria-label="Canale" className="grid grid-cols-3 gap-1.5">
-        {PASSI.map(p => {
-          const [nome, I] = CANALI[p]
-          const on = p === canale
-          const spunta = attivo && !!fatti[p]
-          return (
-            <button key={p} type="button" role="tab" aria-selected={on} onClick={() => setScelto(p)}
-              className={`flex items-center justify-center gap-1.5 text-sm font-semibold px-2 py-2 rounded-xl border ${
-                on ? 'border-gold bg-gold-dim text-gold-text' : 'border-border text-text-secondary hover:text-text-primary hover:bg-surface-hover'}`}>
-              <I className="w-4 h-4 shrink-0" aria-hidden />{nome}
-              {spunta && <Check className="w-3.5 h-3.5 text-success shrink-0" aria-label="fatto" />}
-            </button>
-          )
-        })}
-      </div>
+      {bottone('chiamata', true)}
+      <div className="grid grid-cols-2 gap-2">{bottone('email', false)}{bottone('whatsapp', false)}</div>
+      {mancano.length > 0 && <p className="text-xs text-text-tertiary">Manca {mancano.join(' e ')}: aggiungilo in «Tutti i dati del lead».</p>}
 
-      {!href ? <p className="text-xs text-warning">{manca}: aggiungilo in «Tutti i dati del lead».</p>
-        : presenta && !testi ? <p className="flex justify-center py-2"><Loader2 className="w-4 h-4 animate-spin text-text-tertiary" aria-label="Carico il testo" /></p>
-        : (
-          <a href={href} target={canale === 'whatsapp' ? '_blank' : undefined} rel="noopener noreferrer" className={primario}>
-            <Icona className="w-4 h-4" aria-hidden />{apri}
-          </a>
-        )}
+      {aperto && (
+        <div className="space-y-3 rounded-2xl border border-border-strong bg-surface p-3" role="group" aria-label="Com’è andata">
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-sm font-bold text-text-primary">{aperto === 'chiamata' ? 'Com’è andata la chiamata?' : aperto === 'email' ? 'Cosa è successo con l’email?' : 'Cosa è successo su WhatsApp?'}</p>
+            <button type="button" onClick={() => setAperto(null)} aria-label="Chiudi" className="-mr-1 -mt-1 inline-flex h-10 w-10 items-center justify-center rounded-xl text-text-tertiary hover:bg-surface-hover"><X className="h-4 w-4" aria-hidden /></button>
+          </div>
 
-      <input value={nota} onChange={e => setNota(e.target.value)} maxLength={2000} aria-label="Nota"
-        placeholder="Nota (facoltativa), poi scegli com’è andata"
-        className="w-full bg-background border border-border-interactive rounded-xl px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary" />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button type="button" className={chipQ(giorno === 'oggi')} onClick={() => setGiorno('oggi')}>Oggi</button>
+            <button type="button" className={chipQ(giorno === 'ieri')} onClick={() => setGiorno('ieri')}>Ieri</button>
+            <label className="inline-flex items-center gap-1.5 text-sm text-text-tertiary">
+              <span>alle</span>
+              <input type="time" value={ora} step={300} onChange={e => setOra(e.target.value)} aria-label="Ora"
+                className="min-h-10 rounded-xl border border-border-interactive bg-background px-2 text-base text-text-primary tabular sm:text-sm" />
+            </label>
+            <button type="button" className={chipQ(false)} onClick={() => { setGiorno('oggi'); setOra(giornoEOraRoma(Date.now()).ora) }}>Adesso</button>
+          </div>
 
-      <div className="grid grid-cols-2 gap-1.5" aria-label="Com’è andata">
-        {canale === 'chiamata'
-          ? ESITI.chiamata!.map(e => (
-              <button key={e} type="button" disabled={lavoro} onClick={() => void segna(e, null)} className={esito}>{ETICHETTA_ESITO[e]}</button>
-            ))
-          : <>
-              <button type="button" disabled={lavoro} onClick={() => void segna(null, 'uscita')} className={esito}>Inviato</button>
-              <button type="button" disabled={lavoro} onClick={() => void segna(null, 'entrata')} className={esito}>Ha risposto</button>
-            </>}
-      </div>
+          <div className="grid grid-cols-2 gap-2">
+            {aperto === 'chiamata'
+              ? ESITI.chiamata!.map(e => (
+                  <button key={e} type="button" disabled={lavoro} onClick={() => void segna(e, null)} className={esito}>{ETICHETTA_ESITO[e]}</button>
+                ))
+              : <>
+                  <button type="button" disabled={lavoro} onClick={() => void segna(null, 'uscita')} className={esito}>Inviato</button>
+                  <button type="button" disabled={lavoro} onClick={() => void segna(null, 'entrata')} className={esito}>Ha risposto</button>
+                </>}
+          </div>
+
+          <textarea value={nota} onChange={e => setNota(e.target.value)} maxLength={2000} rows={2} aria-label="Nota"
+            placeholder="Cosa vi siete detti (facoltativo)"
+            className="w-full rounded-xl border border-border-interactive bg-background px-3 py-2 text-base text-text-primary placeholder:text-text-tertiary sm:text-sm" />
+          <button type="button" disabled={lavoro} onClick={() => void segna(null, null)}
+            className="min-h-10 w-full text-sm font-semibold text-text-tertiary underline hover:text-text-primary disabled:opacity-40">
+            {lavoro && <Loader2 className="mr-1 inline h-3.5 w-3.5 animate-spin" aria-hidden />}Registra senza dire com’è andata
+          </button>
+        </div>
+      )}
     </div>
   )
 }

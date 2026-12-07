@@ -763,3 +763,21 @@ export async function unisciLead(tieniId: string, eliminaIds: string[]): Promise
   refreshSales()
   return { portati, eliminati: altre.length, spostati, ereditaFoglio, murati }
 }
+
+
+/* §523 — chi nomina il manager vendite: solo admin e super admin, e solo fra i commerciali */
+export async function setSalesManager(profileId: string, enabled: boolean) {
+  const actor = await requireSalesConfig()
+  uuid(profileId)
+  if (typeof enabled !== 'boolean') throw new Error('Permesso non valido')
+  const db = createActorClient(actor)
+  const { data: target, error } = await db.from('profiles').select('app_role,is_active').eq('id', profileId).single()
+  if (error || !target || target.app_role !== 'commerciale' || target.is_active === false) throw new Error('Il manager vendite è un account «solo Commerciale» attivo')
+  const result = await db.from('profile_permissions').upsert({
+    profile_id: profileId, permission: 'is_sales_manager', granted: enabled, granted_by: actor,
+  }, { onConflict: 'profile_id,permission' })
+  if (result.error) dbError(result.error)
+  refreshSales()
+  revalidatePath('/impostazioni/commerciale')
+  revalidatePath('/vendite', 'layout')
+}

@@ -312,7 +312,7 @@ export function CalendarioClient({ isGoogleConnected, localMeetings = [], profil
                 <Plus className="w-3.5 h-3.5" />Evento
               </button>
             ) : (
-              <a href="/api/google/auth" className="flex items-center gap-1.5 text-xs font-semibold bg-gold text-on-gold px-3 py-1.5 rounded-lg">
+              <a href={`/api/google/auth?returnTo=${encodeURIComponent(`${base}/calendario`)}`} className="flex items-center gap-1.5 text-xs font-semibold bg-gold text-on-gold px-3 py-1.5 rounded-lg">
                 <Link2 className="w-3.5 h-3.5" />Collega Google
               </a>
             )}

@@ -14,11 +14,11 @@ export async function getSalesAccess() {
   const [{ data: p, error }, { data: grants }] = await Promise.all([
     sb.from('profiles').select('app_role,is_active').eq('id', user.id).single(),
     sb.from('profile_permissions').select('permission,granted').eq('profile_id', user.id)
-      .in('permission', ['can_view_deals', 'can_view_all_deals']),
+      .in('permission', ['can_view_deals', 'can_view_all_deals', 'is_sales_manager']),
   ])
   if (error || !p) return null
   const concesso = (nome: string) => (grants ?? []).some(g => g.permission === nome && g.granted === true)
-  const access = salesAccess(p.app_role, concesso('can_view_deals'), p.is_active !== false, concesso('can_view_all_deals'))
+  const access = salesAccess(p.app_role, concesso('can_view_deals'), p.is_active !== false, concesso('can_view_all_deals'), concesso('is_sales_manager'))
   return access ? { actor: user.id, access, sb } : null
 }
 
@@ -100,4 +100,28 @@ export async function requireSalesConfig(): Promise<string> {
 /** La stessa domanda senza lanciare: serve alla pagina, che reindirizza. */
 export async function puoConfigurareSales(): Promise<boolean> {
   try { await requireSalesConfig(); return true } catch { return false }
+}
+
+/**
+ * §523 — chi può invitare altri commerciali: chi configura (admin e super admin)
+ * e il **manager vendite**, che lo fa dentro `/vendite` e non vede altro. Un
+ * commerciale semplice no. Il ruolo si rilegge dal database, non dal client.
+ */
+export async function requireSalesInvite(): Promise<{ actor: string; admin: boolean }> {
+  try { return { actor: await requireSalesConfig(), admin: true } } catch { /* non è admin: forse è il manager vendite */ }
+  const sb = await createClient()
+  const { data: { user } } = await sb.auth.getUser()
+  if (!user) throw new Error('Non autenticato')
+  const [{ data: p }, { data: g }] = await Promise.all([
+    sb.from('profiles').select('app_role, is_active').eq('id', user.id).maybeSingle(),
+    sb.from('profile_permissions').select('granted').eq('profile_id', user.id).eq('permission', 'is_sales_manager').maybeSingle(),
+  ])
+  if (!p || p.is_active === false || p.app_role !== 'commerciale' || g?.granted !== true) {
+    throw new Error('Gli inviti alle vendite sono di admin e del manager vendite')
+  }
+  return { actor: user.id, admin: false }
+}
+
+export async function puoInvitareSales(): Promise<boolean> {
+  try { await requireSalesInvite(); return true } catch { return false }
 }

@@ -39,7 +39,10 @@ export async function GET(req: NextRequest) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.redirect(new URL('/login', base))
-  if (!isTwoBeeEmail(user.email)) {
+  // §517 — il solo Social collega la propria agenda anche con un'email esterna
+  const { data: chi } = await supabase.from('profiles').select('app_role, is_active').eq('id', user.id).single()
+  const social = chi?.app_role === 'smm' && chi.is_active !== false
+  if (!isTwoBeeEmail(user.email) && !social) {
     const backUrl = new URL('/workspace/calendario', base)
     backUrl.searchParams.set('error', 'google_domain_not_allowed')
     return NextResponse.redirect(backUrl)
