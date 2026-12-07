@@ -4,9 +4,13 @@ import { isStorageUuid } from './access'
 
 /* L'area file dei clienti per l'account «solo Social». Il database gli chiude
    ogni tabella (migration 287), quindi qui si legge col service role e il
-   permesso è scritto: il cliente è assegnato a lui, non è nascosto al team, e
-   i file sono quelli che ha caricato lui. Ruolo e assegnazione si rileggono a
-   ogni richiesta. */
+   permesso è scritto: il cliente è assegnato a lui e non è nascosto al team.
+   **Legge** i file del team di quel cliente e i propri; **modifica** soltanto
+   quello che ha caricato o creato lui. Lo spazio del cliente resta chiuso.
+   Ruolo e assegnazione si rileggono a ogni richiesta. */
+
+/** filtro PostgREST dei file che può leggere: lo spazio del team e i propri */
+export const leggibiliSocial = (userId: string) => `source.eq.team,uploaded_by.eq.${userId}`
 
 export async function socialHaCliente(userId: string, clientId: string): Promise<boolean> {
   if (!isStorageUuid(clientId)) return false
@@ -28,12 +32,12 @@ export async function socialClienti(userId: string): Promise<{ id: string; compa
   return (data ?? []).map(c => ({ id: c.id as string, company_name: ((c.display_name as string | null) || c.company_name) as string }))
 }
 
-/** Un file: solo se è suo e il cliente è ancora suo. */
+/** Un file da leggere (scaricare, miniatura): del team o suo, e il cliente è ancora suo. */
 export async function socialMateriale(userId: string, id: string) {
   if (!isStorageUuid(id)) return null
   const { data, error } = await createAdminClient().from('portal_materials')
     .select('id, client_id, name, mime, size, storage_key, uploaded_by')
-    .eq('id', id).eq('uploaded_by', userId).is('deleted_at', null).maybeSingle()
+    .eq('id', id).or(leggibiliSocial(userId)).is('deleted_at', null).maybeSingle()
   if (error || !data) return null
   return await socialHaCliente(userId, data.client_id as string) ? data : null
 }

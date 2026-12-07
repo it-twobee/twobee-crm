@@ -12,7 +12,7 @@ export function DocumentiSocial({ clienti }: { clienti: { id: string; company_na
     <div className="mx-auto max-w-6xl space-y-4 p-4 lg:p-6">
       <div>
         <h1 className="font-heading text-xl font-bold text-text-primary">Documenti</h1>
-        <p className="text-sm text-text-secondary">Qui vedi e gestisci i file che hai caricato tu, per i clienti che ti sono assegnati.</p>
+        <p className="text-sm text-text-secondary">I file del team per i clienti che ti sono assegnati: li vedi, li scarichi e ci aggiungi i tuoi. Modifichi ed elimini solo ciò che hai caricato o creato tu.</p>
       </div>
       <label className="block text-xs font-semibold text-text-secondary">Cliente
         <select value={scelto} onChange={e => setScelto(e.target.value)}

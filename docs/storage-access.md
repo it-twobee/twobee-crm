@@ -578,10 +578,12 @@ Il database gli è chiuso (migration 287), quindi `getCallerMateriali()` in
 `lib/storage/guard.ts` lo accetta **solo** nelle rotte dell'area file dei clienti
 (`/api/area-cliente/**`, download e miniatura in `/api/portale/materiali/**`) e
 lo serve col service role. Il permesso è scritto, e riletto a ogni richiesta: il
-cliente è assegnato a lui (`social_assignments.smm_id`), non è nascosto al team
-(`workspace_hidden`), e i file sono **quelli che ha caricato lui** — elenco,
-zip, download, rinomina, spostamento ed eliminazione. Le cartelle: le crea nello
-spazio del team e le cambia solo se sono sue e dentro non c'è niente di altri.
+cliente è assegnato a lui (`social_assignments.smm_id`) e non è nascosto al team
+(`workspace_hidden`). **Legge** i file dello spazio del team e i propri — elenco,
+cartelle, anteprime, download e zip (`leggibiliSocial`). **Modifica** solo i
+propri: rinomina, spostamento, archivio ed eliminazione. Può caricare anche in
+una cartella di altri; le cartelle le crea nello spazio del team e le cambia solo
+se sono sue e dentro non c'è niente di altri. Lo spazio del cliente resta chiuso.
 Le rotte generiche `/api/files/**` non lo conoscono e lo respingono come prima.
 Pagina: `/smm/documenti`. Controllo: `isSocialAccount` in `access.check.ts`.
 

@@ -27,7 +27,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   // Un errore di lettura non è un «non esiste».
   if (material.error) return NextResponse.json({ error: 'File non disponibile' }, { status: 503 })
   if (!material.data) {
-    // l'account «solo Social» non passa dalla RLS: scarica i file che ha caricato lui, dei clienti assegnati
+    // l'account «solo Social» non passa dalla RLS: scarica i file del team e i propri, dei clienti assegnati
     const suo = await socialMateriale(user.id, params.id)
     if (!suo || !process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({ error: 'File non trovato' }, { status: 404 })
     return serveStoredFile(suo.storage_key as string, { name: suo.name as string, mime: suo.mime as string | null, size: Number(suo.size) }, req.headers.get('range'))

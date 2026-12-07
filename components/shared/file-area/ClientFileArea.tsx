@@ -194,6 +194,8 @@ export function ClientFileArea({ clientId, portalTabHref, syncUrl = false }: {
     setGame(true)
     void uploads.prepare(picked, path, spaceLeft)
   }
+  // l'account «solo Social» legge i file del team ma tocca solo i propri: niente pulsanti che il server rifiuta
+  const suo = (m: ClientMaterial) => !data.soloPropri || m.uploaded_by === data.viewerId
   const canRemove = (m: ClientMaterial) =>
     m.source === 'cliente' ? data.canDeleteClientFiles : (data.canDeleteClientFiles || m.uploaded_by === data.viewerId)
 
@@ -288,11 +290,11 @@ export function ClientFileArea({ clientId, portalTabHref, syncUrl = false }: {
       label: 'Apri la cartella', icon: <FolderOpen className="h-3.5 w-3.5" />,
       onSelect: () => openFolder(m.path ?? '', m.source),
     }] : []),
-    ...(canOrganize ? [
+    ...(canOrganize && suo(m) ? [
       { label: 'Rinomina', icon: <Pencil className="h-3.5 w-3.5" />, onSelect: () => setDialog({ kind: 'rinomina-file', m }) },
       ...(!outside ? [{ label: 'Sposta in…', icon: <FolderInput className="h-3.5 w-3.5" />, onSelect: () => setDialog({ kind: 'sposta-file', ids: [m.id] }) }] : []),
     ] : []),
-    ...(canWrite ? [m.archived_at
+    ...(canWrite && suo(m) ? [m.archived_at
       ? { label: 'Rimetti in vista', icon: <ArchiveRestore className="h-3.5 w-3.5" />, onSelect: () => { void act([m], 'ripristina') } }
       : { label: 'Archivia', icon: <Archive className="h-3.5 w-3.5" />, onSelect: () => { void act([m], 'archivia') } }] : []),
     ...(canWrite && canRemove(m) ? [{
@@ -481,16 +483,16 @@ export function ClientFileArea({ clientId, portalTabHref, syncUrl = false }: {
     {!!chosen.length && <div role="region" aria-label="Selezione"
       className="sticky top-14 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-gold bg-surface p-2 shadow-soft">
       <span className="px-1 text-2xs font-semibold text-text-primary">{chosen.length === 1 ? '1 file selezionato' : `${chosen.length} file selezionati`}</span>
-      {canOrganize && <button type="button" className={buttonCls} onClick={() => setDialog({ kind: 'sposta-file', ids: chosen.map(m => m.id) })}>
+      {canOrganize && chosen.every(suo) && <button type="button" className={buttonCls} onClick={() => setDialog({ kind: 'sposta-file', ids: chosen.map(m => m.id) })}>
         <FolderInput className="h-3.5 w-3.5" aria-hidden="true" />Sposta in…
       </button>}
       {chosen.some(m => !m.archived_at) && <button type="button" className={buttonCls}
         onClick={() => downloadZip({ ids: chosen.filter(m => !m.archived_at).map(m => m.id) })}>
         <FileArchive className="h-3.5 w-3.5" aria-hidden="true" />Scarica .zip
       </button>}
-      <button type="button" className={buttonCls} disabled={pending} onClick={() => { void act(chosen.filter(m => !m.archived_at), 'archivia') }}>
+      {chosen.every(suo) && <button type="button" className={buttonCls} disabled={pending} onClick={() => { void act(chosen.filter(m => !m.archived_at), 'archivia') }}>
         <Archive className="h-3.5 w-3.5" aria-hidden="true" />Archivia
-      </button>
+      </button>}
       {chosen.every(canRemove) && <button type="button" className={buttonCls} onClick={() => setToDelete(chosen)}>
         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />Elimina
       </button>}

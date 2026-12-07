@@ -6,7 +6,7 @@ import { DocumentiSocial } from '@/components/smm/DocumentiSocial'
 
 export const dynamic = 'force-dynamic'
 
-/** §536 — i file dei clienti assegnati all'account «solo Social»: carica, organizza e scarica i propri */
+/** §536 — i file dei clienti assegnati all'account «solo Social»: legge quelli del team, organizza i propri */
 export default async function Page() {
   const { user, profile } = await getViewer()
   if (!user) redirect('/login')

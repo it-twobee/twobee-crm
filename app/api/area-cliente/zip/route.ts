@@ -2,6 +2,7 @@ import { Readable } from 'node:stream'
 import { NextResponse } from 'next/server'
 import yazl from 'yazl'
 import { requireMaterialAccess, isStorageAdmin } from '@/lib/storage/guard'
+import { leggibiliSocial } from '@/lib/storage/social-files'
 import type { Caller } from '@/lib/storage/guard'
 import { getObject, isStorageConfigured } from '@/lib/storage/s3'
 import { isStorageUuid } from '@/lib/storage/access'
@@ -33,8 +34,8 @@ type Selection = { kind: 'cartella'; space: 'team' | 'cliente'; path: string } |
 async function rowsFor(caller: Caller, clientId: string, selection: Selection) {
   const base = () => caller.session.from('portal_materials').select('id, name, path, size, created_at, source')
     .eq('client_id', clientId).is('deleted_at', null).is('archived_at', null)
-  // l'account solo Social scarica soltanto i file che ha caricato lui
-  const live = () => caller.soloSocial ? base().eq('uploaded_by', caller.userId) : base()
+  // l'account solo Social scarica i file del team e i propri
+  const live = () => caller.soloSocial ? base().or(leggibiliSocial(caller.userId)) : base()
   const rows: Row[] = []
   if (selection.kind === 'scelti') {
     // A blocchi: cinquemila id in un solo indirizzo non passano da nessun proxy.

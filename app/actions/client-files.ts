@@ -6,7 +6,7 @@
 import { getViewer } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { socialHaCliente } from '@/lib/storage/social-files'
+import { leggibiliSocial, socialHaCliente } from '@/lib/storage/social-files'
 import { canReadMaterials, canWriteMaterials, isSocialAccount, isStorageAdmin, isStorageUuid } from '@/lib/storage/access'
 import { isMissingPortalSchema } from '@/lib/portal/model'
 import type { ClientMaterial } from '@/lib/portal/explorer'
@@ -25,6 +25,8 @@ export type ClientFilesData = {
   canWrite: boolean
   canDeleteClientFiles: boolean
   viewerId: string
+  /** vede anche i file degli altri ma modifica solo i propri (account «solo Social») */
+  soloPropri: boolean
   schemaMissing: boolean
 }
 
@@ -49,11 +51,11 @@ const MAX_ROWS = 20000
 
 type Db = Awaited<ReturnType<typeof createClient>>
 
-async function readAllMaterials(db: Db, clientId: string, soloDi: string | null) {
+async function readAllMaterials(db: Db, clientId: string, filtro: string | null) {
   const rows: ClientMaterial[] = []
   for (let from = 0; from < MAX_ROWS; from += PAGE) {
     let q = db.from('portal_materials').select(MATERIAL_COLUMNS).eq('client_id', clientId).is('deleted_at', null)
-    if (soloDi) q = q.eq('uploaded_by', soloDi)
+    if (filtro) q = q.or(filtro)
     const page = await q
       .order('created_at', { ascending: false }).order('id').range(from, from + PAGE - 1)
     if (page.error) return { rows, error: page.error, truncated: false }
@@ -68,7 +70,7 @@ export async function getClientFiles(clientId: string): Promise<PortalResult<Cli
     const actor = await requireFileStaff()
     if (!isStorageUuid(clientId)) throw new Error('Cliente non valido.')
     // L'account «solo Social»: il database gli è chiuso, quindi si legge con il
-    // service role, per i clienti assegnati a lui e solo per i file che ha caricato lui.
+    // service role, per i clienti assegnati a lui: i file del team e i propri.
     const solo = isSocialAccount(actor)
     if (solo && !await socialHaCliente(actor.userId, clientId)) throw new Error('Cliente non disponibile o non autorizzato.')
     const db = (solo ? createAdminClient() : await createClient()) as Awaited<ReturnType<typeof createClient>>
@@ -79,10 +81,10 @@ export async function getClientFiles(clientId: string): Promise<PortalResult<Cli
     if (!visible.data) throw new Error('Cliente non disponibile o non autorizzato.')
 
     const [materials, memberships, folders] = await Promise.all([
-      readAllMaterials(db, clientId, solo ? actor.userId : null),
+      readAllMaterials(db, clientId, solo ? leggibiliSocial(actor.userId) : null),
       db.from('portal_memberships').select('id').eq('client_id', clientId).is('revoked_at', null).limit(1),
       (solo
-        ? db.from('portal_material_folders').select('source, path').eq('client_id', clientId).eq('source', 'team').eq('created_by', actor.userId).order('path').limit(5000)
+        ? db.from('portal_material_folders').select('source, path').eq('client_id', clientId).eq('source', 'team').order('path').limit(5000)
         : db.from('portal_material_folders').select('source, path').eq('client_id', clientId).order('path').limit(5000)),
     ])
     const foldersMissing = isMissingPortalSchema(folders.error)
@@ -100,6 +102,7 @@ export async function getClientFiles(clientId: string): Promise<PortalResult<Cli
         canWrite: canWriteMaterials(actor),
         canDeleteClientFiles: isStorageAdmin(actor),
         viewerId: actor.userId,
+        soloPropri: solo,
         schemaMissing,
       },
     }

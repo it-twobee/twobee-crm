@@ -36,7 +36,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   const material = await session.from('portal_materials')
     .select('id, name, mime, size').eq('id', params.id).is('deleted_at', null).maybeSingle()
   if (material.error) return NextResponse.json({ error: 'Non disponibile' }, { status: 503 })
-  // l'account «solo Social» non passa dalla RLS: la miniatura è del file che ha caricato lui
+  // l'account «solo Social» non passa dalla RLS: la miniatura segue lo stesso permesso del download
   let info: { name: string; mime: string | null; size: number | string } | null = material.data
   if (!info) {
     const suo = await socialMateriale(user.id, params.id)
