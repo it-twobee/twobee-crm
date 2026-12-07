@@ -149,14 +149,14 @@ export function AccessoCommercialeClient({ persone, titolo = 'Chi lavora i lead'
   const abilitati = persone.filter(p => stato[p.id]).length
 
   return (
-    <section className={`${conAccesso ? 'max-w-5xl' : 'max-w-4xl'} mx-auto space-y-3`}>
+    <section className="max-w-5xl mx-auto space-y-4">
       <div className="flex items-start gap-3">
         <span className="w-9 h-9 rounded-xl bg-gold-dim flex items-center justify-center shrink-0">
           <Users className="w-4 h-4 text-gold-text" />
         </span>
         <div>
           <h2 className="text-lg font-black text-text-primary font-heading">{titolo}</h2>
-          <p className="text-xs text-text-secondary max-w-xl">
+          <p className="mt-1 text-xs text-text-secondary">
             Gli admin vedono sempre l&apos;area. Qui si abilita il resto del team: un manager vede tutte
             le trattative, gli altri solo quelle assegnate a loro. Un account «solo Commerciale» può diventare
             <strong> manager vendite</strong>: governa la pipeline e invita altri commerciali, dentro Vendite e basta. {abilitati} su {persone.length} abilitati.
@@ -171,17 +171,17 @@ export function AccessoCommercialeClient({ persone, titolo = 'Chi lavora i lead'
       ) : (
         <div className="bg-surface border border-border rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-xs">
+            <table className={`w-full text-xs ${conAccesso ? 'min-w-[820px]' : 'min-w-[640px]'}`}>
               <thead>
                 <tr className="bg-surface-hover text-2xs font-bold text-text-tertiary uppercase tracking-wider">
-                  <th scope="col" className="px-3 py-2.5 text-left">Persona</th>
-                  <th scope="col" className="px-3 py-2.5 text-left w-32">Ruolo</th>
-                  <th scope="col" className="px-3 py-2.5 text-left w-48">Vede</th>
-                  {conAccesso && <th scope="col" className="px-3 py-2.5 text-center w-28">Account attivo</th>}
-                  <th scope="col" className="px-3 py-2.5 text-center w-28">Abilitato</th>
-                  <th scope="col" className="px-3 py-2.5 text-center w-32">Vede tutti i lead</th>
-                  <th scope="col" className="px-3 py-2.5 text-center w-32">Manager vendite</th>
-                  {conAccesso && <th scope="col" className="px-3 py-2.5 text-center w-24">Rimuovi</th>}
+                  <th scope="col" className="px-3 py-3 first:pl-5 last:pr-5 text-left">Persona</th>
+                  <th scope="col" className="px-3 py-3 first:pl-5 last:pr-5 text-left w-32">Ruolo</th>
+                  <th scope="col" className="px-3 py-3 first:pl-5 last:pr-5 text-left w-48">Vede</th>
+                  {conAccesso && <th scope="col" className="px-3 py-3 first:pl-5 last:pr-5 text-center w-28">Account attivo</th>}
+                  <th scope="col" className="px-3 py-3 first:pl-5 last:pr-5 text-center w-28">Abilitato</th>
+                  <th scope="col" className="px-3 py-3 first:pl-5 last:pr-5 text-center w-32">Vede tutti i lead</th>
+                  <th scope="col" className="px-3 py-3 first:pl-5 last:pr-5 text-center w-32">Manager vendite</th>
+                  {conAccesso && <th scope="col" className="px-3 py-3 first:pl-5 last:pr-5 text-center w-24">Rimuovi</th>}
                 </tr>
               </thead>
               <tbody>
@@ -190,13 +190,13 @@ export function AccessoCommercialeClient({ persone, titolo = 'Chi lavora i lead'
                   return (
                     <Fragment key={p.id}>
                     <tr className="border-t border-border">
-                      <td className="px-3 py-2 text-text-primary font-medium">{p.nome}</td>
-                      <td className="px-3 py-2 text-text-secondary">{ROLE_LABELS[p.ruolo] ?? p.ruolo}</td>
-                      <td className="px-3 py-2 text-text-secondary">
+                      <td className="px-3 py-3 first:pl-5 last:pr-5 text-text-primary font-medium whitespace-nowrap">{p.nome}</td>
+                      <td className="px-3 py-3 first:pl-5 last:pr-5 text-text-secondary">{ROLE_LABELS[p.ruolo] ?? p.ruolo}</td>
+                      <td className="px-3 py-3 first:pl-5 last:pr-5 text-text-secondary">
                         {manager[p.id] ? 'Tutte le trattative e gli inviti' : !on ? '—' : p.ruolo === 'manager' || tutti[p.id] ? 'Tutte le trattative' : 'Solo le sue'}
                       </td>
                       {conAccesso && (
-                        <td className="px-3 py-2 text-center">
+                        <td className="px-3 py-3 first:pl-5 last:pr-5 text-center">
                           <button role="switch" aria-checked={attivi[p.id]} aria-label={`Account attivo per ${p.nome}`}
                             onClick={() => cambiaAttivo(p)} disabled={inCorso !== null}
                             className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors disabled:opacity-50 ${attivi[p.id] ? 'bg-gold' : 'bg-surface-active border border-border-interactive'}`}>
@@ -204,7 +204,7 @@ export function AccessoCommercialeClient({ persone, titolo = 'Chi lavora i lead'
                           </button>
                         </td>
                       )}
-                      <td className="px-3 py-2 text-center">
+                      <td className="px-3 py-3 first:pl-5 last:pr-5 text-center">
                         <button role="switch" aria-checked={on} aria-label={`Area commerciale per ${p.nome}`}
                           onClick={() => cambia(p)} disabled={inCorso !== null || attivi[p.id] === false}
                           className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors disabled:opacity-50 ${on ? 'bg-gold' : 'bg-surface-active border border-border-interactive'}`}>
@@ -213,7 +213,7 @@ export function AccessoCommercialeClient({ persone, titolo = 'Chi lavora i lead'
                             : <span className={`inline-block h-3.5 w-3.5 rounded-full transition-transform ${on ? 'translate-x-[18px] bg-on-gold' : 'translate-x-[3px] bg-text-tertiary'}`} />}
                         </button>
                       </td>
-                      <td className="px-3 py-2 text-center">
+                      <td className="px-3 py-3 first:pl-5 last:pr-5 text-center">
                         {p.ruolo === 'manager' ? <span className="text-text-tertiary">già tutti</span> : (
                           <button role="switch" aria-checked={!!tutti[p.id]} aria-label={`Tutti i lead per ${p.nome}`}
                             onClick={() => cambiaTutti(p)} disabled={inCorso !== null || !on}
@@ -222,7 +222,7 @@ export function AccessoCommercialeClient({ persone, titolo = 'Chi lavora i lead'
                           </button>
                         )}
                       </td>
-                      <td className="px-3 py-2 text-center">
+                      <td className="px-3 py-3 first:pl-5 last:pr-5 text-center">
                         {p.ruolo === 'commerciale' ? (
                           <button role="switch" aria-checked={!!manager[p.id]} aria-label={`Manager vendite: ${p.nome}`}
                             onClick={() => cambiaManager(p)} disabled={inCorso !== null}
@@ -232,7 +232,7 @@ export function AccessoCommercialeClient({ persone, titolo = 'Chi lavora i lead'
                         ) : <span className="text-text-tertiary">—</span>}
                       </td>
                       {conAccesso && (
-                        <td className="px-3 py-2 text-center whitespace-nowrap">
+                        <td className="px-3 py-3 first:pl-5 last:pr-5 text-center whitespace-nowrap">
                           <button type="button" aria-label={`Togli tutti i permessi a ${p.nome}`} title="Togli tutti i permessi"
                             onClick={() => togliPermessi(p)} disabled={inCorso !== null || attivi[p.id] === false || (!on && !tutti[p.id] && !manager[p.id])}
                             className="p-1.5 rounded-lg text-text-tertiary hover:text-warning hover:bg-surface-hover disabled:opacity-40">

@@ -72,20 +72,40 @@ async function richiesta(id: string) {
   return { db, actor, invito: inv.id as string, profilo: p.id as string }
 }
 
-export async function approvaCommerciale(id: string) {
-  const { db, invito, profilo } = await richiesta(id)
-  const { error } = await db.from('profiles').update({ is_active: true }).eq('id', profilo).eq('app_role', 'commerciale')
-  if (error) throw new Error('Approvazione non riuscita')
-  await db.from('invitations').delete().eq('id', invito)
-  revalidatePath('/vendite/inviti'); revalidatePath('/impostazioni/commerciale')
+/* rispondono, non lanciano (§420): in produzione Next nasconde il messaggio di un throw */
+export type EsitoRichiesta = { ok: true } | { ok: false; errore: string }
+
+export async function approvaCommerciale(id: string): Promise<EsitoRichiesta> {
+  try {
+    const { db, invito, profilo } = await richiesta(id)
+    const { error } = await db.from('profiles').update({ is_active: true }).eq('id', profilo).eq('app_role', 'commerciale')
+    if (error) throw new Error(`Approvazione non riuscita: ${error.message}`)
+    await db.from('invitations').delete().eq('id', invito)
+    revalidatePath('/vendite/inviti'); revalidatePath('/impostazioni/commerciale')
+    return { ok: true }
+  } catch (e) {
+    console.error('[richiesta commerciale]', e)
+    return { ok: false, errore: (e as Error).message }
+  }
 }
 
-export async function rifiutaCommerciale(id: string) {
-  const { db, invito, profilo } = await richiesta(id)
-  const { error } = await db.auth.admin.deleteUser(profilo)
-  if (error) throw new Error('Rifiuto non riuscito')
-  await db.from('invitations').delete().eq('id', invito)
-  revalidatePath('/vendite/inviti'); revalidatePath('/impostazioni/commerciale')
+export async function rifiutaCommerciale(id: string): Promise<EsitoRichiesta> {
+  try {
+    const { actor } = await requireSalesInvite()
+    const { invito, profilo } = await richiesta(id)
+    // con l'attore (§420): la cancellazione di un profilo scrive in cronologia e senza `x-actor-id` si ferma
+    const db = createActorClient(actor)
+    const { error } = await db.from('profiles').delete().eq('id', profilo).eq('app_role', 'commerciale').eq('is_active', false)
+    if (error) throw new Error(`Richiesta non eliminata: ${error.message}`)
+    const { error: accesso } = await db.auth.admin.deleteUser(profilo)
+    if (accesso && !/not.?found/i.test(accesso.message)) throw new Error(`Profilo eliminato ma l’accesso è rimasto: ${accesso.message}`)
+    await db.from('invitations').delete().eq('id', invito)
+    revalidatePath('/vendite/inviti'); revalidatePath('/impostazioni/commerciale')
+    return { ok: true }
+  } catch (e) {
+    console.error('[richiesta commerciale]', e)
+    return { ok: false, errore: (e as Error).message }
+  }
 }
 
 /** accesso di un account «solo Commerciale»: spento non entra, acceso sì. Lo decide l'admin, e mai su un altro ruolo */
