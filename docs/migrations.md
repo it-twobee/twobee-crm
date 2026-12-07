@@ -16,39 +16,39 @@ non ce l'ha, si rilancia.
 
 ## Social: PED mensile (§508) — 30 novembre 2026
 
-`289_cliente_pending_automatico.sql`: **da applicare** (numerata il 2026-12-07 al push; non ancora in produzione) — §176 — il cliente passa a «in pending» senza progetti attivi.
+`289_cliente_pending_automatico.sql`: **applicata** il 2026-12-07 dal SQL Editor (verificata la presenza degli oggetti in produzione, non riletta con `pg_get_functiondef`) — §176 — il cliente passa a «in pending» senza progetti attivi.
 
-`290_social_flusso.sql`: **da applicare** (numerata il 2026-12-07 al push; non ancora in produzione) — §516 — flusso del PED.
+`290_social_flusso.sql`: **applicata** il 2026-12-07 dal SQL Editor (verificata la presenza degli oggetti in produzione, non riletta con `pg_get_functiondef`) — §516 — flusso del PED.
 
-`291_it_manager.sql`: **da applicare** (numerata il 2026-12-07 al push; non ancora in produzione) — §520 — permesso `is_it_manager`.
+`291_it_manager.sql`: **applicata** il 2026-12-07 dal SQL Editor (verificata la presenza degli oggetti in produzione, non riletta con `pg_get_functiondef`) — §520 — permesso `is_it_manager`.
 
-`292_organigramma_nodi.sql`: **da applicare** (numerata il 2026-12-07 al push; non ancora in produzione) — §521 — organigramma a nodi.
+`292_organigramma_nodi.sql`: **applicata** il 2026-12-07 dal SQL Editor (verificata la presenza degli oggetti in produzione, non riletta con `pg_get_functiondef`) — §521 — organigramma a nodi.
 
-`293_manager_vendite.sql`: **da applicare** (numerata il 2026-12-07 al push; non ancora in produzione) — §523 — permesso `is_sales_manager`.
+`293_manager_vendite.sql`: **applicata** il 2026-12-07 dal SQL Editor (verificata la presenza degli oggetti in produzione, non riletta con `pg_get_functiondef`) — §523 — permesso `is_sales_manager`.
 
-`294_privacy.sql`: **da applicare** (numerata il 2026-12-07 al push; non ancora in produzione) — §524 — informativa e consensi.
+`294_privacy.sql`: **applicata** il 2026-12-07 dal SQL Editor (verificata la presenza degli oggetti in produzione, non riletta con `pg_get_functiondef`) — §524 — informativa e consensi.
 
-`295_sicurezza.sql`: **da applicare** (numerata il 2026-12-07 al push; non ancora in produzione) — §525 — politica del codice a due passaggi.
+`295_sicurezza.sql`: **applicata** il 2026-12-07 dal SQL Editor (verificata la presenza degli oggetti in produzione, non riletta con `pg_get_functiondef`) — §525 — politica del codice a due passaggi.
 
-`296_fatturazione_accordi.sql`: **da applicare** (numerata il 2026-12-07 al push; non ancora in produzione) — §528 — ogni quanto si fattura e ripartizione.
+`296_fatturazione_accordi.sql`: **applicata** il 2026-12-07 dal SQL Editor (verificato: colonna `invoice_every`, tabella con RLS, trigger) — §528 — ogni quanto si fattura e ripartizione.
 
-`297_social_regole.sql`: **da applicare** (numerata il 2026-12-07 al push; non ancora in produzione) — §530 — regole di approvazione Social.
+`297_social_regole.sql`: **applicata** il 2026-12-07 dal SQL Editor (verificata la presenza degli oggetti in produzione, non riletta con `pg_get_functiondef`) — §530 — regole di approvazione Social.
 
-`298_ripartizione_ponte.sql`: **da applicare** (numerata il 2026-12-07 al push; non ancora in produzione) — §531 — una sola tabella di ripartizione.
+`298_ripartizione_ponte.sql`: **applicata** il 2026-12-07 dal SQL Editor (verificata la presenza degli oggetti in produzione, non riletta con `pg_get_functiondef`) — §531 — una sola tabella di ripartizione.
 
-`299_quota_zero_incluso.sql`: **da applicare** (numerata il 2026-12-07 al push; non ancora in produzione) — progetto incluso nel pacchetto, quota zero.
+`299_quota_zero_incluso.sql`: **applicata** il 2026-12-07 dal SQL Editor (verificato: vincolo `share_pct` da 0 a 1) — progetto incluso nel pacchetto, quota zero.
 
-`300_feedback_esiti.sql`: **da applicare** (numerata il 2026-12-07 al push; non ancora in produzione) — §534 — esiti del feedback.
+`300_feedback_esiti.sql`: **applicata** il 2026-12-07 dal SQL Editor (verificata la presenza degli oggetti in produzione, non riletta con `pg_get_functiondef`) — §534 — esiti del feedback.
 
-`301_stati_fatture_banca.sql`: **da applicare** (numerata il 2026-12-07 al push; non ancora in produzione) — §538 — pagata da fonte esterna / in attesa.
+`301_stati_fatture_banca.sql`: **applicata** il 2026-12-07 dal SQL Editor (verificata la presenza degli oggetti in produzione, non riletta con `pg_get_functiondef`) — §538 — pagata da fonte esterna / in attesa.
 
-`302_clienti_nomi_banca.sql`: **da applicare** (numerata il 2026-12-07 al push; non ancora in produzione) — nomi con cui il cliente compare in banca.
+`302_clienti_nomi_banca.sql`: **applicata** il 2026-12-07 dal SQL Editor (verificata la presenza degli oggetti in produzione, non riletta con `pg_get_functiondef`) — nomi con cui il cliente compare in banca.
 
-`303_crediti_imposta.sql`: **da applicare** (numerata il 2026-12-07 al push; non ancora in produzione) — conto crediti d'imposta.
+`303_crediti_imposta.sql`: **applicata** il 2026-12-07 dal SQL Editor (verificata la presenza degli oggetti in produzione, non riletta con `pg_get_functiondef`) — conto crediti d'imposta.
 
-`304_raccordi_storici_righe_costo.sql`: **da applicare** (numerata il 2026-12-07 al push; non ancora in produzione) — §542 — raccordi storici con righe costo.
+`304_raccordi_storici_righe_costo.sql`: **applicata** il 2026-12-07 dal SQL Editor (verificata la presenza degli oggetti in produzione, non riletta con `pg_get_functiondef`) — §542 — raccordi storici con righe costo.
 
-`305_raccordi_ritenuta.sql`: **da applicare** (numerata il 2026-12-07 al push; non ancora in produzione) — §552 — fattura ricevuta con ritenuta.
+`305_raccordi_ritenuta.sql`: **applicata** il 2026-12-07 dal SQL Editor (verificata la presenza degli oggetti in produzione, non riletta con `pg_get_functiondef`) — §552 — fattura ricevuta con ritenuta.
 
 `286_social_ped.sql`: **applicata** il 2026-11-30 dall'utente. Verificato via
 API: le 10 tabelle rispondono al server e a chi non ha fatto login rispondono
