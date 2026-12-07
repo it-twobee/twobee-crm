@@ -93,6 +93,21 @@ export async function POST(request: Request) {
     }
   }
 
+  // chi ha invitato e gli admin lo vengono a sapere dalla campanella; senza notifica la richiesta resta lì
+  if (isSalesOnly(invite.app_role)) {
+    try {
+      const { data: admin } = await supabase.from('profiles').select('id').in('app_role', ['super_admin', 'founder', 'admin']).eq('is_active', true)
+      const dest = Array.from(new Set([...(admin ?? []).map(a => a.id as string), ...(invite.invited_by ? [invite.invited_by as string] : [])]))
+      if (dest.length) {
+        const { error } = await supabase.from('notifications').insert(dest.map(id => ({
+          user_id: id, profile_id: id, type: 'task_assigned',
+          title: 'Nuova richiesta di accesso alle Vendite', body: `${String(fullName).trim().slice(0, 80)} · ${invite.email}`, link: '/vendite/inviti',
+        })))
+        if (error) console.error('Invito commerciale: notifica non mandata', error.message)
+      }
+    } catch (e) { console.error('Invito commerciale: notifica non mandata', (e as Error).message) }
+  }
+
   // Segna invito come accettato. Per le vendite la riga resta finché l'admin non approva o rifiuta
   await supabase.from('invitations').update({
     accepted_at: new Date().toISOString(),
