@@ -98,31 +98,13 @@ Si cambiano più righe (o si selezionano e si assegnano insieme) e si salva una
 volta, con il riepilogo. `assegnaClienti` chiama `social_assegna` riga per riga:
 una riga cambiata nel frattempo si ferma e si dice quale, le altre passano.
 
-## Lavori: i progetti social in una vista — §512, §514
-**Social → Lavori** (`components/social/ped/Lavori.tsx`), uguale per team e
-account «solo Social». Solo **progetti social**: numeri che filtrano (aperte, in
-ritardo, entro 7 giorni, senza responsabile, completate), filtri per cliente,
-persona e testo, vista per progetto (avanzamento, milestone, task) o per
-scadenza. Le task non social in carico a chi guarda stanno in fondo, «Altre mie
-task».
-
-I progetti social **escono dagli elenchi Progetti e Task** (con le loro task e
-milestone); tutto il resto, anche le task di una SMM fuori dal social, resta lì.
-Dashboard, calendario, «Le mie attività» e scheda cliente non cambiano.
-`/social/progetti` e `/social/task` rimandano a Lavori.
-
-| | admin e manager | altri, SMM comprese |
-|---|---|---|
-| vede | tutti i progetti social | quelli dei clienti assegnati, più le proprie task |
-| crea task | sì, assegnandole | sì, in carico a sé |
-| stato, scadenza, note, checklist | tutte quelle social | le proprie |
-| assegna | sì (una persona; con più assegnatari si fa dal progetto) | no |
-| milestone, stato e data | sì | quella in carico (non se passa da approvazione) |
-
-Struttura, titoli, ricorrenze ed eliminazioni stanno nella pagina del progetto.
-Letture e scritture passano dal server (`lib/social-lavori-server.ts`,
-`app/actions/social-lavori.ts`): nessuna migration. Sui progetti social, nelle
-pagine di dettaglio, le SMM sono assegnabili.
+## Le mie attività — §512, §514, poi la sezione Lavori è stata tolta
+**Social → Le mie attività** (`components/social/ped/Lavori.tsx`, `LeMieAttivita`),
+uguale per team e SMM: le task dei **soli progetti social** in carico a chi
+guarda, per scadenza. Stato e data si cambiano dalla riga, il resto dalla
+scheda. La vista «Lavori» (progetti per cliente, carico per persona) è stata
+eliminata: `?vista=lavori` apre Le mie attività. Le azioni sono in
+`app/actions/social-lavori.ts`.
 
 ## Reference, ciclo del mese e richieste ADV — §515
 Nati da un riscontro del team. Migration `social_ciclo` (5 tabelle chiuse al

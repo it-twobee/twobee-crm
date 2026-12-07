@@ -1,4 +1,4 @@
 import { redirect } from 'next/navigation'
 
 /* §514 — progetti e task social stanno in una vista sola */
-export default function Page() { redirect('/social?vista=lavori') }
+export default function Page() { redirect('/social?vista=attivita') }

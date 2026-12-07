@@ -41,7 +41,7 @@ export async function leggiCalendario(dal: string, al: string, persone: string[]
   const chi = Array.from(new Set([user.id, ...persone.filter(p => uuid.test(p))])).filter(p => p === user.id || colleghi)
   const pre = base === '/workspace' ? '/workspace' : ''
   // chi ha una sezione sola non ha una scheda di progetto: il link porta dove lavora
-  const casa = base === '/smm' ? '/smm?vista=lavori' : base === '/vendite' ? '/vendite' : null
+  const casa = base === '/smm' ? '/smm?vista=attivita' : base === '/vendite' ? '/vendite' : null
 
   const admin = createAdminClient()
   const [richieste, registro, nomi, assegnate, primarie, membri, proprie] = await Promise.all([
