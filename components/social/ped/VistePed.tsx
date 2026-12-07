@@ -26,37 +26,30 @@ function Azione({ dati, nav, r }: Props & { r: RigaPed }) {
   )
 }
 
-/** una tabella sul desktop, schede sotto i 900px: le etichette restano */
+/** una scheda per riga, che va a capo da sola: nessuna colonna da tagliare, a qualunque larghezza */
 function Elenco({ dati, nav, righe }: Props & { righe: RigaPed[] }) {
-  const cella = 'flex items-center justify-between gap-3 px-4 py-1 min-[900px]:table-cell min-[900px]:py-3'
-  const etichetta = 'text-2xs font-semibold text-text-tertiary min-[900px]:hidden'
   return (
-    <table className="block w-full text-left text-sm min-[900px]:table">
-      <thead className="sr-only min-[900px]:not-sr-only">
-        <tr className="border-b border-border text-2xs uppercase tracking-wider text-text-tertiary">
-          {['Cliente e periodo', 'Documento', 'Responsabile', 'Stato', 'Consegna', 'Azione'].map(h => <th key={h} scope="col" className="px-4 py-2 font-semibold">{h}</th>)}
-        </tr>
-      </thead>
-      <tbody className="block min-[900px]:table-row-group">
-        {righe.map(r => {
-          const v = r.ped?.versioni.at(-1)
-          return (
-            <tr key={r.chiave} className="block border-b border-border py-2 last:border-0 min-[900px]:table-row min-[900px]:py-0">
-              <td className={cella}>
-                <span className="flex min-w-0 items-center gap-3"><IconaDoc />
-                  <span className="min-w-0"><strong className="block break-words">{r.cliente.nome}</strong>
-                    <span className="block text-2xs text-text-tertiary">{nomeMese(r.periodo)} · {r.cliente.brand.length} brand</span></span></span>
-              </td>
-              <td className={cella}><span className={etichetta}>Documento</span><span className="text-2xs text-text-secondary">{v ? `${v.kind === 'pdf' ? 'PDF' : 'Canva'} · versione ${v.number}` : 'Nessun documento'}</span></td>
-              <td className={cella}><span className={etichetta}>Responsabile</span><span>{nomeDi(dati, r.cliente.smm)}</span></td>
-              <td className={cella}><span className={etichetta}>Stato</span><ChipStato stato={r.stato} /></td>
-              <td className={cella}><span className={etichetta}>Consegna</span><span className="text-sm"><Scadenza r={r} oggi={dati.oggi} /></span></td>
-              <td className={`${cella} min-[900px]:text-right`}><span className="w-full min-[900px]:w-auto [&>button]:w-full min-[900px]:[&>button]:w-auto"><Azione dati={dati} nav={nav} r={r} /></span></td>
-            </tr>
-          )
-        })}
-      </tbody>
-    </table>
+    <ul className="divide-y divide-border">
+      {righe.map(r => {
+        const v = r.ped?.versioni.at(-1)
+        return (
+          <li key={r.chiave} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
+            <div className="flex min-w-56 flex-1 items-center gap-3"><IconaDoc />
+              <div className="min-w-0 space-y-0.5">
+                <strong className="block break-words text-sm">{r.cliente.nome}</strong>
+                <p className="text-2xs text-text-tertiary">{nomeMese(r.periodo)} · {r.cliente.brand.length} brand</p>
+                <p className="break-words text-2xs text-text-secondary">{v ? `${v.kind === 'pdf' ? 'PDF' : 'Canva'} · versione ${v.number}` : 'Nessun documento'} · {nomeDi(dati, r.cliente.smm)}</p>
+              </div>
+            </div>
+            <div className="flex shrink-0 flex-col items-start gap-1">
+              <ChipStato stato={r.stato} />
+              <span className="text-2xs text-text-secondary">Consegna <Scadenza r={r} oggi={dati.oggi} /></span>
+            </div>
+            <div className="shrink-0 max-sm:w-full [&>button]:max-sm:w-full"><Azione dati={dati} nav={nav} r={r} /></div>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
