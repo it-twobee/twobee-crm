@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { AlertTriangle, ArrowUpRight, CalendarClock, CheckCircle2, ChevronRight, CircleDashed, ListTodo, Loader2, Plus, Search, UserX } from 'lucide-react'
-import { assegnaLavoro, commentaLavoro, creaLavoro, datiLavoro, leggiLavoro, milestoneLavoro, spuntaLavoro, statoLavoro, type SchedaTask } from '@/app/actions/social-lavori'
+import { assegnaLavoro, commentaLavoro, creaLavoro, datiLavoro, leggiLavoro, milestoneLavoro, scadenzaLavoro, spuntaLavoro, statoLavoro, type SchedaTask } from '@/app/actions/social-lavori'
 import { STATI_MILESTONE, inCarico, passa, senzaResponsabile, type FiltroLavoro } from '@/lib/social-lavori'
 import { giornoBreve } from '@/lib/social-ped'
 import type { DatiSocial, MilestoneLavoro, TaskLavoro } from '@/lib/social-ped-types'
@@ -68,7 +68,11 @@ function RigaTask({ dati, t, apri, sotto }: Ctx & { t: TaskLavoro; sotto?: strin
         <span className={`block break-words text-sm font-semibold hover:text-gold-text ${fatta ? 'text-text-tertiary line-through' : 'text-text-primary'}`}>{t.title}</span>
         {sotto && <span className="block break-words text-2xs text-text-tertiary">{sotto}</span>}
       </button>
-      <span className={`w-20 shrink-0 text-2xs tabular ${tardi ? 'font-semibold text-error' : 'text-text-secondary'}`}>{t.due_date ? giornoBreve(t.due_date) : 'Senza data'}</span>
+      {tocca ? (
+        <input key={t.due_date ?? ''} type="date" defaultValue={t.due_date ?? ''} disabled={inCorso} aria-label={`Scadenza di ${t.title}`}
+          onBlur={e => { if (e.target.value !== (t.due_date ?? '')) esegui(() => scadenzaLavoro(t.id, e.target.value || null), 'Scadenza aggiornata') }}
+          className={`${campo} !w-36 ${tardi ? '!text-error' : ''}`} />
+      ) : <span className={`w-20 shrink-0 text-2xs tabular ${tardi ? 'font-semibold text-error' : 'text-text-secondary'}`}>{t.due_date ? giornoBreve(t.due_date) : 'Senza data'}</span>}
       <Chi dati={dati} t={t} />
       {tocca ? (
         <select value={t.status} disabled={inCorso} aria-label={`Stato di ${t.title}`} onChange={e => esegui(() => statoLavoro(t.id, e.target.value), 'Stato aggiornato')} className={`${campo} !w-36`}>
@@ -310,7 +314,7 @@ export function Lavori({ dati, base }: { dati: DatiSocial; base: BaseSocial }) {
       )}
 
       {altre.length > 0 && (
-        <details className="rounded-2xl border border-border bg-surface">
+        <details open className="rounded-2xl border border-border bg-surface">
           <summary className="cursor-pointer select-none px-4 py-3 text-sm font-semibold text-text-secondary">Altre mie task, fuori dai progetti social ({altre.length})</summary>
           <ul className="divide-y divide-border border-t border-border">{altre.map(t => <RigaTask key={t.id} dati={dati} t={t} apri={apri} sotto={contesto(dati, t)} />)}</ul>
         </details>

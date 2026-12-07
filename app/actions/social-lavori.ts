@@ -111,6 +111,15 @@ export async function datiLavoro(id: string, v: { scadenza: string | null; note:
   })
 }
 
+/** solo la data, dalla riga: non tocca le note */
+export async function scadenzaLavoro(id: string, scadenza: string | null) {
+  return scrivi(async () => {
+    if (scadenza && !giornoValido(scadenza)) throw new Rifiuto('Data non valida')
+    const { scrive, task } = await taskDi(id, 'lavorare')
+    controlla(await scrive.from('tasks').update({ due_date: scadenza || null }).eq('id', task.id))
+  })
+}
+
 export async function commentaLavoro(id: string, testo: string) {
   return scrivi(async () => {
     const t = String(testo ?? '').trim()
