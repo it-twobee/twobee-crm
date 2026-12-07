@@ -1,3 +1,4 @@
+import { richiediConsenso } from '@/lib/privacy-gate'
 import { redirect } from 'next/navigation'
 import { headers } from 'next/headers'
 import { getViewer } from '@/lib/auth'
@@ -21,6 +22,7 @@ export default async function DashboardLayout({
   // component: il costo di una risorsa finiva nel browser di chi apriva il tool.
   const { user, profile, isWorkspace } = await getViewer()
   if (!user) redirect('/login')
+  await richiediConsenso(user.id)
   if (isPortalRole(profile)) redirect('/portale')
   const casa = sezioneUnica(profile?.app_role)
   if (casa) redirect(casa)

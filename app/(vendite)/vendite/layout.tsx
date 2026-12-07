@@ -1,3 +1,4 @@
+import { richiediConsenso } from '@/lib/privacy-gate'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { Suspense } from 'react'
@@ -19,6 +20,7 @@ import { VenditeNav } from '@/components/vendite/VenditeNav'
 export default async function VenditeLayout({ children }: { children: React.ReactNode }) {
   const { user, profile, isWorkspace } = await getViewer()
   if (!user) redirect('/login')
+  await richiediConsenso(user.id)
   if (isPortalRole(profile)) redirect('/portale')
   if (isSocialOnly(profile?.app_role)) redirect('/smm')
   const solo = isSalesOnly(profile?.app_role)

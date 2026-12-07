@@ -1,3 +1,4 @@
+import { richiediConsenso } from '@/lib/privacy-gate'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getViewer } from '@/lib/auth'
@@ -13,6 +14,7 @@ import { HeaderActions } from '@/components/shared/HeaderActions'
 export default async function SmmLayout({ children }: { children: React.ReactNode }) {
   const { user, profile, isWorkspace } = await getViewer()
   if (!user) redirect('/login')
+  await richiediConsenso(user.id)
   if (isPortalRole(profile)) redirect('/portale')
   // chi ha Social dentro il proprio portale ci va, e lì ha tutto il resto
   if (!isSocialOnly(profile?.app_role)) redirect(sezioneUnica(profile?.app_role) ?? (isWorkspace ? '/workspace/social' : '/social'))

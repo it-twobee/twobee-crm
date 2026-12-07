@@ -47,6 +47,8 @@ const GUARD_CONDIVISE = [
   'requireSalesConfig',
   /* §523 — gli inviti alle vendite: admin e manager vendite, riletti dal database */
   'requireSalesInvite',
+  /* §524 — registrare la propria accettazione dell'informativa: un account attivo, riletto dal database */
+  'requireUtenteAttivo',
   /* §430 — `requireDealAccess` passa da `requireSalesAccess` e in più chiede
      se quella riga è di chi chiama: la stessa porta, più stretta. */
   'requireDealAccess',

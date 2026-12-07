@@ -1,3 +1,4 @@
+import { richiediConsenso } from '@/lib/privacy-gate'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getViewer } from '@/lib/auth'
@@ -34,6 +35,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   // lettura invece di richiedere identità e profilo una seconda volta.
   const { user, profile, isSuperAdmin } = await getViewer()
   if (!user) redirect('/login')
+  await richiediConsenso(user.id)
   if (isPortalRole(profile)) redirect('/portale')
   const casa = sezioneUnica(profile?.app_role)
   if (casa) redirect(casa)

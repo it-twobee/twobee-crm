@@ -66,6 +66,7 @@ const PROTECTED_PATHS = [
   '/economics',
   '/lab',
   '/ad-hoc',
+  '/consenso',
   '/le-mie-attivita',
 ]
 
@@ -161,7 +162,8 @@ export async function middleware(request: NextRequest) {
   if (profile?.is_active === false) return pathname === '/login' ? supabaseResponse : redirectTo('/login')
 
   if (casa) {
-    const dentro = pathname === casa || pathname.startsWith(`${casa}/`)
+    // §524 — la pagina del consenso è l'unica uscita lecita dalla propria sezione
+    const dentro = pathname === casa || pathname.startsWith(`${casa}/`) || pathname === '/consenso'
     return dentro ? supabaseResponse : redirectTo(casa)
   }
 
@@ -180,6 +182,7 @@ export async function middleware(request: NextRequest) {
       pathname.startsWith('/workspace/') ||
       pathname === '/vendite' || pathname.startsWith('/vendite/') ||
       pathname.startsWith('/onboarding') ||
+      pathname === '/consenso' ||
       pathname === '/impostazioni/profilo'
     if (!allowedForWorkspace) return redirectTo('/workspace')
     if (isEntryPoint) return redirectTo('/workspace')
