@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Archive, RefreshCw, ListTodo, CalendarClock, Compass, LayoutDashboard, MessageSquare, Users, FileText } from 'lucide-react'
+import { Archive, RefreshCw, ListTodo, ListChecks, CalendarClock, Compass, LayoutDashboard, MessageSquare, Users, FileText } from 'lucide-react'
 import { meseValido } from '@/lib/social-ped'
 import type { DatiSocial } from '@/lib/social-ped-types'
 import { ListaPed, Panoramica } from './VistePed'
@@ -17,7 +17,7 @@ import { SoloTu } from '@/components/shared/SoloTu'
 
 /* §516 — Panoramica, poi il PED: è la sezione principale */
 const VISTE = [
-  ['panoramica', 'Panoramica', LayoutDashboard], ['ped', 'PED', FileText], ['lavori', 'Lavori', ListTodo], ['clienti', 'Clienti', Users],
+  ['panoramica', 'Panoramica', LayoutDashboard], ['ped', 'PED', FileText], ['lavori', 'Lavori', ListTodo], ['attivita', 'Le mie attività', ListChecks], ['clienti', 'Clienti', Users],
   ['feedback', 'Feedback', MessageSquare], ['direzione', 'Direzione', Compass], ['ciclo', 'Ciclo', RefreshCw], ['calendario', 'Calendario', CalendarClock],
 ] as const
 /** ancora in prova: le vede solo il super admin */
@@ -44,7 +44,6 @@ export function SocialApp({ dati, base, iniziale }: { dati: DatiSocial; base: Ba
   }, [stato])
   const viste = VISTE
     .filter(([k]) => (k !== 'clienti' || dati.capacita.gestione) && (!SPERIMENTALI.includes(k) || dati.capacita.sperimentale))
-    .map(([k, nome, I]) => [k, k === 'lavori' && base === '/smm' ? 'Le mie attività' : nome, I] as const)
   const vista = (viste.find(v => v[0] === stato.vista)?.[0] ?? 'panoramica') as Vista
   const nav: Navigazione = {
     ...stato,
@@ -74,6 +73,7 @@ export function SocialApp({ dati, base, iniziale }: { dati: DatiSocial; base: Ba
         {vista === 'panoramica' && <Panoramica dati={dati} nav={nav} />}
         {vista === 'ped' && <ListaPed dati={dati} nav={nav} />}
         {vista === 'lavori' && <Lavori dati={dati} base={base} />}
+        {vista === 'attivita' && <Lavori dati={dati} base={base} modo="miei" />}
         {vista === 'clienti' && <Clienti dati={dati} nav={nav} />}
         {vista === 'feedback' && <VistaFeedback dati={dati} nav={nav} />}
         {vista === 'direzione' && <Direzione dati={dati} nav={nav} />}

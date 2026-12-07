@@ -205,14 +205,15 @@ function Milestone({ dati, apri, m, tutte, visibili, filtrato }: Ctx & { m: Mile
   )
 }
 
-export function Lavori({ dati, base }: { dati: DatiSocial; base: BaseSocial }) {
+/** `progetti`: il lavoro dei clienti social, con chi fa cosa. `miei`: la lista personale, anche fuori dal social */
+export function Lavori({ dati, base, modo = 'progetti' }: { dati: DatiSocial; base: BaseSocial; modo?: 'progetti' | 'miei' }) {
+  const miei = modo === 'miei'
   const l = dati.lavori
   const io = dati.io.id
-  const [vista, setVista] = useState<'progetti' | 'scadenza'>(dati.capacita.gestione ? 'progetti' : 'scadenza')
+  const vista = miei ? 'scadenza' : 'progetti'
   const [filtro, setFiltro] = useState<FiltroLavoro>('aperte')
   const [cliente, setCliente] = useState('')
-  // chi non governa parte dalle proprie
-  const [persona, setPersona] = useState(dati.capacita.gestione ? '' : io)
+  const [persona, setPersona] = useState(miei ? io : '')
   const [q, setQ] = useState('')
   const [apertaId, setApertaId] = useState<string | null>(null)
   const aperta = l.task.find(t => t.id === apertaId)
@@ -220,15 +221,19 @@ export function Lavori({ dati, base }: { dati: DatiSocial; base: BaseSocial }) {
 
   const idProgetti = new Set(l.progetti.map(p => p.id))
   // fuori dai progetti del perimetro, le social restano visibili se sono mie
-  const social = l.task.filter(t => t.social)
+  const social = miei ? l.task.filter(t => inCarico(t, io)) : l.task.filter(t => t.social)
   const cerca = q.trim().toLowerCase()
   const perimetro = social.filter(t => (!persona || inCarico(t, persona))
     && (!cliente || l.progetti.find(p => p.id === t.project_id)?.client_id === cliente || t.client_id === cliente)
     && (!cerca || `${t.title} ${contesto(dati, t)}`.toLowerCase().includes(cerca)))
   const filtrate = perimetro.filter(t => passa(t, filtro, dati.oggi)).sort((a, b) => (a.due_date ?? '9').localeCompare(b.due_date ?? '9'))
-  const altre = l.task.filter(t => !t.social && inCarico(t, io) && t.status !== 'completato').sort((a, b) => (a.due_date ?? '9').localeCompare(b.due_date ?? '9'))
+  const carico = new Map<string, { aperte: number; ritardo: number }>()
+  for (const t of social.filter(t => t.status !== 'completato')) for (const id of Array.from(new Set([t.assignee_id, ...t.assegnatari].filter((x): x is string => !!x)))) {
+    const c = carico.get(id) ?? { aperte: 0, ritardo: 0 }
+    carico.set(id, { aperte: c.aperte + 1, ritardo: c.ritardo + (passa(t, 'ritardo', dati.oggi) ? 1 : 0) })
+  }
   const clienti = Array.from(new Map(l.progetti.map(p => [p.client_id, p.cliente])).entries()).sort((a, b) => a[1].localeCompare(b[1], 'it'))
-  const stretto = !!persona || !!cerca || filtro !== 'aperte'
+  const stretto = (!miei && !!persona) || !!cerca || filtro !== 'aperte'
   const progetti = l.progetti.filter(p => (!cliente || p.client_id === cliente) && (!stretto || filtrate.some(t => t.project_id === p.id)))
     .sort((a, b) => filtrate.filter(t => t.project_id === b.id).length - filtrate.filter(t => t.project_id === a.id).length || a.cliente.localeCompare(b.cliente, 'it'))
   const settimana = new Date(Date.parse(`${dati.oggi}T12:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10)
@@ -242,14 +247,21 @@ export function Lavori({ dati, base }: { dati: DatiSocial; base: BaseSocial }) {
 
   return (
     <div className="space-y-4">
-      <Titolo occhiello="Progetti social" titolo={base === '/smm' ? 'Le mie attività' : 'Lavori'} spiega="Milestone e task dei progetti social. Tocca un numero per filtrare."
-        azione={<div role="radiogroup" aria-label="Vista" className="flex gap-1">
-          {([['progetti', 'Per progetto'], ['scadenza', 'Per scadenza']] as const).map(([k, n]) => (
-            <button key={k} type="button" role="radio" aria-checked={vista === k} onClick={() => setVista(k)} className={`${bottone} ${vista === k ? 'border-gold bg-gold-dim text-gold-text' : ''}`}>{n}</button>
+      <Titolo occhiello={miei ? 'Solo tue' : 'Progetti social'} titolo={miei ? 'Le mie attività' : 'Lavori'}
+        spiega={miei ? 'Tutto ciò che hai in carico, dentro e fuori dai progetti social, per scadenza. Cambia stato e data dalla riga.' : 'I progetti social per cliente: avanzamento, milestone e task di tutti. Tocca un numero o una persona per filtrare.'} />
+      {!miei && carico.size > 0 && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Carico per persona">
+          {Array.from(carico.entries()).sort((a, b) => b[1].ritardo - a[1].ritardo || b[1].aperte - a[1].aperte).map(([id, c]) => (
+            <button key={id} type="button" aria-pressed={persona === id} onClick={() => setPersona(persona === id ? '' : id)}
+              className={`rounded-2xl border-2 px-3 py-2 text-left ${persona === id ? 'border-gold bg-gold-dim' : 'border-border bg-surface hover:bg-surface-hover'}`}>
+              <span className="block text-sm font-bold">{nomeDi(dati, id)}</span>
+              <span className="block text-2xs text-text-secondary">{c.aperte} aperte{c.ritardo > 0 && <span className="font-semibold text-error"> · {c.ritardo} in ritardo</span>}</span>
+            </button>
           ))}
-        </div>} />
-      <div role="radiogroup" aria-label="Filtro" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        {NUMERI.map(({ k, nome, icona: I, tono }) => (
+        </div>
+      )}
+      <div role="radiogroup" aria-label="Filtro" className="grid grid-cols-2 gap-2 sm:grid-cols-5 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
+        {NUMERI.filter(n => !miei || n.k !== 'senza').map(({ k, nome, icona: I, tono }) => (
           <button key={k} type="button" role="radio" aria-checked={filtro === k} onClick={() => setFiltro(k)}
             className={`rounded-2xl border-2 p-3 text-left ${filtro === k ? 'border-gold bg-gold-dim' : 'border-border bg-surface hover:bg-surface-hover'}`}>
             <span className="flex items-center justify-between"><span className={`font-heading text-2xl font-bold tabular ${tono}`}>{perimetro.filter(t => passa(t, k, dati.oggi)).length}</span><I className={`h-4 w-4 ${tono}`} aria-hidden /></span>
@@ -262,14 +274,14 @@ export function Lavori({ dati, base }: { dati: DatiSocial; base: BaseSocial }) {
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-tertiary" aria-hidden />
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Cerca task o cliente" aria-label="Cerca" className={`${campo} pl-9`} />
         </label>
-        <select value={cliente} onChange={e => setCliente(e.target.value)} aria-label="Cliente" className={`${campo} !w-auto`}>
+        {!miei && <select value={cliente} onChange={e => setCliente(e.target.value)} aria-label="Cliente" className={`${campo} !w-auto`}>
           <option value="">Tutti i clienti</option>{clienti.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
-        </select>
-        <select value={persona} onChange={e => setPersona(e.target.value)} aria-label="Persona" className={`${campo} !w-auto`}>
+        </select>}
+        {!miei && <select value={persona} onChange={e => setPersona(e.target.value)} aria-label="Persona" className={`${campo} !w-auto`}>
           <option value="">Tutte le persone</option><option value={io}>Solo le mie</option>
           {dati.team.filter(p => p.id !== io).map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
-        </select>
-        {(q || cliente || persona || filtro !== 'aperte') && <button type="button" onClick={() => { setQ(''); setCliente(''); setPersona(''); setFiltro('aperte') }} className={collegamento}>Azzera</button>}
+        </select>}
+        {(q || cliente || (!miei && persona) || filtro !== 'aperte') && <button type="button" onClick={() => { setQ(''); setCliente(''); setPersona(miei ? io : ''); setFiltro('aperte') }} className={collegamento}>Azzera</button>}
       </div>
 
       {vista === 'progetti' ? (
@@ -313,12 +325,6 @@ export function Lavori({ dati, base }: { dati: DatiSocial; base: BaseSocial }) {
         </>
       )}
 
-      {altre.length > 0 && (
-        <details open className="rounded-2xl border border-border bg-surface">
-          <summary className="cursor-pointer select-none px-4 py-3 text-sm font-semibold text-text-secondary">Altre mie task, fuori dai progetti social ({altre.length})</summary>
-          <ul className="divide-y divide-border border-t border-border">{altre.map(t => <RigaTask key={t.id} dati={dati} t={t} apri={apri} sotto={contesto(dati, t)} />)}</ul>
-        </details>
-      )}
       {aperta && <Scheda key={aperta.id} dati={dati} t={aperta} onChiudi={() => setApertaId(null)} />}
     </div>
   )
