@@ -9,11 +9,13 @@
  * senza dire *a cosa* fa credere a un junior di vedere la pipeline intera.
  */
 
-import { useState, useTransition } from 'react'
-import { Loader2, Users } from 'lucide-react'
+import { Fragment, useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
+import { Loader2, ShieldOff, Trash2, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { setSalesAllPermission, setSalesManager, setSalesPermission } from '@/app/actions/sales'
 import { setCommercialeAttivo } from '@/app/actions/sales-inviti'
+import { adminDeleteUser, adminUserTraces, type Traccia } from '@/app/actions/admin-user'
 import { ROLE_LABELS } from '@/lib/permissions'
 import type { AppRole } from '@/lib/types/database'
 
@@ -26,6 +28,59 @@ export function AccessoCommercialeClient({ persone, titolo = 'Chi lavora i lead'
   const [manager, setManager] = useState(() => Object.fromEntries(persone.map(p => [p.id, !!p.manager])))
   const [inCorso, setInCorso] = useState<string | null>(null)
   const [, startTransition] = useTransition()
+  const router = useRouter()
+  const [daEliminare, setDaEliminare] = useState<{ id: string; tracce: Traccia[] } | null>(null)
+
+  function togliPermessi(p: PersonaAccesso) {
+    setInCorso(p.id)
+    startTransition(async () => {
+      try {
+        if (manager[p.id]) await setSalesManager(p.id, false)
+        if (tutti[p.id]) await setSalesAllPermission(p.id, false)
+        if (stato[p.id]) await setSalesPermission(p.id, false)
+        setManager(s => ({ ...s, [p.id]: false }))
+        setTutti(s => ({ ...s, [p.id]: false }))
+        setStato(s => ({ ...s, [p.id]: false }))
+        toast.success(`Permessi di ${p.nome} tolti`)
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : 'Operazione non riuscita')
+        router.refresh()
+      } finally {
+        setInCorso(null)
+      }
+    })
+  }
+
+  // prima si legge cosa si porta via la cancellazione, poi si conferma
+  function chiediElimina(p: PersonaAccesso) {
+    setInCorso(p.id)
+    startTransition(async () => {
+      try {
+        setDaEliminare({ id: p.id, tracce: await adminUserTraces(p.id) })
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : 'Operazione non riuscita')
+      } finally {
+        setInCorso(null)
+      }
+    })
+  }
+
+  function elimina(p: PersonaAccesso) {
+    setInCorso(p.id)
+    startTransition(async () => {
+      try {
+        const esito = await adminDeleteUser(p.id)
+        if (!esito.ok) { toast.error(esito.errore); return }
+        setDaEliminare(null)
+        toast.success(`: account eliminato da TwoBee OS`)
+        router.refresh()
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : 'Eliminazione non riuscita')
+      } finally {
+        setInCorso(null)
+      }
+    })
+  }
 
   function cambia(p: PersonaAccesso) {
     const nuovo = !stato[p.id]
@@ -94,7 +149,7 @@ export function AccessoCommercialeClient({ persone, titolo = 'Chi lavora i lead'
   const abilitati = persone.filter(p => stato[p.id]).length
 
   return (
-    <section className="max-w-4xl mx-auto space-y-3">
+    <section className={`${conAccesso ? 'max-w-5xl' : 'max-w-4xl'} mx-auto space-y-3`}>
       <div className="flex items-start gap-3">
         <span className="w-9 h-9 rounded-xl bg-gold-dim flex items-center justify-center shrink-0">
           <Users className="w-4 h-4 text-gold-text" />
@@ -126,13 +181,15 @@ export function AccessoCommercialeClient({ persone, titolo = 'Chi lavora i lead'
                   <th scope="col" className="px-3 py-2.5 text-center w-28">Abilitato</th>
                   <th scope="col" className="px-3 py-2.5 text-center w-32">Vede tutti i lead</th>
                   <th scope="col" className="px-3 py-2.5 text-center w-32">Manager vendite</th>
+                  {conAccesso && <th scope="col" className="px-3 py-2.5 text-center w-24">Rimuovi</th>}
                 </tr>
               </thead>
               <tbody>
                 {persone.map(p => {
                   const on = stato[p.id]
                   return (
-                    <tr key={p.id} className="border-t border-border">
+                    <Fragment key={p.id}>
+                    <tr className="border-t border-border">
                       <td className="px-3 py-2 text-text-primary font-medium">{p.nome}</td>
                       <td className="px-3 py-2 text-text-secondary">{ROLE_LABELS[p.ruolo] ?? p.ruolo}</td>
                       <td className="px-3 py-2 text-text-secondary">
@@ -174,7 +231,42 @@ export function AccessoCommercialeClient({ persone, titolo = 'Chi lavora i lead'
                           </button>
                         ) : <span className="text-text-tertiary">—</span>}
                       </td>
+                      {conAccesso && (
+                        <td className="px-3 py-2 text-center whitespace-nowrap">
+                          <button type="button" aria-label={`Togli tutti i permessi a ${p.nome}`} title="Togli tutti i permessi"
+                            onClick={() => togliPermessi(p)} disabled={inCorso !== null || attivi[p.id] === false || (!on && !tutti[p.id] && !manager[p.id])}
+                            className="p-1.5 rounded-lg text-text-tertiary hover:text-warning hover:bg-surface-hover disabled:opacity-40">
+                            <ShieldOff className="w-4 h-4" />
+                          </button>
+                          <button type="button" aria-label={`Elimina ${p.nome} da TwoBee OS`} title="Elimina la persona"
+                            onClick={() => chiediElimina(p)} disabled={inCorso !== null}
+                            className="p-1.5 rounded-lg text-text-tertiary hover:text-error hover:bg-surface-hover disabled:opacity-40">
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      )}
                     </tr>
+                    {daEliminare?.id === p.id && (
+                      <tr className="bg-error-dim">
+                        <td colSpan={8} className="px-3 py-3">
+                          <p className="font-bold text-text-primary">Eliminare {p.nome} da TwoBee OS? Account e accesso spariscono e non si recuperano.</p>
+                          <p className="mt-1 text-text-secondary">
+                            {daEliminare.tracce.length
+                              ? `Dati collegati: ${daEliminare.tracce.map(t => `${t.tabella} (${t.righe}${t.azione === 'cascade' ? ', si cancellano' : ', bloccano'})`).join(' · ')}`
+                              : 'Non risultano dati collegati che si cancellano o bloccano.'}
+                          </p>
+                          <div className="mt-2 flex gap-2">
+                            <button type="button" onClick={() => elimina(p)} disabled={inCorso !== null}
+                              className="rounded-lg border border-error px-3 py-1.5 font-bold text-error disabled:opacity-50">
+                              {inCorso === p.id ? 'Elimino…' : 'Elimina definitivamente'}
+                            </button>
+                            <button type="button" onClick={() => setDaEliminare(null)} disabled={inCorso !== null}
+                              className="rounded-lg border border-border-interactive px-3 py-1.5 text-text-secondary">Annulla</button>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   )
                 })}
               </tbody>
