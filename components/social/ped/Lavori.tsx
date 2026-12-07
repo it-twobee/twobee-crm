@@ -238,7 +238,7 @@ export function Lavori({ dati, base }: { dati: DatiSocial; base: BaseSocial }) {
 
   return (
     <div className="space-y-4">
-      <Titolo occhiello="Progetti social" titolo="Lavori" spiega="Milestone e task dei progetti social. Tocca un numero per filtrare."
+      <Titolo occhiello="Progetti social" titolo={base === '/smm' ? 'Le mie attività' : 'Lavori'} spiega="Milestone e task dei progetti social. Tocca un numero per filtrare."
         azione={<div role="radiogroup" aria-label="Vista" className="flex gap-1">
           {([['progetti', 'Per progetto'], ['scadenza', 'Per scadenza']] as const).map(([k, n]) => (
             <button key={k} type="button" role="radio" aria-checked={vista === k} onClick={() => setVista(k)} className={`${bottone} ${vista === k ? 'border-gold bg-gold-dim text-gold-text' : ''}`}>{n}</button>

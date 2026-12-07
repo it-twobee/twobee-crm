@@ -1,5 +1,6 @@
 import type { Brief, Capacita, PedStato } from './social-ped'
 import type { PassoSalvato } from './social-ciclo'
+import type { Modifica } from './social-calendario'
 
 export type Persona = { id: string; nome: string }
 export type Brand = { id: string; nome: string; stato: string }
@@ -7,6 +8,13 @@ export type ClienteSocial = { id: string; nome: string; interno: boolean; smm: s
 export type Versione = {
   id: string; ped_id: string; number: number; kind: 'pdf' | 'canva'; canva_url: string | null; file_name: string | null
   size: number | null; brands: string[]; notes: string; author_id: string | null; created_at: string
+  /** §516 — il file è stato tolto perché superato */
+  removed_at?: string | null
+}
+export type Feedback = {
+  id: string; ped_id: string; version: number; post_number: string; post_title: string; body: string
+  status: 'aperto' | 'in_carico' | 'risolto' | 'rigettato' | 'chiuso'; reply: string | null; replied_by: string | null; replied_at: string | null
+  created_by: string | null; created_at: string
 }
 export type Evento = { id: string; ped_id: string; version: number; kind: string; note: string | null; actor_id: string | null; created_at: string }
 export type Ped = { id: string; client_id: string; period: string; due_date: string | null; status: PedStato; current_version: number; versioni: Versione[]; eventi: Evento[] }
@@ -60,6 +68,8 @@ export type DatiSocial = {
   /** §514 — progetti social, milestone e task del proprio perimetro */
   lavori: Lavori
   ciclo: Ciclo | null
+  /** §516 — feedback a punti e modifiche al calendario; `null` senza la migration */
+  flusso: { feedback: Feedback[]; calendario: Modifica[] } | null
   /** §509 — account «solo Social» e inviti aperti; `null` a chi non li governa */
   accessi: {
     persone: { id: string; nome: string; email: string; attiva: boolean }[]

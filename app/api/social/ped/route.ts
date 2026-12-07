@@ -73,5 +73,19 @@ export async function POST(req: Request) {
     console.error('Social consegna', error.code, error.message)
     return no('Il PED non è stato salvato. Riprova.', 500)
   }
+  /* §516 — di un PED si conserva solo l'ultimo file: i superati escono dallo
+     storage. La riga si segna **dopo** che i byte sono andati; se lo storage non
+     risponde resta com'è e si ritenta alla consegna successiva. */
+  const vecchi = await db.from('social_ped_versions').select('id, storage_key, number').eq('ped_id', data).not('storage_key', 'is', null).order('number', { ascending: false })
+  const corrente = await db.from('social_peds').select('current_version').eq('id', data).single()
+  if (!vecchi.error && !corrente.error) {
+    for (const v of (vecchi.data ?? []).filter(v => v.number < corrente.data.current_version)) {
+      try {
+        await deleteObject(v.storage_key as string)
+        const segnata = await db.from('social_ped_versions').update({ storage_key: null, removed_at: new Date().toISOString() }).eq('id', v.id)
+        if (segnata.error) console.error('Social: file tolto ma versione non segnata', v.id, segnata.error.message)
+      } catch { console.error('Social: file superato non eliminato', v.storage_key) }
+    }
+  }
   return NextResponse.json({ ped: data })
 }

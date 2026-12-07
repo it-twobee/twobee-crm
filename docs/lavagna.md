@@ -23,7 +23,7 @@ caricata.
 2. **Chi ha caricato uno sticker o una foto lo può ritirare**, e ritirarlo lo
    stacca da ogni punto della lavagna dove l'hanno attaccato (`ON DELETE CASCADE`).
    Il contenuto è suo; chi l'ha attaccato l'ha solo usato.
-3. Chi entra: lo staff interno attivo (`canSeeLavagna`). Un account `viewer`
+3. Chi entra: lo staff interno attivo e l'accesso «solo Social» (`canSeeLavagna`, §517; `/smm/lavagna`). Un account `viewer`
    guarda e non scrive (`canWriteLavagna`). Il portale cliente non entra.
 4. Un tetto contro la raffica: 40 cose attaccate e 20 file caricati per persona
    ogni dieci minuti (`TETTO_RECENTI`). L'anonimato non deve diventare un megafono.

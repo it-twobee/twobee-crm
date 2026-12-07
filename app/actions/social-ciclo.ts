@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { createActorClient, createAdminClient } from '@/lib/supabase/admin'
-import { requireBrand, requireCliente, requireSocial, requireSocialGestione } from '@/lib/social-ped-server'
+import { requireBrand, requireCliente, requireSocial, requireSocialGestione, requireSocialSperimentale } from '@/lib/social-ped-server'
 import { giornoValido, meseValido, nomeMese } from '@/lib/social-ped'
 import { NOME_ADV, NOME_PASSO, STATI_ADV, linkReference, mancaAdv, nomeStato, periodoValido, statiDi, type PassoCiclo, type StatoPasso } from '@/lib/social-ciclo'
 import { isStorageUuid } from '@/lib/storage/access'
@@ -73,6 +73,7 @@ export async function togliReference(id: string) {
 
 export async function salvaPeriodo(clientId: string, periodo: string, dal: string | null, al: string | null) {
   return prova(async () => {
+    await requireSocialSperimentale()
     const { chi, db } = await scrittore(clientId)
     const p = mese(periodo), inizio = giorno(dal), fine = giorno(al)
     const no = periodoValido(inizio, fine)
@@ -84,6 +85,7 @@ export async function salvaPeriodo(clientId: string, periodo: string, dal: strin
 
 export async function salvaPasso(clientId: string, periodo: string, passo: PassoCiclo, v: { stato: StatoPasso; data: string | null; nota: string }) {
   return prova(async () => {
+    await requireSocialSperimentale()
     if (!['script', 'shooting', 'pubblicazione'].includes(passo)) throw new Rifiuto('Il PED si aggiorna dalla sua scheda')
     if (!(statiDi(passo) as readonly string[]).includes(v?.stato)) throw new Rifiuto('Stato non valido')
     const { chi, db } = await scrittore(clientId)
@@ -110,6 +112,7 @@ function campiAdv(v: DatiAdv) {
 
 export async function richiediAdv(clientId: string, periodo: string, v: DatiAdv) {
   return prova(async () => {
+    await requireSocialSperimentale()
     const chi = await requireSocialGestione()
     const db = createActorClient(chi.userId), p = mese(periodo), campi = campiAdv(v)
     controlla(await db.from('social_adv').insert({ client_id: uuid(clientId), period: p, ...campi, requested_by: chi.userId, updated_by: chi.userId }))
@@ -129,6 +132,7 @@ export async function richiediAdv(clientId: string, periodo: string, v: DatiAdv)
 
 export async function aggiornaAdv(id: string, v: { stato?: string; dati?: DatiAdv }) {
   return prova(async () => {
+    await requireSocialSperimentale()
     await requireSocial() // prima chi sei, poi si legge
     const r = await createAdminClient().from('social_adv').select('client_id, period').eq('id', uuid(id)).maybeSingle()
     controlla(r)
