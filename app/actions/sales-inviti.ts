@@ -40,3 +40,36 @@ export async function revocaInvitoCommerciale(id: string) {
   revalidatePath('/impostazioni/commerciale')
   revalidatePath('/vendite/inviti')
 }
+
+/**
+ * Chi si registra dal link entra come «commerciale» ma inattivo: l'admin (o il manager vendite)
+ * lo approva qui. Si tocca solo un profilo commerciale con una richiesta aperta, mai un altro account.
+ */
+async function richiesta(id: string) {
+  const { actor } = await requireSalesInvite()
+  uuid(id)
+  const db = createAdminClient()
+  const { data: inv } = await db.from('invitations').select('id, email')
+    .eq('id', id).eq('app_role', 'commerciale').not('accepted_at', 'is', null).maybeSingle()
+  if (!inv) throw new Error('Richiesta non trovata')
+  const { data: p } = await db.from('profiles').select('id, is_active')
+    .eq('app_role', 'commerciale').ilike('email', String(inv.email).replace(/[\\%_]/g, '\\$&')).maybeSingle()
+  if (!p || p.is_active !== false) throw new Error('Questa richiesta non è più in attesa')
+  return { db, actor, invito: inv.id as string, profilo: p.id as string }
+}
+
+export async function approvaCommerciale(id: string) {
+  const { db, invito, profilo } = await richiesta(id)
+  const { error } = await db.from('profiles').update({ is_active: true }).eq('id', profilo).eq('app_role', 'commerciale')
+  if (error) throw new Error('Approvazione non riuscita')
+  await db.from('invitations').delete().eq('id', invito)
+  revalidatePath('/vendite/inviti'); revalidatePath('/impostazioni/commerciale')
+}
+
+export async function rifiutaCommerciale(id: string) {
+  const { db, invito, profilo } = await richiesta(id)
+  const { error } = await db.auth.admin.deleteUser(profilo)
+  if (error) throw new Error('Rifiuto non riuscito')
+  await db.from('invitations').delete().eq('id', invito)
+  revalidatePath('/vendite/inviti'); revalidatePath('/impostazioni/commerciale')
+}

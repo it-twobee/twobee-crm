@@ -70,7 +70,8 @@ export async function POST(request: Request) {
     app_role: invite.app_role,
     area: invite.area,
     job_title: invite.job_title,
-    is_active: true,
+    // l'invito alle vendite apre una richiesta: entra solo dopo l'approvazione di un admin
+    is_active: !isSalesOnly(invite.app_role),
   }, { onConflict: 'id' })
   if (erroreProfilo) {
     // senza profilo l'account resterebbe un guest che occupa l'email
@@ -92,10 +93,10 @@ export async function POST(request: Request) {
     }
   }
 
-  // Segna invito come accettato
+  // Segna invito come accettato. Per le vendite la riga resta finché l'admin non approva o rifiuta
   await supabase.from('invitations').update({
     accepted_at: new Date().toISOString(),
   }).eq('id', invite.id)
 
-  return NextResponse.json({ success: true })
+  return NextResponse.json({ success: true, inAttesa: isSalesOnly(invite.app_role) })
 }

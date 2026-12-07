@@ -2,15 +2,17 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Copy, Loader2, Trash2, UserPlus } from 'lucide-react'
+import { Check, Copy, Loader2, Trash2, UserPlus, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { invitaCommerciale, revocaInvitoCommerciale } from '@/app/actions/sales-inviti'
+import { approvaCommerciale, invitaCommerciale, revocaInvitoCommerciale, rifiutaCommerciale } from '@/app/actions/sales-inviti'
 
 export type InvitoAperto = { id: string; email: string; token: string; expires_at: string; vede_tutti_lead: boolean }
 
 const link = (token: string) => `${window.location.origin}/registrati?token=${token}`
 
-export function InvitiCommercialeClient({ inviti }: { inviti: InvitoAperto[] }) {
+export type RichiestaAccesso = { id: string; email: string; nome: string; vede_tutti_lead: boolean }
+
+export function InvitiCommercialeClient({ inviti, richieste = [] }: { inviti: InvitoAperto[]; richieste?: RichiestaAccesso[] }) {
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [tutti, setTutti] = useState(false)
@@ -35,8 +37,29 @@ export function InvitiCommercialeClient({ inviti }: { inviti: InvitoAperto[] }) 
     try { await revocaInvitoCommerciale(id); router.refresh() } catch (err) { toast.error((err as Error).message) }
   })
 
+  const decidi = (id: string, approva: boolean) => start(async () => {
+    try { await (approva ? approvaCommerciale(id) : rifiutaCommerciale(id)); toast.success(approva ? 'Accesso approvato' : 'Richiesta rifiutata'); router.refresh() }
+    catch (err) { toast.error((err as Error).message) }
+  })
+
   return (
     <section className="max-w-4xl mx-auto space-y-3">
+      {richieste.length > 0 && (
+        <div className="bg-surface border-2 border-gold rounded-2xl">
+          <h2 className="px-4 pt-3 text-base font-black text-text-primary font-heading">Richieste da approvare · {richieste.length}</h2>
+          <p className="px-4 pb-2 text-xs text-text-secondary">Si sono registrati dal link. Non entrano finché non approvi.</p>
+          <ul className="divide-y divide-border border-t border-border">
+            {richieste.map(r => (
+              <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-xs">
+                <span className="flex-1 min-w-48"><strong className="block text-sm text-text-primary">{r.nome || 'Senza nome'}</strong><span className="text-text-secondary">{r.email}</span></span>
+                <span className="text-text-secondary">{r.vede_tutti_lead ? 'Tutta la pipeline' : 'Solo i suoi'}</span>
+                <button onClick={() => decidi(r.id, true)} disabled={pending} className="flex items-center gap-1.5 bg-gold text-on-gold text-sm font-bold px-3 py-1.5 rounded-lg disabled:opacity-50"><Check className="w-4 h-4" />Approva</button>
+                <button onClick={() => decidi(r.id, false)} disabled={pending} aria-label={`Rifiuta la richiesta di ${r.email}`} className="flex items-center gap-1.5 border border-border text-error text-sm font-semibold px-3 py-1.5 rounded-lg disabled:opacity-50"><X className="w-4 h-4" />Rifiuta</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="flex items-start gap-3">
         <span className="w-9 h-9 rounded-xl bg-gold-dim flex items-center justify-center shrink-0">
           <UserPlus className="w-4 h-4 text-gold-text" />

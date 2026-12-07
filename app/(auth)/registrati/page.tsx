@@ -28,7 +28,7 @@ function RegistratiForm() {
   const searchParams = useSearchParams()
   const token = searchParams.get('token')
 
-  const [step, setStep] = useState<'loading' | 'form' | 'done' | 'error' | 'expired'>('loading')
+  const [step, setStep] = useState<'loading' | 'form' | 'done' | 'attesa' | 'error' | 'expired'>('loading')
   const [invite, setInvite] = useState<InviteData | null>(null)
   const [fullName, setFullName] = useState('')
   const [password, setPassword] = useState('')
@@ -77,6 +77,9 @@ function RegistratiForm() {
       return
     }
 
+    const esito = await res.json().catch(() => ({}))
+    if (esito.inAttesa) { setSaving(false); setStep('attesa'); return }
+
     const supabase = createClient()
     const { error: signInError } = await supabase.auth.signInWithPassword({
       email: invite.email,
@@ -121,6 +124,16 @@ function RegistratiForm() {
         <AlertCircle className="w-12 h-12 text-error mx-auto mb-4" />
         <h1 className="text-2xl font-black text-text-primary mb-2">Link non valido</h1>
         <p className="text-overlay/40 text-sm">Il link di registrazione non è valido o è già stato usato.</p>
+      </div>
+    </div>
+  )
+
+  if (step === 'attesa') return (
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <div className="text-center max-w-sm">
+        <CheckCircle2 className="w-12 h-12 text-success mx-auto mb-4" />
+        <h1 className="text-2xl font-black text-text-primary mb-2">Richiesta inviata</h1>
+        <p className="text-text-secondary text-sm">Il tuo account è stato creato. Potrai entrare appena un amministratore di TwoBee avrà approvato l&apos;accesso: ti basterà accedere dalla pagina di login.</p>
       </div>
     </div>
   )

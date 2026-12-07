@@ -10,6 +10,7 @@ import { portalLoginDestination } from '@/lib/portal/access'
 
 export default function LoginPage() {
   const router = useRouter()
+  const [attesa, setAttesa] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -31,6 +32,11 @@ export default function LoginPage() {
     router.push(portalLoginDestination(window.location.search))
     router.refresh()
   }, [router])
+
+  useEffect(() => {
+    // arrivati dal middleware con un account non ancora attivo: si dice perché e si chiude la sessione
+    if (new URLSearchParams(window.location.search).has('attesa')) { setAttesa(true); void createClient().auth.signOut() }
+  }, [])
 
   useEffect(() => {
     const supabase = createClient()
@@ -108,6 +114,8 @@ export default function LoginPage() {
             Gestionale Interno
           </p>
         </div>
+
+        {attesa && <p role="status" className="mb-4 rounded-2xl border border-border bg-surface px-4 py-3 text-center text-sm text-text-secondary">Il tuo accesso non è ancora attivo: se ti sei appena registrato, un amministratore di TwoBee deve approvarlo.</p>}
 
         {/* Card */}
         <div className="glass-strong rounded-3xl p-8 shadow-pop animate-scale-in">

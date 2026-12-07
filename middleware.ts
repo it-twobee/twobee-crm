@@ -206,7 +206,7 @@ export async function middleware(request: NextRequest) {
     return casa && !API_SEZIONE[casa].some((p) => pathname.startsWith(p))
       ? NextResponse.json({ error: 'Non autorizzato' }, { status: 403 }) : supabaseResponse
   }
-  if (profile?.is_active === false) return pathname === '/login' ? supabaseResponse : redirectTo('/login')
+  if (profile?.is_active === false) return pathname === '/login' ? supabaseResponse : redirectTo('/login?attesa=1')
 
   if (process.env.MFA_DISABLED !== '1') {
     const fattore = await haFattoreAttivo(user.id)
