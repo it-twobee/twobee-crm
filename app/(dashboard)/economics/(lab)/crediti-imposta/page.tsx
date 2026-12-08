@@ -27,7 +27,7 @@ export default async function CreditiImpostaPage() {
     db.from('invoice_bank_marks').select('invoice_id, source, marked_at').eq('status', 'pagata_esterna'),
     loadLabInvoices(today),
   ])
-  const nav = <nav aria-label="Area risorse e tasse" className={labViewGroup}><Link href="/economics/risorse" className={labViewItem}>Risorse</Link><Link href="/economics/risorse?vista=versamenti" className={labViewItem}>F24 e versamenti</Link><Link href="/economics/iva" className={labViewItem}>IVA</Link><span aria-current="page" className={labViewItem}>Crediti d’imposta</span></nav>
+  const nav = <nav aria-label="Area risorse e tasse" className={labViewGroup}><Link href="/economics/risorse" className={labViewItem}>Risorse</Link><Link href="/economics/risorse?vista=versamenti" className={labViewItem}>F24 e versamenti</Link><Link href="/economics/risorse?vista=analytics" className={labViewItem}>Analytics</Link><Link href="/economics/iva" className={labViewItem}>IVA</Link><span aria-current="page" className={labViewItem}>Crediti d’imposta</span></nav>
   const header = <header><h1 className="text-xl font-semibold text-text-primary">Crediti d’imposta</h1><p className="text-sm text-text-secondary">Un conto a parte: le cessioni ricevute dai clienti entrano, le compensazioni negli F24 escono. Il saldo si aggiorna da solo.</p></header>
   const err = cr.error ?? us.error ?? ln.error
   if (err) {

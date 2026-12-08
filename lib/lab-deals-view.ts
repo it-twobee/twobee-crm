@@ -8,7 +8,7 @@ export type DealProject = { id: string; name: string; client_id: string | null; 
 export type ProjectDeal = { stream: RevenueStream; share: number; amount: number }
 export type ProjectRow = {
   project: DealProject; client: string; deals: ProjectDeal[]
-  /** canoni mensili e totali a corpo attribuiti al progetto, secondo le quote; la bozza non entra (§186), il canone sospeso nemmeno (§569) */
+  /** canoni mensili e totali a corpo attribuiti al progetto, secondo le quote; la bozza non entra (§186), quello sospeso (§569) o concluso (§571) nemmeno */
   monthly: number; oneOff: number
   earliestDealStart: string | null
   /** la partenza ufficiale del progetto non coincide con l'avvio del primo accordo */
@@ -19,8 +19,9 @@ export type ProjectRow = {
 const r2 = (n: number) => Math.round(n * 100) / 100
 const href = (id: string) => `/economics/accordi?accordo=${encodeURIComponent(id)}`
 
-/** §569 — un canone entra nei totali mensili se l'accordo non è in bozza e non è sospeso: da fermo non si fattura. */
-export const canoneContato = (s: Pick<RevenueStream, 'billing' | 'status'>) => s.billing === 'recurring' && s.status !== 'bozza' && s.status !== 'sospeso'
+/** §569, §571 — un canone entra nei totali mensili solo se l'accordo non è in bozza, sospeso o concluso: negli altri casi non si fattura. */
+const fermo = (s: Pick<RevenueStream, 'status'>) => s.status === 'sospeso' || s.status === 'concluso'
+export const canoneContato = (s: Pick<RevenueStream, 'billing' | 'status'>) => s.billing === 'recurring' && s.status !== 'bozza' && !fermo(s)
 
 export function projectRows(projects: DealProject[], streams: RevenueStream[], coverage: Coverage, shares: Shares, clients: Map<string, string>, today: string): ProjectRow[] {
   const byProject = new Map<string, ProjectDeal[]>()
@@ -144,7 +145,7 @@ export function dealCharts({ streams, installments, coverage, clients, today }: 
   for (const s of streams) {
     if (!s.start_date) continue
     const key = s.start_date.slice(0, 7), row = starts.get(key) ?? { monthly: 0, oneOff: 0, n: 0 }
-    if (s.billing !== 'recurring') row.oneOff = r2(row.oneOff + Number(s.amount || 0)); else if (s.status !== 'sospeso') row.monthly = r2(row.monthly + Number(s.amount || 0))
+    if (s.billing !== 'recurring') row.oneOff = r2(row.oneOff + Number(s.amount || 0)); else if (!fermo(s)) row.monthly = r2(row.monthly + Number(s.amount || 0))
     row.n++; starts.set(key, row)
   }
   const euro: ChartSeries[] = [{ key: 'monthly', label: 'Canoni mensili' }, { key: 'oneOff', label: 'Totali a corpo' }]
@@ -153,14 +154,14 @@ export function dealCharts({ streams, installments, coverage, clients, today }: 
       note: 'IVA esclusa. Canoni mensili e totali a corpo non si sommano: scegli il tipo. Gli accordi condivisi compaiono una volta sola.',
       series: [{ key: 'amount', label: 'Importo pattuito' }],
       rows: streams.map(s => ({ id: s.id, label: `${name(s)} · ${s.label} · ${dealState(s, today).label}`, group: s.billing === 'recurring' ? 'Canoni mensili' : s.billing === 'one_off' ? 'A corpo · totale' : 'Frequenza da verificare', href: href(s.id), values: { amount: ['recurring', 'one_off'].includes(s.billing) ? chartValue(s.amount) : null } })) },
-    clienti: { id: 'clienti', label: 'Per cliente', type: 'bar', title: 'Valore degli accordi per cliente', note: 'IVA esclusa, accordi non in bozza; i canoni sospesi non entrano. Canone mensile e totale a corpo sono due colonne separate: non rappresentano lo stesso periodo.', series: euro,
+    clienti: { id: 'clienti', label: 'Per cliente', type: 'bar', title: 'Valore degli accordi per cliente', note: 'IVA esclusa, accordi non in bozza; i canoni sospesi e conclusi non entrano. Canone mensile e totale a corpo sono due colonne separate: non rappresentano lo stesso periodo.', series: euro,
       rows: Array.from(byClient.entries()).map(([id, v]) => ({ id: `c-${id}`, label: v.label, values: { monthly: v.monthly, oneOff: v.oneOff } })) },
     stati: { id: 'stati', label: 'Per stato', type: 'bar', title: 'Accordi per stato del lavoro', note: 'Lo stato del lavoro non è lo stato dei pagamenti. «Da avviare» comprende le bozze e gli accordi con avvio futuro.', series: euro,
       rows: Array.from(states.entries()).map(([label, v]) => ({ id: `s-${label}`, label: `${label} · ${v.n} ${v.n === 1 ? 'accordo' : 'accordi'}`, values: { monthly: v.monthly, oneOff: v.oneOff } })) },
     calendario: { id: 'calendario', label: 'Calendario rate', type: 'line', title: 'Rate in calendario per mese di scadenza', note: 'Dalle rate registrate negli accordi. «Fatturato» e «Incassato» sono spunte dichiarate nel piano, non prove bancarie: il riscontro è in Fatturazione e Banca.',
       series: [{ key: 'due', label: 'Rate in scadenza' }, { key: 'invoiced', label: 'Di cui fatturate (spunta)' }, { key: 'paid', label: 'Di cui incassate (spunta)' }],
       rows: Array.from(months.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([key, v]) => ({ id: `m-${key}`, label: key, date: `${key}-01`, values: v })) },
-    avvii: { id: 'avvii', label: 'Avvii nel tempo', type: 'line', title: 'Avvii degli accordi per mese', note: 'Mese della data di avvio scritta nell’accordo; i canoni sospesi non entrano. Mostra quanto valore parte quando, anche nel futuro.',
+    avvii: { id: 'avvii', label: 'Avvii nel tempo', type: 'line', title: 'Avvii degli accordi per mese', note: 'Mese della data di avvio scritta nell’accordo; i canoni sospesi e conclusi non entrano. Mostra quanto valore parte quando, anche nel futuro.',
       series: euro, rows: Array.from(starts.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([key, v]) => ({ id: `a-${key}`, label: `${key} · ${v.n} ${v.n === 1 ? 'accordo' : 'accordi'}`, date: `${key}-01`, values: { monthly: v.monthly, oneOff: v.oneOff } })) },
     pacchetti: { id: 'pacchetti', label: 'Pacchetti', type: 'bar', title: 'Accordi che coprono più progetti', note: 'Un accordo venduto come pacchetto copre più progetti: l’importo si ripartisce per quote (parti uguali se non scritte).',
       series: [{ key: 'amount', label: 'Importo dell’accordo' }, { key: 'projects', label: 'Progetti coperti' }],

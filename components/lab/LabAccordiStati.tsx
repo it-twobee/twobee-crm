@@ -82,6 +82,6 @@ export default function LabAccordiStati({ rows }: { rows: OverviewRow[] }) {
     </li>)}</ul>
     {clients.length > 8 && <button type="button" onClick={() => setAll(!all)} className="min-h-11 rounded-xl border border-border-interactive px-3 text-sm text-text-primary hover:bg-surface-hover">{all ? 'Mostra i primi 8' : `Mostra tutti i ${clients.length} clienti`}</button>}
     {!clients.length && <p className="text-sm text-text-secondary">Niente da mostrare per questa misura{only ? ` fra i ${STATI[only].label.toLowerCase()}` : ''}.</p>}
-    <p className="text-2xs text-text-tertiary">IVA esclusa. Ogni stato è separato: i canoni sospesi non si sommano a quelli attivi. «Da avviare» comprende le bozze. Un progetto con più accordi prende lo stato più vivo.</p>
+    <p className="text-2xs text-text-tertiary">IVA esclusa. Ogni stato è separato: i canoni sospesi e conclusi non si sommano a quelli attivi. «Da avviare» comprende le bozze. Un progetto con più accordi prende lo stato più vivo.</p>
   </section>
 }

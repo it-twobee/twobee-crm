@@ -56,6 +56,7 @@ export default async function LabResourcesPage({ searchParams }: { searchParams:
     <nav aria-label="Area risorse e tasse" className={labViewGroup}>
       {(['risorse', 'versamenti', 'analytics'] as const).map(v => <Link key={v} href={`/economics/risorse?${new URLSearchParams({ m: month, tipo: group, vista: v, q: query })}`} aria-current={view === v ? 'page' : undefined} className={labViewItem}>{v === 'risorse' ? 'Risorse' : v === 'versamenti' ? 'F24 e versamenti' : 'Analytics'}</Link>)}
       <Link href="/economics/iva" className={labViewItem}>IVA</Link>
+      <Link href="/economics/crediti-imposta" className={labViewItem}>Crediti d’imposta</Link>
     </nav>
     {!data.ok ? <p role="alert" className="rounded-xl bg-warning-dim p-4 text-sm text-warning">{data.message}</p> : (() => {
       const personRows = data.people.filter(p => searchParams.persona ? p.id === searchParams.persona : (!group || resourceGroup(p.contract_kind) === group)
