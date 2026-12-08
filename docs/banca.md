@@ -353,3 +353,10 @@ rclone e mai nel repository. Finché non gira, i documenti hanno una copia sola.
 Il collegamento automatico (open banking per Intesa e Vivid, API Aruba per le
 fatture) è in attesa della scelta del fornitore: il confronto è in una pagina a
 parte, con le fonti.
+
+## §568 — «Da lavorare» è quello che chiede un'azione
+In Raccordi banca e fatture 35 movimenti risultavano da lavorare e uno solo lo era. La regola sta in `lib/lab-bank-review.ts`:
+- spiegato per intero senza fattura (quote del piano compensi, F24, cedolini della distinta) → «Altre causali»;
+- fatture per l'intero importo (o fatture più cedolini) → «Con fattura», anche se il nome sul conto è diverso: l'avviso resta scritto;
+- coperto in parte → resta in lista finché non si collega il resto o lo si **giustifica** con una nota (`bank_residual_notes`, 307). La nota vale per quella cifra: se il residuo cambia, il movimento torna.
+Gli avvisi dei riscontri (documento escluso, quote incoerenti) tengono comunque il movimento in lista.

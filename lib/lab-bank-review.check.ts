@@ -24,7 +24,22 @@ assert.equal(by('transfer').category, 'trasferimenti')
 assert.equal(by('hidden').category, 'esclusi')
 assert.equal(by('batch').category, 'risorse')
 assert.ok(by('batch').why.some(w => w.includes('più destinazioni')))
-assert.equal(by('wrong').status, 'da_verificare')
+// §568 — collegata per intero: il nome diverso resta scritto ma non è lavoro da fare
+assert.equal(by('wrong').status, 'collegato')
 assert.ok(by('wrong').why.some(w => w.includes('beneficiario')))
 assert.equal(rows.length, 12)
+// §568 — spiegato per intero senza fattura: fuori dalla lista; spiegato a metà: ci resta
+const due = [tx('f24', { kind: 'imposta' }), tx('meta', { kind: 'imposta' }), tx('distinta', { kind: 'stipendio' }), tx('parte'), tx('mista')]
+const quote = { ...refs, allocations: [{ tx_id: 'f24', f24_id: 'f', amount: 100 }, { tx_id: 'meta', f24_id: 'f', amount: 60 }], salaryLinks: [{ tx_id: 'distinta', amount: 100 }, { tx_id: 'mista', amount: 40 }] } as LabConnectionData
+const meta = (id: string) => ({ txId: id, amount: -100, currency: 'EUR', bank: true, links: [{ invoiceId: 'i', amount: 60, via: 'diretto' as const, issues: [] }], attributed: 60, unassigned: 40, issues: [] })
+const prova: InvoiceBankResult = { invoices: new Map(), transactions: new Map(due.map(r => [r.id, r.id === 'parte' || r.id === 'mista' ? meta(r.id) : { txId: r.id, amount: -100, currency: 'EUR', bank: true, links: [], attributed: 0, unassigned: 100, issues: [] }])) }
+const stato = (nota?: number) => new Map(bankReviewRows(due, [account], documents, quote, prova, [], '2026-11-17', nota ? new Map([['parte', { amount: nota, note: 'IVA rimborsata' }]]) : new Map()).map(r => [r.id, r]))
+assert.equal(stato().get('f24')!.status, 'altra_causale')
+assert.equal(stato().get('meta')!.status, 'da_verificare')
+assert.equal(stato().get('distinta')!.status, 'altra_causale')
+assert.equal(stato().get('mista')!.status, 'collegato')
+assert.equal(stato().get('parte')!.status, 'parziale')
+assert.equal(stato().get('parte')!.residual, 40)
+assert.equal(stato(40).get('parte')!.status, 'collegato')
+assert.equal(stato(39).get('parte')!.status, 'parziale')
 console.log('Tutti i controlli passano')
