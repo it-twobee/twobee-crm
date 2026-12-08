@@ -78,7 +78,7 @@ export default function LabAccordiProgetti({ rows, deals, covers, projects }: { 
               <input type="date" key={`${r.id}-${r.start}`} defaultValue={r.start ?? ''} disabled={pending}
                 onBlur={e => { const v = e.target.value; if (v !== (r.start ?? '')) run(setStart([r.id], v || null)) }} className={`${field} mt-1`} /></label>
             {r.mismatch && <p className="text-warning">Il primo accordo parte il {r.earliest}.</p>}
-            <p className="tabular-nums text-text-secondary">{r.monthly > 0 && <span>{eur(r.monthly)}/mese</span>}{r.monthly > 0 && r.oneOff > 0 && ' + '}{r.oneOff > 0 && <span>{eur(r.oneOff)} a corpo</span>}{r.monthly === 0 && r.oneOff === 0 && 'Valore n/d'}</p>
+            <p className="tabular-nums text-text-secondary">{r.monthly > 0 && <span>{eur(r.monthly)}/mese</span>}{r.monthly > 0 && r.oneOff > 0 && ' + '}{r.oneOff > 0 && <span>{eur(r.oneOff)} a corpo</span>}{r.monthly === 0 && r.oneOff === 0 && (r.deals.some(d => d.billing === 'recurring' && d.status === 'sospeso') ? 'Canone sospeso' : 'Valore n/d')}</p>
           </div>
         </div>
         {r.deals.length > 0 && <button type="button" onClick={() => setOpen(open === r.id ? null : r.id)} aria-expanded={open === r.id} className="mt-2 min-h-11 rounded-xl px-2 text-sm text-gold-text underline">{open === r.id ? 'Chiudi la modifica' : 'Modifica gli accordi di questo progetto'}</button>}

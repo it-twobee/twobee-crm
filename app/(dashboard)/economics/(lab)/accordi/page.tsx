@@ -13,7 +13,7 @@ import { romeToday } from '@/lib/lab-bank'
 import { eur2 } from '@/lib/money'
 import { labContextMonth } from '@/lib/lab-context'
 import { economicsHref } from '@/lib/economics-source'
-import { CHART_IDS, PROJECT_STATE_LABEL, dealCharts, projectRows, type ChartId } from '@/lib/lab-deals-view'
+import { CHART_IDS, PROJECT_STATE_LABEL, canoneContato, dealCharts, projectRows, type ChartId } from '@/lib/lab-deals-view'
 import LabAccordoEdit from '@/components/lab/LabAccordoEdit'
 import LabAccordiProgetti, { type ProjectView } from '@/components/lab/LabAccordiProgetti'
 
@@ -81,9 +81,11 @@ export default async function LabDealsPage({ searchParams }: { searchParams: { q
           {(() => {
             const sum = (billing: string) => rows.filter(r => r.stream.billing === billing && r.stream.status !== 'bozza').reduce((t, r) => t + Number(r.stream.amount || 0), 0)
             const packs = rows.filter(r => r.scope.shared).length
+            const canoni = rows.filter(r => canoneContato(r.stream))
+            const sospesi = rows.filter(r => r.stream.billing === 'recurring' && r.stream.status === 'sospeso').length
             const charts = dealCharts({ streams: rows.map(r => r.stream), installments: data.installments, coverage: data.coverage, clients, today })
             const chart = charts[chartId]
-            const tiles: [string, string, string][] = [['Accordi selezionati', String(rows.length), `${rows.filter(r => r.status.label === 'Attivo').length} attivi`], ['Canoni mensili', money(sum('recurring')), `${rows.filter(r => r.stream.billing === 'recurring').length} accordi · non in bozza`], ['Accordi a corpo', money(sum('one_off')), `${rows.filter(r => r.stream.billing === 'one_off').length} accordi · totale pattuito`], ['Pacchetti', String(packs), 'accordi su più progetti'], ['Progetti senza accordo', String(without.length), 'da collegare a un accordo']]
+            const tiles: [string, string, string][] = [['Accordi selezionati', String(rows.length), `${rows.filter(r => r.status.label === 'Attivo').length} attivi`], ['Canoni mensili', money(canoni.reduce((t, r) => t + Number(r.stream.amount || 0), 0)), `${canoni.length} accordi · non in bozza${sospesi ? ` · ${sospesi} ${sospesi === 1 ? 'sospeso escluso' : 'sospesi esclusi'}` : ''}`], ['Accordi a corpo', money(sum('one_off')), `${rows.filter(r => r.stream.billing === 'one_off').length} accordi · totale pattuito`], ['Pacchetti', String(packs), 'accordi su più progetti'], ['Progetti senza accordo', String(without.length), 'da collegare a un accordo']]
             return <>
               <dl id="sintesi" className="grid grid-cols-2 gap-3 lg:grid-cols-5">{tiles.map(([label, value, sub]) => <div key={label} className="rounded-xl border border-border bg-surface p-4"><dt className="text-2xs font-semibold text-text-secondary">{label}</dt><dd className="mt-1 text-xl font-bold tabular-nums text-text-primary">{value}</dd><dd className="mt-1 text-2xs text-text-secondary">{sub}</dd></div>)}</dl>
               <nav aria-label="Scegli il grafico" className="flex flex-wrap gap-2">{CHART_IDS.map(id => <Link key={id} href={go({ grafico: id === 'importi' ? '' : id })} aria-current={chartId === id ? 'page' : undefined} className={`min-h-11 rounded-xl border px-3 py-2 text-sm ${chartId === id ? 'border-border-strong bg-surface-active text-text-primary' : 'border-border text-text-secondary hover:bg-surface-hover'}`}>{charts[id].label}</Link>)}</nav>
