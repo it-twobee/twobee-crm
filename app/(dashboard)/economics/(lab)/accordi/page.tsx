@@ -13,7 +13,8 @@ import { romeToday } from '@/lib/lab-bank'
 import { eur2 } from '@/lib/money'
 import { labContextMonth } from '@/lib/lab-context'
 import { economicsHref } from '@/lib/economics-source'
-import { CHART_IDS, PROJECT_STATE_LABEL, canoneContato, dealCharts, projectRows, type ChartId } from '@/lib/lab-deals-view'
+import { CHART_IDS, PROJECT_STATE_LABEL, canoneContato, dealCharts, projectRows, stateOverview, type ChartId } from '@/lib/lab-deals-view'
+import LabAccordiStati from '@/components/lab/LabAccordiStati'
 import LabAccordoEdit from '@/components/lab/LabAccordoEdit'
 import LabAccordiProgetti, { type ProjectView } from '@/components/lab/LabAccordiProgetti'
 
@@ -88,8 +89,12 @@ export default async function LabDealsPage({ searchParams }: { searchParams: { q
             const tiles: [string, string, string][] = [['Accordi selezionati', String(rows.length), `${rows.filter(r => r.status.label === 'Attivo').length} attivi`], ['Canoni mensili', money(canoni.reduce((t, r) => t + Number(r.stream.amount || 0), 0)), `${canoni.length} accordi · non in bozza${sospesi ? ` · ${sospesi} ${sospesi === 1 ? 'sospeso escluso' : 'sospesi esclusi'}` : ''}`], ['Accordi a corpo', money(sum('one_off')), `${rows.filter(r => r.stream.billing === 'one_off').length} accordi · totale pattuito`], ['Pacchetti', String(packs), 'accordi su più progetti'], ['Progetti senza accordo', String(without.length), 'da collegare a un accordo']]
             return <>
               <dl id="sintesi" className="grid grid-cols-2 gap-3 lg:grid-cols-5">{tiles.map(([label, value, sub]) => <div key={label} className="rounded-xl border border-border bg-surface p-4"><dt className="text-2xs font-semibold text-text-secondary">{label}</dt><dd className="mt-1 text-xl font-bold tabular-nums text-text-primary">{value}</dd><dd className="mt-1 text-2xs text-text-secondary">{sub}</dd></div>)}</dl>
+              <LabAccordiStati key={`stati-${query}-${state}-${focused?.id ?? ''}`} rows={stateOverview(rows.map(r => r.stream),
+                projectRows(data.projects, data.streams, data.coverage, data.shares, clients, today).filter(p => rows.some(r => r.scope.ids.includes(p.project.id))), clients, today)} />
+              <details open={!!searchParams.grafico} className="rounded-2xl border border-border p-3"><summary className="cursor-pointer text-sm text-gold-text">Altre analisi: importi, calendario rate, avvii, pacchetti</summary><div className="mt-3 space-y-3">
               <nav aria-label="Scegli il grafico" className="flex flex-wrap gap-2">{CHART_IDS.map(id => <Link key={id} href={go({ grafico: id === 'importi' ? '' : id })} aria-current={chartId === id ? 'page' : undefined} className={`min-h-11 rounded-xl border px-3 py-2 text-sm ${chartId === id ? 'border-border-strong bg-surface-active text-text-primary' : 'border-border text-text-secondary hover:bg-surface-hover'}`}>{charts[id].label}</Link>)}</nav>
               <LabChart chartId="analisi" key={`accordi-${chartId}-${query}-${state}-${focused?.id ?? ''}`} title={chart.title} note={chart.note} context={`Stato ${state || 'tutti'} · osservazione ${today}`} initialType={chart.type} singleGroup={chart.singleGroup} groupLabel={chart.groupLabel} initialGroup={chart.initialGroup} series={chart.series} rows={chart.rows} />
+              </div></details>
             </>
           })()}
           {view === 'progetti' ? (() => {

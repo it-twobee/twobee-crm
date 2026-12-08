@@ -1,4 +1,4 @@
-import { cleanIds, cleanPatch, dealCharts, isIsoDate, projectRows } from './lab-deals-view'
+import { cleanIds, cleanPatch, dealCharts, isIsoDate, projectRows, stateOverview } from './lab-deals-view'
 import type { RevenueStream, Installment } from './revenue'
 let fail = 0
 const is = (l: string, g: unknown, w: unknown) => { const ok = JSON.stringify(g) === JSON.stringify(w); if (!ok) fail++; console.log(`${ok ? 'OK ' : 'NO '} ${l.padEnd(56)} ${JSON.stringify(g)}${ok ? '' : ` atteso ${JSON.stringify(w)}`}`) }
@@ -33,4 +33,7 @@ is('canone sospeso fuori dal progetto', projectRows(projects, fermi, new Map(), 
 const chFermi = dealCharts({ streams: fermi, installments: [], coverage: new Map(), clients: new Map([['c1', 'Cliente Uno']]), today })
 is('canone sospeso fuori da clienti e avvii', [chFermi.clienti.rows[0].values.monthly, chFermi.avvii.rows[0].values.monthly], [1000, 1000])
 is('ma resta visibile nel grafico per stato', chFermi.stati.rows.find(r => r.id === 's-Sospeso')?.values.monthly, 700)
+const ov = stateOverview(fermi, projectRows(projects, fermi, new Map(), new Map(), new Map(), today), new Map(), today)
+is('panoramica: attivo e sospeso separati', ov.filter(r => r.metric === 'monthly').map(r => [r.state, r.item.amount]), [['attivo', 1000], ['sospeso', 700]])
+is('panoramica: il progetto senza accordo non c’è', ov.filter(r => r.metric === 'progetti').map(r => r.item.id), ['p1'])
 console.log(fail ? `${fail} controlli falliti` : 'Tutti i controlli passano'); process.exit(fail ? 1 : 0)

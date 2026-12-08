@@ -17,6 +17,7 @@ export type ProjectRow = {
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100
+const href = (id: string) => `/economics/accordi?accordo=${encodeURIComponent(id)}`
 
 /** §569 — un canone entra nei totali mensili se l'accordo non è in bozza e non è sospeso: da fermo non si fattura. */
 export const canoneContato = (s: Pick<RevenueStream, 'billing' | 'status'>) => s.billing === 'recurring' && s.status !== 'bozza' && s.status !== 'sospeso'
@@ -49,6 +50,31 @@ export function projectRows(projects: DealProject[], streams: RevenueStream[], c
 }
 
 export const PROJECT_STATE_LABEL: Record<ProjectRow['state'], string> = { senza_accordo: 'Senza accordo', da_avviare: 'Da avviare', attivo: 'Attivo', sospeso: 'Sospeso', concluso: 'Concluso' }
+
+/* ── §570 — panoramica per stato: la stessa lettura per cliente, in progetti, canoni o importi a corpo ── */
+export const OVERVIEW_STATES = ['attivo', 'da_avviare', 'sospeso', 'concluso'] as const
+export type OverviewState = (typeof OVERVIEW_STATES)[number]
+export type OverviewItem = { id: string; label: string; note: string; amount: number; href: string }
+export type OverviewMetric = 'progetti' | 'monthly' | 'oneOff'
+export type OverviewRow = { client: string; state: OverviewState; metric: OverviewMetric; item: OverviewItem }
+
+/** Un elemento per progetto (stato del progetto) e uno per accordo (stato dell'accordo). Qui il canone sospeso c'è,
+    perché sta nella sua colonna e non si somma agli attivi. */
+export function stateOverview(streams: RevenueStream[], projects: ProjectRow[], clients: Map<string, string>, today: string): OverviewRow[] {
+  const byLabel: Record<string, OverviewState> = { Attivo: 'attivo', 'Da avviare': 'da_avviare', Sospeso: 'sospeso', Concluso: 'concluso' }
+  const out: OverviewRow[] = []
+  for (const p of projects) {
+    if (p.state === 'senza_accordo') continue
+    out.push({ client: p.client, state: p.state, metric: 'progetti', item: { id: p.project.id, label: p.project.name, note: p.deals.map(d => d.stream.label).join(' · '), amount: 1, href: `/progetti/${p.project.id}` } })
+  }
+  for (const s of streams) {
+    const state = byLabel[dealState(s, today).label]
+    if (!state || (s.billing !== 'recurring' && s.billing !== 'one_off')) continue
+    out.push({ client: clients.get(s.client_id ?? '') ?? 'Cliente da attribuire', state, metric: s.billing === 'recurring' ? 'monthly' : 'oneOff',
+      item: { id: s.id, label: s.label, note: s.status === 'bozza' ? 'Bozza da confermare' : s.start_date ? `Avvio ${s.start_date.split('-').reverse().join('/')}` : 'Avvio n/d', amount: r2(Number(s.amount || 0)), href: href(s.id) } })
+  }
+  return out
+}
 
 /* ── validazione delle scritture (la stessa per la singola e per la massiva) ── */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -91,7 +117,6 @@ export const CHART_IDS = ['importi', 'clienti', 'stati', 'calendario', 'avvii', 
 export type ChartId = (typeof CHART_IDS)[number]
 
 type Ctx = { streams: RevenueStream[]; installments: Installment[]; coverage: Coverage; clients: Map<string, string>; today: string }
-const href = (id: string) => `/economics/accordi?accordo=${encodeURIComponent(id)}`
 const amountOf = (s: RevenueStream, billing: 'recurring' | 'one_off') => s.billing === billing ? chartValue(s.amount) : null
 
 export function dealCharts({ streams, installments, coverage, clients, today }: Ctx): Record<ChartId, DealChart> {
