@@ -50,7 +50,7 @@ non ce l'ha, si rilancia.
 
 `305_raccordi_ritenuta.sql`: **applicata** il 2026-12-07 dal SQL Editor (verificata la presenza degli oggetti in produzione, non riletta con `pg_get_functiondef`) — §552 — fattura ricevuta con ritenuta.
 
-`307_residui_giustificati.sql`: **da applicare** — §568 — tabella `bank_residual_notes` (deny-all, solo service role): la nota che spiega il residuo di un movimento. Additiva. Senza, la lista dei raccordi funziona e «Residuo giustificato» risponde che manca la migration.
+`307_residui_giustificati.sql`: **applicata** il 2026-12-08 dal SQL Editor (confermata dal committente; esito della verifica non riletto) — §568 — tabella `bank_residual_notes` (deny-all, solo service role): la nota che spiega il residuo di un movimento. Additiva. Senza, la lista dei raccordi funziona e «Residuo giustificato» risponde che manca la migration.
 
 `306_smm_area_file.sql`: **applicata** il 2026-12-07 dal SQL Editor (provata dall'app: l'account solo Social legge, scarica e carica sui clienti assegnati) — §536 — l'account «solo Social» carica e organizza nell'area file dei soli clienti assegnati. Si ferma da sola se le funzioni in produzione non sono quelle della 251/254. Senza, legge e scarica ma caricamento e cartelle sono rifiutati.
 
