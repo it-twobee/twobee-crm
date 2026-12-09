@@ -11,7 +11,7 @@ const RIGHE: { key: keyof Colonna; label: string; aiuto: string; forte?: boolean
   { key: 'irpef', label: 'IRPEF trattenuta', aiuto: 'Imposta sul reddito: la versiamo noi allo Stato con l’F24.' },
   { key: 'addizionali', label: 'Addizionali', aiuto: 'Imposte regionale e comunale, trattenute in busta.' },
   { key: 'contributiDip', label: 'Contributi a carico del dipendente', aiuto: 'Quota INPS trattenuta in busta.' },
-  { key: 'contributiAzienda', label: 'Contributi a carico nostro', aiuto: 'Quota INPS che paghiamo noi, oltre allo stipendio. Arriva dall’F24: finché manca è n/d.' },
+  { key: 'contributiAzienda', label: 'Contributi a carico nostro', aiuto: 'Quota INPS che paghiamo noi, oltre allo stipendio. Se il cedolino non la porta si ricava dall’F24 del mese; se nemmeno quello la spiega, è n/d.' },
   { key: 'inail', label: 'INAIL', aiuto: 'Assicurazione infortuni, a carico nostro.' },
   { key: 'tredicesima', label: 'Tredicesima pagata', aiuto: 'Pagata a dicembre.' },
   { key: 'quattordicesima', label: 'Quattordicesima pagata', aiuto: 'Pagata a giugno.' },
@@ -41,8 +41,8 @@ export default function LabSchedaRisorsa({ scheda, assenze, mese }: { scheda: Sc
     <div className="overflow-x-auto"><table className="min-w-full text-left text-sm"><thead><tr className="text-2xs text-text-secondary"><th scope="col" className="py-1 pr-3 font-medium">Voce</th><th scope="col" className="px-3 py-1 text-right font-medium">{monthLabel(mese)}</th><th scope="col" className="pl-3 py-1 text-right font-medium">Da gennaio {a}{scheda.anniCedolini ? ` (${scheda.anniCedolini} ${scheda.anniCedolini === 1 ? 'cedolino' : 'cedolini'})` : ''}</th></tr></thead>
       <tbody className="divide-y divide-border">{RIGHE.map(r => <tr key={r.key} title={r.aiuto} className={r.forte ? 'bg-surface-hover' : ''}>
         <th scope="row" className={`py-1.5 pr-3 text-sm ${r.forte ? 'font-semibold text-text-primary' : 'font-normal text-text-secondary'}`}>{r.label}<span className="block text-2xs font-normal text-text-tertiary">{r.aiuto}</span></th>
-        <td className={`px-3 py-1.5 text-right tabular-nums ${r.forte ? 'font-semibold' : ''} text-text-primary`}>{m(scheda.mese[r.key] as number | null)}{r.key === 'costo' && scheda.mese.costoStimato ? <span className="block text-2xs font-normal text-warning">oneri stimati</span> : null}</td>
-        <td className={`pl-3 py-1.5 text-right tabular-nums ${r.forte ? 'font-semibold' : ''} text-text-primary`}>{m(scheda.anno[r.key] as number | null)}{r.key === 'costo' && scheda.anno.costoStimato ? <span className="block text-2xs font-normal text-warning">oneri stimati</span> : null}</td></tr>)}</tbody></table></div>
+        <td className={`px-3 py-1.5 text-right tabular-nums ${r.forte ? 'font-semibold' : ''} text-text-primary`}>{m(scheda.mese[r.key] as number | null)}{r.key === 'costo' && scheda.mese.costoStimato ? <span className="block text-2xs font-normal text-warning">oneri stimati</span> : null}{r.key === 'contributiAzienda' && scheda.mese.oneriRicavati ? <span className="block text-2xs font-normal text-text-tertiary">ricavato dall’F24</span> : null}</td>
+        <td className={`pl-3 py-1.5 text-right tabular-nums ${r.forte ? 'font-semibold' : ''} text-text-primary`}>{m(scheda.anno[r.key] as number | null)}{r.key === 'costo' && scheda.anno.costoStimato ? <span className="block text-2xs font-normal text-warning">oneri stimati</span> : null}{r.key === 'contributiAzienda' && scheda.anno.oneriRicavati ? <span className="block text-2xs font-normal text-text-tertiary">ricavato dall’F24</span> : null}</td></tr>)}</tbody></table></div>
     <div className="grid gap-3 md:grid-cols-2">
       <div className="rounded-xl border border-border p-3"><h4 className="text-sm font-semibold text-text-primary">Tredicesima, quattordicesima e TFR</h4>
         {mat ? <dl className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 text-2xs text-text-secondary">

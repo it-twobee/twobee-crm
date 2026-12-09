@@ -1,6 +1,7 @@
 import { resourceGroup, type ResourceRow } from '@/lib/lab-resources'
 import { externalRows, internalRows, num, r2, taxMonths, type ExternalRow } from '@/lib/lab-resources-analytics'
 import type { LabInvoice } from '@/lib/lab-invoices'
+import { oneriDatore } from '@/lib/lab-oneri-datore'
 
 /* §563 — i riscontri di Risorse & tasse: ogni numero della sezione si confronta con il documento o la fonte che lo
    deve spiegare. Un riscontro è «ok» (torna), «da vedere» (manca una fonte: n/d, non un errore) o «non torna»
@@ -9,7 +10,7 @@ export type CheckStatus = 'ok' | 'warn' | 'ko'
 export type Check = { id: string; area: 'cedolini' | 'f24' | 'esterni' | 'iva'; title: string; status: CheckStatus; detail: string; items: string[] }
 export type AuditInput = {
   people: ResourceRow[]; slips: ResourceRow[]; hrInvoices: ResourceRow[]; pdfs: ResourceRow[]; originals: ResourceRow[]
-  f24: ResourceRow[]; f24Lines: ResourceRow[]; hrF24: ResourceRow[]; allocations: ResourceRow[]; txs: { id: string; date: string; amount: number }[]
+  f24: ResourceRow[]; f24Lines: ResourceRow[]; hrF24: ResourceRow[]; params?: ResourceRow[]; allocations: ResourceRow[]; txs: { id: string; date: string; amount: number }[]
   invoices: LabInvoice[]; paidByInvoice: Map<string, number>; today: string
 }
 const mk = (id: string, area: Check['area'], title: string, items: string[], okText: string, status: CheckStatus = 'ko', warnText = ''): Check =>
@@ -33,9 +34,15 @@ export function resourceChecks(d: AuditInput): Check[] {
     || d.pdfs.some(p => p.profile_id && p.profile_id === staff.find(x => x.id === s.person_id)?.profile_id && Number(p.month) === Number(String(s.month).slice(5, 7)) && Number(p.year) === Number(String(s.month).slice(0, 4)) && p.has_file)
   checks.push(mk('cedolini-originali', 'cedolini', 'Ogni cedolino ha il suo documento originale', slips.filter(s => !has(s)).map(s => `${name.get(String(s.person_id))} ${label(String(s.month))}: documento da caricare`), `${slips.length} cedolini con l’originale collegato`))
 
+  /* NULL sul cedolino = il consulente non ha mandato il prospetto individuale. Non è n/d dove l'F24 del mese lo spiega:
+     il DM10 contiene la quota di tutti e `splitEmployer` la ripartisce, ma solo se l'aliquota che ne esce sta nella banda (§579). */
   const noEmployer = slips.filter(s => num(s.employee_contrib) != null && (num(s.employee_contrib) ?? 0) > 3 && num(s.employer_contrib) == null)
-  checks.push(mk('cedolini-datore', 'cedolini', 'Contributi a carico azienda per persona', noEmployer.map(s => `${name.get(String(s.person_id))} ${label(String(s.month))}`), 'Presenti su tutti i cedolini', 'warn',
-    `n/d su ${noEmployer.length} cedolini: il costo azienda per persona richiede il prospetto dello studio paghe. L’INPS totale resta in F24.`))
+  const derived = new Map<string, number>(), why = new Map<string, string>()
+  for (const m of Array.from(new Set(noEmployer.map(s => ym(s.month))))) for (const o of oneriDatore(d.people, d.slips, d.params ?? [], d.hrF24, d.f24Lines, d.f24, `${m}-01`)) { if (o.employer != null) derived.set(o.slipId, o.employer); else why.set(o.slipId, o.perche) }
+  const open = noEmployer.filter(s => !derived.has(String(s.id)))
+  checks.push(mk('cedolini-datore', 'cedolini', 'Contributi a carico azienda per persona', open.map(s => `${name.get(String(s.person_id))} ${label(String(s.month))}: ${why.get(String(s.id)) ?? 'F24 del mese non disponibile'}`),
+    noEmployer.length ? `Ricavati dall’F24 del mese per ${noEmployer.length} cedolini senza prospetto individuale (ripartizione sull’imponibile, aliquota nella banda plausibile)` : 'Presenti su tutti i cedolini', 'warn',
+    `n/d su ${open.length} cedolini: l’F24 del mese non li spiega in modo plausibile. L’INPS totale resta in F24.`))
 
   const rows = internalRows(d.people, d.slips), months = taxMonths(rows, d.f24, d.f24Lines, d.today)
   checks.push(mk('f24-righe', 'f24', 'Totale di ogni F24 = somma delle sue righe',
