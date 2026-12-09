@@ -23,6 +23,17 @@ import { extras, externalRows, internalRows, personTaxes, taxMonths } from '@/li
 import { resourceChecks } from '@/lib/lab-resources-audit'
 import { externalInvoiceDocs, f24Docs, parseArchiveFilter, payslipDocs } from '@/lib/lab-resources-archive'
 import { eur2 } from '@/lib/money'
+import LabRisorseInBreve from '@/components/lab/LabRisorseInBreve'
+import LabSchedaRisorsa from '@/components/lab/LabSchedaRisorsa'
+import LabF24Scheda from '@/components/lab/LabF24Scheda'
+import LabRecap from '@/components/lab/LabRecap'
+import { schedaRisorsa } from '@/lib/lab-risorse-scheda'
+import { saldoAssenze } from '@/lib/lab-assenze'
+import { f24Vista } from '@/lib/lab-f24-vista'
+import { ivaRiepilogo } from '@/lib/lab-iva-riepilogo'
+import { azioniRisorse } from '@/lib/lab-risorse-azioni'
+import { recapEsterni, recapInterni, recapTasse } from '@/lib/lab-recap'
+import { vatQuarters } from '@/lib/lab-resources-analytics'
 
 export const dynamic = 'force-dynamic'
 const money = (value: unknown) => { const n = knownAmount(value); return n == null ? 'n/d' : eur2(n) }
@@ -79,6 +90,13 @@ export default async function LabResourcesPage({ searchParams }: { searchParams:
         : <span>Documento registrato, file da acquisire: {String(doc.file_name ?? doc.filename ?? 'documento')}</span>}</li>)}</ul>
       const linkedModels = data.f24.filter(doc => data.f24Lines.some(line => line.doc_id === doc.id && ['ritenute', 'inps', 'inail', 'credito'].includes(String(line.kind))
         && (String(line.period ?? '').slice(0, 7) === month.slice(0, 7) || data.hrF24.some(f => f.id === line.hr_f24_id && f.month === month))))
+      const viste = data.f24.map(head => f24Vista(head, data.f24Lines, data.allocations, data.txs, today))
+      const iva = ivaRiepilogo(vatQuarters(data.invoices, data.f24, data.f24Lines, today), today)
+      const monthEnd = `${month.slice(0, 7)}-31`
+      const senzaCedolino = data.people.filter(p => resourceGroup(p.contract_kind) === 'dipendenti' && p.is_active !== false && p.status !== 'cessata'
+        && String(p.hired_on ?? p.start_date ?? '0000') <= monthEnd && (!p.end_date || String(p.end_date).slice(0, 7) >= month.slice(0, 7))
+        && !data.slips.some(sl => sl.person_id === p.id && String(sl.month).slice(0, 7) === month.slice(0, 7))).map(p => String(p.full_name ?? 'Risorsa'))
+      const azioni = azioniRisorse({ f24: viste, iva, senzaCedolino, mese: month })
       return <>
         {(searchParams.persona || searchParams.f24) && <p className="rounded-xl border border-border bg-surface p-3 text-sm text-text-secondary">{searchParams.f24 ? 'Modello aperto dal collegamento.' : 'Risorsa aperta dal collegamento: i valori riguardano la persona selezionata.'} <Link className="text-gold-text underline" href={`/economics/risorse?m=${month}&vista=${view}`}>Mostra {view === 'versamenti' ? 'tutti i modelli' : 'tutte le risorse'}</Link></p>}
         <span id="sintesi" className="block scroll-mt-6" />
@@ -86,6 +104,7 @@ export default async function LabResourcesPage({ searchParams }: { searchParams:
           <p>Competenza: {monthLabel(month)}. Obiettivo di pagamento delle risorse: entro il <strong className="text-text-primary">{due}</strong>. È il termine operativo concordato; le scadenze fiscali restano quelle dei modelli.</p>
           <p>Netto concordato, netto da registro cedolini e quota bancaria sono tre riscontri distinti. L’F24 aggregato non prova da solo il costo individuale. Un importo mancante resta n/d.</p>
         </aside>
+        <LabRisorseInBreve mese={monthLabel(month)} azioni={azioni} />
         {view === 'risorse' ? <>
           <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {[['Risorse nella selezione', String(personRows.length)], ['Costo noto dai registri', money(cost)], ['Residuo da pagare certificato', 'n/d']].map(([label, value]) => <div key={label} className="bg-surface border border-border rounded-xl p-4"><dt className="text-2xs text-text-secondary">{label}</dt><dd className="text-xl font-semibold text-text-primary tabular-nums">{value}</dd></div>)}
@@ -105,6 +124,8 @@ export default async function LabResourcesPage({ searchParams }: { searchParams:
             const documents = freelancer ? invoices.length : slips.length
             return <LabRecordScope key={String(p.id)} anchor={`risorsa-${String(p.id)}`}><li id={`risorsa-${String(p.id)}`} className="rounded-2xl border border-border bg-surface p-4 space-y-3">
               <header><div className="flex flex-col gap-2 sm:flex-row sm:justify-between sm:gap-3"><h2 className="text-base font-semibold text-text-primary">{String(p.full_name ?? 'Risorsa n/d')}</h2><span className="text-sm text-text-primary font-semibold tabular-nums whitespace-nowrap">{money(c.value)}</span></div><p className="text-2xs text-text-secondary">{CONTRACTS.find(x => x.kind === p.contract_kind)?.label ?? 'Rapporto da verificare'} · stato registrato {String(p.status ?? 'n/d')}{p.is_active === false && ' · non attiva in organico'}</p></header>
+              {!freelancer && <LabSchedaRisorsa mese={month} scheda={schedaRisorsa(p, data.slips, data.params, data.tfrMovements, month)}
+                assenze={p.profile_id && data.requests ? saldoAssenze((data.contracts?.find(k => k.profile_id === p.profile_id && k.is_active !== false) ?? null) as never, data.requests.filter(r => r.profile_id === p.profile_id) as never, month, today) : null} />}
               <p className="text-2xs text-text-secondary">Costo: {c.why}. {documents} {freelancer ? 'righe fattura HR' : 'cedolini nel registro'} per la competenza selezionata.</p>
               {!freelancer ? <>
                 <dl className="grid gap-3 sm:grid-cols-3">{[['Netto concordato attuale', money(p.agreed_net)], ['Netto del mese · registro', money(c.net)], ['Quote bancarie note · competenza', money(salary.paid)]].map(([label, value]) => <div key={label} className="rounded-xl bg-surface-hover p-3"><dt className="text-2xs text-text-secondary">{label}</dt><dd className="mt-1 text-base font-semibold tabular-nums text-text-primary">{value}</dd></div>)}</dl>
@@ -150,6 +171,8 @@ export default async function LabResourcesPage({ searchParams }: { searchParams:
             const originals = data.originals.filter(d => d.f24_id === head.id)
             return <LabRecordScope key={String(head.id)} anchor={`f24-${String(head.id)}`}><li id={`f24-${String(head.id)}`} className="rounded-2xl border border-border bg-surface p-4 space-y-2">
               <h2 className="text-base font-semibold text-text-primary">Modello F24</h2>
+              <LabF24Scheda v={f24Vista(head, data.f24Lines, data.allocations, data.txs, today)} oggi={today} />
+              <details><summary className="cursor-pointer text-sm text-gold-text">Dettagli tecnici e prove</summary><div className="mt-2 space-y-2">
               <dl className="grid gap-3 sm:grid-cols-3">{[['Scadenza del modello', String(head.due_date ?? 'n/d')], ['Totale del modello', money(head.total)], ['Quote bancarie note', money(result.moved)]].map(([label, value]) => <div key={label} className="rounded-xl bg-surface-hover p-3"><dt className="text-2xs text-text-secondary">{label}</dt><dd className="mt-1 text-base font-semibold tabular-nums text-text-primary">{value}</dd></div>)}</dl>
               <p className="text-2xs text-text-secondary">{related ? 'Componenti collegate al periodo selezionato' : 'Altro periodo o competenza da collegare'} · data pagato nel registro: {String(head.paid_on ?? 'n/d')}.</p>
               <p className="text-2xs text-text-secondary">{result.checked?.ok ? 'Componenti coerenti secondo il motore F24.' : result.checked && !result.checked.ok ? result.checked.why : 'Componenti del modello incomplete.'} Quote bancarie note: {money(result.moved)}. Residuo certificato n/d.</p>
@@ -157,6 +180,7 @@ export default async function LabResourcesPage({ searchParams }: { searchParams:
               <ul className="space-y-1 text-2xs text-text-secondary">{result.doc?.lines.map((line, index) => <li key={line.id ?? index}>{line.codice} · {line.label} · {line.kind === 'credito' ? 'credito da compensare' : line.kind} · {money(line.amount)} · periodo {line.period ?? 'n/d'}{data.f24Lines.find(raw => raw.id === line.id)?.vat_settlement_id ? <Link className="ml-2 text-gold-text underline" href={`/economics/iva?liquidazione=${encodeURIComponent(String(data.f24Lines.find(raw => raw.id === line.id)!.vat_settlement_id))}`}>Apri liquidazione IVA</Link> : null}</li>)}</ul>
               {result.entries.map(e => <p key={e.tx.id} className="text-2xs text-text-secondary">Quota {money(e.amount)} · <Link className="underline text-gold-text" href={paymentLink(e.tx)}>{e.tx.date} · movimento bancario</Link>.</p>)}
               {originalLinks(originals, 'economico')}
+              </div></details>
               <p className="text-2xs text-text-tertiary">Il saldo netto del modello è una sola uscita. IVA, contributi, ritenute e crediti lo spiegano: non sono altri bonifici e non certificano il costo di ogni persona.</p>
             </li></LabRecordScope>
           })}</ul>
@@ -171,6 +195,7 @@ export default async function LabResourcesPage({ searchParams }: { searchParams:
           const dl = { ...dlParams('analytics'), ...(allMonths ? {} : {}) }
           const docsCount = (area === 'esterni' ? externalInvoiceDocs(archiveInput, parseArchiveFilter(new URLSearchParams({ ...dl, tipo: 'professionisti' }))).length : area === 'tasse' ? f24Docs(archiveInput, parseArchiveFilter(new URLSearchParams(dl))).length : payslipDocs(archiveInput, parseArchiveFilter(new URLSearchParams({ ...dl, tipo: 'dipendenti' }))).length)
           return <>
+            <LabRecap periodo={allMonths || anno ? `anno ${yr}` : 'tutti i mesi registrati'} interni={recapInterni(rowsF)} esterni={recapEsterni(ext)} tasse={recapTasse(monthsF)} />
             <nav aria-label="Area analytics" className="flex flex-wrap gap-2">{(Object.entries(AREAS) as [AnalyticsArea, string][]).map(([key, label]) => <Link key={key} href={analyticsHref({ area: key, ordina: '', ordine: '' })} aria-current={area === key ? 'page' : undefined} className={`min-h-11 rounded-xl border px-3 py-2 text-sm ${area === key ? 'border-border-strong bg-surface-active text-text-primary' : 'border-border text-text-secondary hover:bg-surface-hover'}`}>{label}</Link>)}</nav>
             <form method="get" className="flex flex-wrap items-end gap-3 rounded-2xl border border-border bg-surface p-3"><input type="hidden" name="vista" value="analytics" /><input type="hidden" name="area" value={area} /><input type="hidden" name="m" value={month} />
               <label className="min-w-0 flex-1 text-2xs text-text-secondary">Cerca persona o fattura<input name="q" defaultValue={query} maxLength={200} className="mt-1 block min-h-11 w-full rounded-xl border border-border-interactive bg-surface px-3 text-sm text-text-primary" /></label>

@@ -16,6 +16,8 @@ import LabChecksPanel from '@/components/lab/LabChecksPanel'
 import LabDownloadBar from '@/components/lab/LabDownloadBar'
 import { vatChecks } from '@/lib/lab-resources-audit'
 import { vatQuarters } from '@/lib/lab-resources-analytics'
+import LabIvaCalendario from '@/components/lab/LabIvaCalendario'
+import { ivaRiepilogo } from '@/lib/lab-iva-riepilogo'
 
 export const dynamic = 'force-dynamic'
 const money = (v: unknown) => { const n = knownAmount(v); return n == null ? 'n/d' : eur2(n) }
@@ -41,6 +43,7 @@ export default async function LabVatPage({ searchParams }: { searchParams: { per
     <LabSectionGuide section="iva" />
     <nav aria-label="Area risorse e tasse" className={labViewGroup}><Link href="/economics/risorse" className={labViewItem}>Risorse</Link><Link href="/economics/risorse?vista=versamenti" className={labViewItem}>F24 e versamenti</Link><Link href="/economics/risorse?vista=analytics" className={labViewItem}>Analytics</Link><span aria-current="page" className={labViewItem}>IVA</span><Link href="/economics/crediti-imposta" className={labViewItem}>Crediti d’imposta</Link></nav>
     {searchParams.liquidazione && !focused && <p role="alert" className="rounded-xl bg-warning-dim p-3 text-sm text-warning">La liquidazione richiesta non è disponibile nei periodi letti. È mostrato il periodo selezionato automaticamente, non una liquidazione sostitutiva.</p>}
+    <LabIvaCalendario r={ivaRiepilogo(quarters, today)} />
     <LabChecksPanel checks={vchecks} title="Riscontri · IVA" />
     <section aria-label="IVA per trimestre" className="space-y-2">
       <h2 className="text-base font-semibold text-text-primary">IVA per trimestre · calcolata sulle fatture e versata con gli F24</h2>
