@@ -10,7 +10,7 @@ import { invoiceKey } from '@/lib/fattura-xml'
 import { ownVat } from '@/app/actions/invoices'
 import { getObject } from '@/lib/storage/s3'
 
-/** `attachOnly`: l'acquisizione autonoma (§573) non crea la fattura di un fornitore italiano dal PDF — vale l'XML dello SdI — ma collega il PDF a quella già nel registro. */
+/** `attachOnly`: l'acquisizione autonoma (§574) non crea la fattura di un fornitore italiano dal PDF — vale l'XML dello SdI — ma collega il PDF a quella già nel registro. */
 export async function acquireArchivedInvoice(archiveId: string, input: ArchiveInvoiceDraft, options?: { attachOnly?: boolean }) {
   try {
     await requireLabAdmin()

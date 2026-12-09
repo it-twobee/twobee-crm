@@ -1,7 +1,7 @@
 import { parseArchiveInvoice, type ArchiveInvoiceDraft } from '@/lib/archived-invoice'
 
 /**
- * §573 — Acquisizione autonoma dei PDF in archivio: quando si può fare a mano libera e quando no.
+ * §574 — Acquisizione autonoma dei PDF in archivio: quando si può fare a mano libera e quando no.
  *
  * Un PDF in archivio non è per forza una fattura: ci finiscono preventivi, proforma, richieste di
  * pagamento (il canone RAI) e copie di cortesia di fatture che arrivano dallo SdI. Si acquisisce da

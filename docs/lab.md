@@ -312,7 +312,7 @@ Le quattro pagine sotto `/economics` (`prospetto`, `costi`, `personale`, `fiscal
 - **Automatico**: il raccordo degli univoci è quello di Banca (`certainReconciliationPairs`, `/api/economics/reconciliations/automatic`: importo intero, soggetto riconosciuto, nessuna alternativa), lanciabile dalla pagina catena. I raccordi movimento ↔ fattura stanno in `bank_invoice_reconciliation_items`, non in `payment_allocations`.
 - Gate: `lib/client-chain.check.ts`, `lib/lab-pnl.check.ts`.
 
-## Acquisizione autonoma dei PDF in archivio — §573
+## Acquisizione autonoma dei PDF in archivio — §574
 `/economics/fonti` → «Acquisisci tutte in automatico» (`components/lab/LabInvoiceArchiveAuto.tsx`, regole in `lib/archive-auto.ts`). Per ogni PDF non associato: testo letto dal browser, **prima** il lettore del layout (Meta, Anthropic, OpenAI, Slack, Canva, Asana, Regus, Google Cloud Italy), **poi** l'AI solo se il lettore non basta, e in quel caso ogni campo (fornitore, numero, data, valuta, imponibile, IVA, totale) deve avere la citazione nel testo. Si acquisisce solo se `autoRefusal` dice null: tipo TD01/TD04, quadratura, data sensata, IVA zero con la dicitura che la spiega, nessuna partita IVA estranea a TwoBee e al fornitore. Il resto resta in archivio **con il motivo**.
 - **Non sono fatture** (`notAnInvoice`): proforma, preventivi, canone/bollettino, solleciti. Il 442 Gialeda era una proforma, il TCA un preventivo, l'ATTPRO il canone RAI.
 - **Fornitore italiano** (`isItalianSupplier`): il documento vero è l'XML dello SdI, il PDF una copia. Il PDF si **collega** alla fattura già nel registro (`attachOnly`), non ne crea una. Se l'XML non è ancora arrivato dice di caricarlo.
