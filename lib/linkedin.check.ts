@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { msDaUrn, meseRoma, meseCorrente, parseCsv, leggiCsvSfida, classifica, ordinaPost, distacco, giorniAllaChiusura, ultimoGiorno, giornoRoma, mesiAperti, prorogaFino, chiusuraCaricamenti, COLONNE, type PostSfida } from '@/lib/linkedin'
+import { msDaUrn, meseRoma, meseCorrente, parseCsv, leggiCsvSfida, classifica, ordinaPost, distacco, giorniAllaChiusura, ultimoGiorno, giornoRoma, isMeseSfida, mesiAperti, prorogaFino, chiusuraCaricamenti, COLONNE, type PostSfida } from '@/lib/linkedin'
 import { crc32, zipStore } from '@/lib/zip-store'
 
 let fail = 0
@@ -97,17 +97,17 @@ const ORA = new Date('2026-10-16T10:00:00Z')
     { post_urn: set, url: '', reazioni: 1, commenti: 0, diffusioni: 0, impression: null, testo: '=SOMMA(A1)' },
   ])
   is('il BOM c\'è (Excel legge gli accenti)', csv.charCodeAt(0), 0xfeff)
-  const letto = leggiCsvSfida(csv, ORA)
+  const letto = leggiCsvSfida(csv, '2026-10', ORA)
   is('legge il file', letto.ok, true)
   if (letto.ok) {
     is('entra solo il post di ottobre', letto.righe.map(r => r.post_urn), [ott])
-    is('settembre è un mese chiuso', letto.fuoriMese, 1)
+    is('settembre è un altro mese', letto.fuoriMese, 1)
     is('virgolette e a capo nel testo', letto.righe[0].testo, 'Ciao, "mondo" seconda riga')
     is('i numeri', [letto.righe[0].reazioni, letto.righe[0].commenti, letto.righe[0].diffusioni, letto.righe[0].impression], [45, 12, 3, 1234])
     is('la data viene dall\'ID, non dal file', letto.righe[0].published_at, '2026-10-03T08:00:00.000Z')
     is('il mese', letto.righe[0].mese, '2026-10')
   }
-  const formula = leggiCsvSfida(est.csvDi([{ post_urn: ott, url: '', reazioni: 0, commenti: 0, diffusioni: 0, impression: 5, testo: '=SOMMA(A1)' }]), ORA)
+  const formula = leggiCsvSfida(est.csvDi([{ post_urn: ott, url: '', reazioni: 0, commenti: 0, diffusioni: 0, impression: 5, testo: '=SOMMA(A1)' }]), '2026-10', ORA)
   is('l\'apostrofo anti-formula si toglie', formula.ok && formula.righe[0].testo, '=SOMMA(A1)')
   is('un url vuoto si ricostruisce', formula.ok && formula.righe[0].url, `https://www.linkedin.com/feed/update/${ott}/`)
 }
@@ -116,25 +116,25 @@ console.log('\n— Un numero che manca non diventa zero —')
 {
   const u = urnAlle('2026-10-05T08:00:00Z')
   const csv = `post_urn,url,reazioni,commenti,diffusioni,impression,testo\n${u},,7,2,,,ciao\n`
-  const l = leggiCsvSfida(csv, ORA)
+  const l = leggiCsvSfida(csv, '2026-10', ORA)
   is('impression vuota → null', l.ok && l.righe[0].impression, null)
   is('diffusioni vuote → null', l.ok && l.righe[0].diffusioni, null)
-  const senza = leggiCsvSfida(`post_urn,reazioni,commenti,impression\n${u},,2,10\n`, ORA)
+  const senza = leggiCsvSfida(`post_urn,reazioni,commenti,impression\n${u},,2,10\n`, '2026-10', ORA)
   is('senza reazioni la riga si scarta', senza.ok && [senza.righe.length, senza.scartate.length], [0, 1])
-  const neg = leggiCsvSfida(`post_urn,reazioni,commenti,impression\n${u},-3,2,10\n`, ORA)
+  const neg = leggiCsvSfida(`post_urn,reazioni,commenti,impression\n${u},-3,2,10\n`, '2026-10', ORA)
   is('un negativo non è un conteggio', neg.ok && [neg.righe.length, neg.scartate.length], [0, 1])
-  const dec = leggiCsvSfida(`post_urn,reazioni,commenti,impression\n${u},1.5,2,10\n`, ORA)
+  const dec = leggiCsvSfida(`post_urn,reazioni,commenti,impression\n${u},1.5,2,10\n`, '2026-10', ORA)
   is('un decimale non è un conteggio', dec.ok && dec.righe.length, 0)
 }
 
 console.log('\n— File che non sono il CSV —')
 {
-  is('vuoto', leggiCsvSfida('', ORA).ok, false)
-  is('colonne sbagliate', leggiCsvSfida('nome,cognome\nMario,Rossi\n', ORA).ok, false)
+  is('vuoto', leggiCsvSfida('', '2026-10', ORA).ok, false)
+  is('colonne sbagliate', leggiCsvSfida('nome,cognome\nMario,Rossi\n', '2026-10', ORA).ok, false)
   const u = urnAlle('2026-10-05T08:00:00Z')
-  const doppio = leggiCsvSfida(`post_urn,reazioni,commenti,impression\n${u},1,1,10\n${u},2,1,20\n`, ORA)
+  const doppio = leggiCsvSfida(`post_urn,reazioni,commenti,impression\n${u},1,1,10\n${u},2,1,20\n`, '2026-10', ORA)
   is('lo stesso post due volte: vale l\'ultima riga', doppio.ok && doppio.righe.map(r => r.reazioni), [2])
-  is('punto e virgola: colonne mancanti', leggiCsvSfida(`post_urn;reazioni;commenti;impression\n${u};1;1;10\n`, ORA).ok, false)
+  is('punto e virgola: colonne mancanti', leggiCsvSfida(`post_urn;reazioni;commenti;impression\n${u};1;1;10\n`, '2026-10', ORA).ok, false)
   is('CRLF', parseCsv('a,b\r\n1,2\r\n'), [['a', 'b'], ['1', '2']])
 }
 
@@ -155,26 +155,35 @@ console.log('\n— La classifica —')
   is('da soli non c\'è distacco', distacco(imp.slice(0, 1), 0, 'impression'), { tipo: 'solo' })
 }
 
-console.log('\n— Il mese finito si carica fino al 7 —')
+console.log('\n— Il CSV va sul mese aperto nella pagina, il mese finito fino al 15 (§572) —')
 {
   const ott = urnAlle('2026-10-20T08:00:00Z')
   const nov = urnAlle('2026-11-02T08:00:00Z')
-  const set = urnAlle('2026-09-20T08:00:00Z')
-  const csv = est.csvDi([ott, nov, set].map(u => ({ post_urn: u, url: '', reazioni: 1, commenti: 0, diffusioni: 0, impression: 10, testo: '' })))
-  const il3 = leggiCsvSfida(csv, new Date('2026-11-03T10:00:00Z'))
-  is('il 3 novembre entrano ottobre e novembre', il3.ok && il3.righe.map(r => r.mese).sort(), ['2026-10', '2026-11'])
-  is('il 3 novembre settembre resta fuori', il3.ok && il3.fuoriMese, 1)
-  const il7 = leggiCsvSfida(csv, new Date('2026-11-07T22:30:00Z'))
-  is('alle 23:30 del 7 a Roma ottobre entra ancora', il7.ok && il7.righe.map(r => r.mese).sort(), ['2026-10', '2026-11'])
-  const l8 = leggiCsvSfida(csv, new Date('2026-11-07T23:30:00Z'))
-  is('alle 00:30 dell\'8 a Roma ottobre è chiuso', l8.ok && l8.righe.map(r => r.mese), ['2026-11'])
+  const dic = urnAlle('2026-12-03T08:00:00Z')
+  // le 00:30 del 1° dicembre a Roma: è un post di dicembre
+  const confine = urnAlle('2026-11-30T23:30:00Z')
+  const csv = est.csvDi([ott, nov, dic, confine].map(u => ({ post_urn: u, url: '', reazioni: 1, commenti: 0, diffusioni: 0, impression: 10, testo: '' })))
+  const il9 = new Date('2026-12-09T10:00:00Z')
+  const nov9 = leggiCsvSfida(csv, '2026-11', il9)
+  is('il 9 dicembre, su novembre, entra solo novembre', nov9.ok && nov9.righe.map(r => r.post_urn), [nov])
+  is('gli altri mesi si contano e si ignorano', nov9.ok && nov9.fuoriMese, 3)
+  const dic9 = leggiCsvSfida(csv, '2026-12', il9)
+  is('su dicembre entra dicembre, confine di Roma compreso', dic9.ok && dic9.righe.map(r => r.post_urn).sort(), [dic, confine].sort())
+  is('il 9 dicembre ottobre è chiuso', leggiCsvSfida(csv, '2026-10', il9).ok, false)
+  is('alle 23:30 del 15 dicembre a Roma novembre entra ancora', leggiCsvSfida(csv, '2026-11', new Date('2026-12-15T22:30:00Z')).ok, true)
+  is('alle 00:30 del 16 dicembre a Roma novembre è chiuso', leggiCsvSfida(csv, '2026-11', new Date('2026-12-15T23:30:00Z')).ok, false)
+  is('un mese non ancora cominciato no', leggiCsvSfida(csv, '2027-01', il9).ok, false)
+  is('alle 00:30 del 1° dicembre a Roma dicembre è cominciato', leggiCsvSfida(csv, '2026-12', new Date('2026-11-30T23:30:00Z')).ok, true)
+  is('alle 23:30 del 30 novembre a Roma no', leggiCsvSfida(csv, '2026-12', new Date('2026-11-30T22:30:00Z')).ok, false)
+  is('un mese scritto male non passa', [leggiCsvSfida(csv, 'novembre', il9).ok, leggiCsvSfida(csv, '2026-13', il9).ok], [false, false])
+  is('il formato del mese', [isMeseSfida('2026-11'), isMeseSfida('2026-1'), isMeseSfida(null)], [true, false, false])
   is('a gennaio il mese prima è dicembre dell\'anno prima', mesiAperti(new Date('2027-01-05T10:00:00Z')), ['2027-01', '2026-12'])
   is('il 16 del mese è aperto solo quello', mesiAperti(new Date('2026-10-16T10:00:00Z')), ['2026-10'])
-  is('ottobre, il 3 novembre: si carica fino al 7', prorogaFino('2026-10', '2026-11-03'), '2026-11-07')
-  is('ottobre, l\'8 novembre: chiuso', prorogaFino('2026-10', '2026-11-08'), null)
-  is('il mese in corso non è in proroga', prorogaFino('2026-11', '2026-11-03'), null)
-  is('settembre, il 3 novembre: chiuso', prorogaFino('2026-09', '2026-11-03'), null)
-  is('dicembre chiude il 7 gennaio', chiusuraCaricamenti('2026-12'), '2027-01-07')
+  is('novembre, il 9 dicembre: si carica fino al 15', prorogaFino('2026-11', '2026-12-09'), '2026-12-15')
+  is('novembre, il 16 dicembre: chiuso', prorogaFino('2026-11', '2026-12-16'), null)
+  is('il mese in corso non è in proroga', prorogaFino('2026-12', '2026-12-09'), null)
+  is('ottobre, il 9 dicembre: chiuso', prorogaFino('2026-10', '2026-12-09'), null)
+  is('dicembre chiude il 15 gennaio', chiusuraCaricamenti('2026-12'), '2027-01-15')
 }
 
 console.log('\n— Il conto alla rovescia —')

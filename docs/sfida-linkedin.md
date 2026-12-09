@@ -25,20 +25,32 @@ gli altri: ognuno raccoglie le sue e le carica.
    Se il caricamento a mano stanca, il token si aggiunge sopra la stessa
    `caricaCsvLinkedin`: cambia la porta, non la regola.
 3. **La regola del mese** (decisione del committente, 16 ottobre 2026): contano
-   i post **pubblicati nel mese** (ora di Roma), con i numeri dell'ultimo
-   caricamento **fatto entro la fine del mese**. Un post di settembre che prende
+   i post **pubblicati nel mese** (ora di Roma). Un post di settembre che prende
    like a ottobre non conta per ottobre. La regola sta in `leggiCsvSfida`.
 4. **Il mese finito si carica fino al 7** (§497, 3 novembre 2026). Con la
    regola di prima `leggiCsvSfida` accettava solo il mese in corso: il 3
    novembre Gabriele (fermo al 26 ottobre) e Marco (mai caricato) non
-   potevano più mettere ottobre, e l'estensione il CSV giusto lo produceva.
-   Adesso `mesiAperti` accetta anche il mese prima fino al giorno
-   `GIORNI_PROROGA` (7, ora di Roma); dopo il mese è chiuso e nessuno lo
+   potevano più mettere ottobre. `mesiAperti` accetta anche il mese prima
+   fino al giorno `GIORNI_PROROGA`; dopo il mese è chiuso e nessuno lo
    scrive più. Il prezzo è dichiarato nelle regole della pagina: chi carica
    ottobre il 5 novembre si porta dietro i like presi dal 1° al 5. Si è
    scelto così perché lasciare fuori un collega dalla classifica sbaglia di
-   più di qualche like in più. Nei giorni di proroga la pagina del mese finito
-   dice «Ultimi caricamenti» e «Carichi fino al 7 nov.», non «Sfida chiusa».
+   più di qualche like in più.
+5. **Il CSV va sul mese aperto nella pagina, e la proroga arriva al 15**
+   (§572, 9 dicembre 2026). Il 9 dicembre novembre era già chiuso e il CSV
+   giusto c'era. La pagina passa il **mese che ha davanti** a
+   `caricaCsvLinkedin(testo, mese)`, e `leggiCsvSfida` tiene solo i post
+   pubblicati in quel mese: gli altri si contano («di altri mesi ignorati») e
+   non si scrivono, così un CSV con le date larghe non sporca il mese
+   accanto. Il mese dev'essere aperto: quello in corso o, fino al 15 del mese
+   dopo (`GIORNI_PROROGA`, ora di Roma), quello appena finito; altrimenti
+   l'azione rifiuta e la pagina spegne il bottone («Caricamenti chiusi il 15
+   dic.»). Si è provato per poche ore a togliere del tutto la scadenza: il
+   committente l'ha scartato perché un mese mai chiuso è un podio che non si
+   chiude mai. Il bottone dice di quale mese è («Carica il CSV di novembre»),
+   e se nel file non c'è nessun post di quel mese l'avviso lo dice invece di
+   un «0 post aggiornati». Nei giorni di proroga la pagina del mese finito
+   dice «Ultimi caricamenti» e «Carichi fino al 15 dic.», non «Sfida chiusa».
 
 ## La data del post viene dall'ID
 LinkedIn nella pagina scrive «3 sett.», non una data. L'URN invece è esatto: i
@@ -49,10 +61,11 @@ stesso mese sugli stessi URN, confini del mese e cambio d'ora compresi.
 
 ## Cosa legge l'estensione
 L'icona apre una **finestrella** (`popup.html`) con «Dal» e «Al», giorni di
-Roma, di default dal 1° del mese a oggi. Se il «dal» cade prima dei mesi
-aperti la finestrella avvisa che l'OS ignora quei post. Fino al 7 avvisa
-soltanto che il mese scorso si carica ancora (`popup.js` ha la sua copia del 7,
-perché non può importare TypeScript). `background.js` porta la scheda su «Attività → Post»
+Roma, di default dal 1° del mese a oggi; per il mese finito si scelgono le sue
+date. Se il «dal» cade prima dei mesi aperti la finestrella avvisa che l'OS
+ignora quei post; se l'intervallo prende due mesi, che nell'OS ogni mese si
+carica dalla sua pagina (§572, estensione 1.3.1). `popup.js` ha la sua copia
+del 15, perché non può importare TypeScript. `background.js` porta la scheda su «Attività → Post»
 (`/in/me/recent-activity/shares/`), passa l'intervallo alla pagina e inietta
 `raccolta.js`:
 - **i tuoi post** sono quelli con l'ingresso alle analisi (`a[href*="/analytics/"]`,

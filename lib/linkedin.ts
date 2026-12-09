@@ -37,15 +37,15 @@ export function meseRoma(ms: number): string {
 
 export const meseCorrente = (ora = new Date()) => meseRoma(ora.getTime())
 
-/** §497 — I giorni del mese nuovo in cui il mese appena chiuso accetta ancora caricamenti. */
-export const GIORNI_PROROGA = 7
+/** §572 — I giorni del mese nuovo in cui il mese appena chiuso accetta ancora caricamenti (prima il 7, §497). */
+export const GIORNI_PROROGA = 15
 
 const meseVicino = (mese: string, n: number) => {
   const [a, m] = mese.split('-').map(Number)
   return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7)
 }
 
-/** L'ultimo giorno in cui un mese accetta caricamenti: il 7 del mese dopo. */
+/** L'ultimo giorno in cui un mese accetta caricamenti: il 15 del mese dopo. */
 export const chiusuraCaricamenti = (mese: string) => `${meseVicino(mese, 1)}-${String(GIORNI_PROROGA).padStart(2, '0')}`
 
 /** Il mese è finito ma si carica ancora: il giorno della chiusura, altrimenti `null`. */
@@ -54,13 +54,16 @@ export function prorogaFino(mese: string, oggi: string): string | null {
   return oggi.slice(0, 7) > mese && oggi <= fino ? fino : null
 }
 
-/** I mesi in cui un caricamento entra: quello in corso e, fino al 7, quello prima. */
+/** I mesi in cui un caricamento entra: quello in corso e, fino al 15, quello prima. */
 export function mesiAperti(ora = new Date()): string[] {
   const oggi = giornoRoma(ora)
   const corrente = oggi.slice(0, 7)
   const prima = meseVicino(corrente, -1)
   return prorogaFino(prima, oggi) ? [corrente, prima] : [corrente]
 }
+
+/** Un mese scritto come lo scrive la pagina, «2026-11». */
+export const isMeseSfida = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v)
 
 /** RFC 4180: virgolette, virgole e a capo dentro il testo del post. */
 export function parseCsv(testo: string): string[][] {
@@ -113,12 +116,18 @@ function intero(v: string | undefined): number | null | 'errore' {
 }
 
 /**
- * La regola del mese sta qui, ed è l'unica porta della scrittura: entrano
- * i post **pubblicati nel mese in corso** (ora di Roma) e, fino al 7 del mese
- * dopo, quelli del mese appena finito — chi non ha caricato il 31 non resta
- * fuori. Dopo il 7 il mese è chiuso e non si aggiorna più.
+ * La regola del mese sta qui, ed è l'unica porta della scrittura (§572): il CSV
+ * va sul mese **aperto nella pagina**, ed entrano solo i post pubblicati in quel
+ * mese (ora di Roma). Il mese dev'essere aperto: quello in corso o, fino al 15
+ * del mese dopo, quello appena finito. Poi è chiuso e non si aggiorna più.
+ * I post di altri mesi nel file si contano e si ignorano.
  */
-export function leggiCsvSfida(testo: string, ora = new Date()): LetturaCsv {
+export function leggiCsvSfida(testo: string, mese: string, ora = new Date()): LetturaCsv {
+  if (!isMeseSfida(mese)) return { ok: false, errore: 'Mese non valido.' }
+  if (mese > meseCorrente(ora)) return { ok: false, errore: 'Quel mese non è ancora cominciato.' }
+  if (!mesiAperti(ora).includes(mese)) {
+    return { ok: false, errore: `Il mese è chiuso: si caricava fino al ${chiusuraCaricamenti(mese).split('-').reverse().join('/')}.` }
+  }
   if (testo.length > MAX_CARATTERI) return { ok: false, errore: 'Il file è troppo grande: non è il CSV dell\'estensione.' }
   const righe = parseCsv(testo)
   if (righe.length === 0) return { ok: false, errore: 'Il file è vuoto.' }
@@ -131,7 +140,6 @@ export function leggiCsvSfida(testo: string, ora = new Date()): LetturaCsv {
     const i = intest.indexOf(nome)
     return i < 0 ? undefined : r[i]
   }
-  const aperti = mesiAperti(ora)
   const perUrn = new Map<string, RigaPost>()
   const scartate: string[] = []
   let fuoriMese = 0
@@ -150,7 +158,7 @@ export function leggiCsvSfida(testo: string, ora = new Date()): LetturaCsv {
     }
     if (reazioni === null || commenti === null) { scartate.push(`riga ${n}: mancano reazioni o commenti`); return }
     const suo = meseRoma(ms)
-    if (!aperti.includes(suo)) { fuoriMese++; return }
+    if (suo !== mese) { fuoriMese++; return }
     const url = (col(r, 'url') ?? '').trim()
     perUrn.set(urn, {
       post_urn: urn,

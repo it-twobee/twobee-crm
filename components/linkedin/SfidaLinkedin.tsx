@@ -64,6 +64,9 @@ export function SfidaLinkedin({ data, me, base }: { data: SfidaData; me: string;
   const giorni = giorniAllaChiusura(data.mese, data.oggi)
   const proroga = prorogaFino(data.mese, data.oggi)
   const chiuso = giorni === null && !proroga
+  // §572 — il CSV va sul mese aperto qui, finché il mese accetta caricamenti
+  const delMese = nomeMese(data.mese)
+  const chiude = giorno(`${chiusuraCaricamenti(data.mese)}T12:00:00Z`)
   const io = righe.findIndex(r => r.profile_id === me)
   const max = righe.length ? Math.max(1, righe[0][metrica]) : 1
   const postDelMese = posts[0]
@@ -78,15 +81,20 @@ export function SfidaLinkedin({ data, me, base }: { data: SfidaData; me: string;
     if (file.size > MAX_CARATTERI) { toast.error('Il file è troppo grande: non è il CSV dell\'estensione.'); return }
     setCaricando(true)
     try {
-      const esito = await caricaCsvLinkedin(await file.text())
+      const esito = await caricaCsvLinkedin(await file.text(), data.mese)
       if (!esito.ok) { toast.error(esito.error); return }
+      if (esito.aggiornati === 0 && esito.altrui === 0 && esito.fuoriMese > 0) {
+        toast.error(`Nel file non ci sono post di ${delMese}`, {
+          description: `${esito.fuoriMese} post di altri mesi ignorati. Per caricarli spostati sul loro mese; per ${delMese} scegli le sue date nell'estensione.`,
+        })
+        return
+      }
       const note = [
-        esito.fuoriMese ? `${esito.fuoriMese} di mesi chiusi ignorati` : '',
+        esito.fuoriMese ? `${esito.fuoriMese} di altri mesi ignorati` : '',
         esito.altrui ? `${esito.altrui} già caricati da un collega` : '',
         esito.scartate.length ? `${esito.scartate.length} righe scartate` : '',
       ].filter(Boolean).join(' · ')
-      const di = esito.mesi.length ? esito.mesi.map(nomeMese).join(' e ') : data.etichettaCorrente
-      toast.success(`${esito.aggiornati} post di ${di} aggiornati`, {
+      toast.success(`${esito.aggiornati} post di ${delMese} aggiornati`, {
         description: [note, ...esito.scartate.slice(0, 3)].filter(Boolean).join('\n') || undefined,
       })
       router.refresh()
@@ -103,13 +111,13 @@ export function SfidaLinkedin({ data, me, base }: { data: SfidaData; me: string;
     : chiuso ? `Ha vinto ${primo.autore}` : `${primo.autore} è in testa`
   const d0 = primo ? distacco(righe, 0, metrica) : null
   const sottotitolo = !primo
-    ? (chiuso ? 'Il mese si è chiuso senza caricamenti.' : 'Raccogli i tuoi post con l\'estensione e carica il CSV: il primo posto è libero.')
+    ? (chiuso ? 'Il mese si è chiuso senza caricamenti.' : proroga ? `Il mese è finito senza caricamenti: si carica ancora fino al ${chiude}.` : 'Raccogli i tuoi post con l\'estensione e carica il CSV: il primo posto è libero.')
     : d0?.tipo === 'vantaggio'
       ? `${num(primo[metrica])} ${unita}, ${num(d0.di)} più di ${nome(d0.su)}.`
       : `${num(primo[metrica])} ${unita}, e nessuno dietro: il podio aspetta gli altri.`
 
   let posizione: React.ReactNode
-  if (io < 0) posizione = chiuso ? 'Questo mese non eri in gara.' : 'Non sei ancora in gara: carica il CSV e prendi posto.'
+  if (io < 0) posizione = chiuso ? 'Questo mese non eri in gara.' : proroga ? `Non hai caricato ${delMese}: hai tempo fino al ${chiude}, con le sue date nell'estensione.` : 'Non sei ancora in gara: carica il CSV e prendi posto.'
   else {
     const d = distacco(righe, io, metrica)
     posizione = d.tipo === 'insegue'
@@ -140,10 +148,16 @@ export function SfidaLinkedin({ data, me, base }: { data: SfidaData; me: string;
             className="flex min-h-10 items-center gap-1.5 rounded-xl border border-border-interactive px-4 text-sm font-medium text-text-primary hover:bg-surface-hover">
             <Download className="h-4 w-4" aria-hidden="true" /> Estensione
           </a>
-          <label className={`flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-on-gold press btn-gold ${caricando ? 'pointer-events-none opacity-40' : ''}`}>
-            <Upload className="h-4 w-4" aria-hidden="true" /> {caricando ? 'Carico…' : 'Carica il CSV'}
-            <input type="file" accept=".csv,text/csv" className="sr-only" onChange={carica} disabled={caricando} />
-          </label>
+          {chiuso ? (
+            <span className="flex min-h-10 items-center gap-1.5 rounded-xl border border-border px-4 text-sm font-medium text-text-tertiary">
+              <Upload className="h-4 w-4" aria-hidden="true" /> Caricamenti chiusi il {chiude}
+            </span>
+          ) : (
+            <label className={`flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-on-gold press btn-gold ${caricando ? 'pointer-events-none opacity-40' : ''}`}>
+              <Upload className="h-4 w-4" aria-hidden="true" /> {caricando ? 'Carico…' : `Carica il CSV di ${delMese}`}
+              <input type="file" accept=".csv,text/csv" className="sr-only" onChange={carica} disabled={caricando} />
+            </label>
+          )}
         </div>
       </div>
 
@@ -165,8 +179,7 @@ export function SfidaLinkedin({ data, me, base }: { data: SfidaData; me: string;
           <div className="rounded-xl bg-surface-hover px-4 py-3">
             <dt className="flex items-center gap-1.5 text-2xs text-text-tertiary"><Hourglass className="h-3.5 w-3.5" aria-hidden="true" /> Chiusura</dt>
             <dd className="mt-1 font-heading text-xl font-bold text-text-primary">
-              {proroga ? `Carichi fino al ${giorno(`${proroga}T12:00:00Z`)}`
-                : chiuso ? `Chiusa il ${giorno(`${chiusuraCaricamenti(data.mese)}T12:00:00Z`)}` : giorni === 0 ? 'Ultimo giorno' : `${giorni} ${giorni === 1 ? 'giorno' : 'giorni'}`}
+              {proroga ? `Carichi fino al ${chiude}` : chiuso ? `Chiusa il ${chiude}` : giorni === 0 ? 'Ultimo giorno' : `${giorni} ${giorni === 1 ? 'giorno' : 'giorni'}`}
             </dd>
           </div>
           <div className="rounded-xl bg-surface-hover px-4 py-3">
@@ -327,14 +340,15 @@ export function SfidaLinkedin({ data, me, base }: { data: SfidaData; me: string;
       <details className="rounded-2xl border border-border bg-surface px-5 py-3 text-sm text-text-secondary">
         <summary className="cursor-pointer font-medium text-text-primary">Regole e come si partecipa</summary>
         <p className="mt-3">
-          Contano i post pubblicati nel mese, ora di Roma. Ogni caricamento aggiorna i numeri fino al {giorno(`${chiusuraCaricamenti(data.mese)}T12:00:00Z`)}:
-          nei primi {GIORNI_PROROGA} giorni del mese dopo si caricano ancora i post del mese finito, poi la classifica si chiude con i numeri dell&apos;ultima volta.
+          Contano i post pubblicati nel mese, ora di Roma. Il CSV va sul mese che hai aperto qui, e i post di altri mesi nel file vengono ignorati.
+          Ogni caricamento aggiorna i numeri fino al {chiude}: nei primi {GIORNI_PROROGA} giorni del mese dopo il mese finito si carica ancora (spostati su quel mese con le frecce),
+          poi la classifica si chiude con i numeri dell&apos;ultima volta. Chi carica dopo la fine del mese si porta dietro i like arrivati nel frattempo.
         </p>
         <ol className="mt-3 list-decimal space-y-1.5 pl-5">
           <li>Scarica l&apos;estensione e decomprimi lo zip: ottieni la cartella <code>twobee-sfida-linkedin</code>.</li>
           <li>In Chrome apri <code>chrome://extensions</code>, attiva «Modalità sviluppatore» in alto a destra, premi «Carica estensione non pacchettizzata» e scegli quella cartella. Si fa una volta sola; vale anche per Edge e Brave.</li>
-          <li>Con LinkedIn aperto e il tuo account collegato, clicca l&apos;icona dell&apos;estensione: nella finestrella le date sono già quelle del mese, premi «Raccogli i post». Apre la tua attività, scorre i post e scarica il CSV.</li>
-          <li>Torna qui e premi «Carica il CSV». Ricaricalo quando vuoi: i numeri si aggiornano, non si duplicano.</li>
+          <li>Con LinkedIn aperto e il tuo account collegato, clicca l&apos;icona dell&apos;estensione: nella finestrella le date sono già quelle del mese in corso (per un mese finito cambia «Dal» e «Al»), premi «Raccogli i post». Apre la tua attività, scorre i post e scarica il CSV.</li>
+          <li>Torna qui, spostati sul mese dei post e premi «Carica il CSV». Ricaricalo quando vuoi: i numeri si aggiornano, non si duplicano.</li>
         </ol>
         <p className="mt-3 text-2xs text-text-tertiary">Avevi già l&apos;estensione? Scaricala di nuovo, sostituisci la cartella e premi l&apos;icona di ricarica sulla sua scheda in <code>chrome://extensions</code>: la versione giusta ha la finestrella con le date.</p>
         <p className="mt-2 text-2xs text-text-tertiary">I post sono attribuiti a chi è collegato all&apos;OS quando carica il file. Le impression le vede solo l&apos;autore del post: per questo ognuno carica i propri.</p>

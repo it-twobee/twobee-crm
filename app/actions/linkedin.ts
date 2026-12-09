@@ -7,7 +7,7 @@ import { leggiCsvSfida } from '@/lib/linkedin'
 
 export type EsitoCaricamento =
   | { ok: false; error: string }
-  | { ok: true; aggiornati: number; fuoriMese: number; altrui: number; scartate: string[]; mesi: string[] }
+  | { ok: true; aggiornati: number; fuoriMese: number; altrui: number; scartate: string[] }
 
 /** La sfida è dello staff: il portale cliente non carica e non legge. */
 async function requireMembroSfida() {
@@ -21,15 +21,15 @@ async function requireMembroSfida() {
  * §477 — Il CSV dell'estensione entra a nome di chi è loggato: `profile_id`
  * non arriva dal file. Service role perché dal browser non si scrive (nessuna
  * policy di scrittura); il ruolo l'ha già chiesto `requireMembroSfida`.
+ * `mese` è quello aperto nella pagina (§572): il file scrive solo su quello.
  */
-export async function caricaCsvLinkedin(testo: string): Promise<EsitoCaricamento> {
+export async function caricaCsvLinkedin(testo: string, mese: string): Promise<EsitoCaricamento> {
   const me = await requireMembroSfida()
   if (typeof testo !== 'string') return { ok: false, error: 'File non valido' }
-  const ora = new Date()
-  const letto = leggiCsvSfida(testo, ora)
+  const letto = leggiCsvSfida(testo, mese, new Date())
   if (!letto.ok) return { ok: false, error: letto.errore }
   const base = { fuoriMese: letto.fuoriMese, scartate: letto.scartate }
-  if (letto.righe.length === 0) return { ok: true, aggiornati: 0, altrui: 0, mesi: [], ...base }
+  if (letto.righe.length === 0) return { ok: true, aggiornati: 0, altrui: 0, ...base }
 
   const db = createAdminClient()
   const { data: esistenti, error } = await db.from('linkedin_posts')
@@ -50,6 +50,5 @@ export async function caricaCsvLinkedin(testo: string): Promise<EsitoCaricamento
   }
   revalidatePath('/linkedin')
   revalidatePath('/workspace/linkedin')
-  const mesi = Array.from(new Set(daScrivere.map(r => r.mese))).sort().reverse()
-  return { ok: true, aggiornati: daScrivere.length, altrui: altrui.size, mesi, ...base }
+  return { ok: true, aggiornati: daScrivere.length, altrui: altrui.size, ...base }
 }
