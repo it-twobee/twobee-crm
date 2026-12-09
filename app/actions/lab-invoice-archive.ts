@@ -10,7 +10,8 @@ import { invoiceKey } from '@/lib/fattura-xml'
 import { ownVat } from '@/app/actions/invoices'
 import { getObject } from '@/lib/storage/s3'
 
-export async function acquireArchivedInvoice(archiveId: string, input: ArchiveInvoiceDraft) {
+/** `attachOnly`: l'acquisizione autonoma (§573) non crea la fattura di un fornitore italiano dal PDF — vale l'XML dello SdI — ma collega il PDF a quella già nel registro. */
+export async function acquireArchivedInvoice(archiveId: string, input: ArchiveInvoiceDraft, options?: { attachOnly?: boolean }) {
   try {
     await requireLabAdmin()
     const actor = await requireEconomicsAdmin()
@@ -57,6 +58,7 @@ export async function acquireArchivedInvoice(archiveId: string, input: ArchiveIn
         .eq('id', existing.id).is('pdf_path', null).select('id').maybeSingle()
       if (error || !data) throw Error('Il collegamento è cambiato. Ricarica l’archivio prima di riprovare.')
     }
+    if (!id && options?.attachOnly) throw Error('Fattura di un fornitore italiano non ancora nel registro: vale l’XML dello SdI. Caricalo da Fatturazione e ripeti: il PDF si collegherà da solo.')
     if (!id) {
       // L’ID del PDF rende atomica l’identità della nuova fattura anche fra richieste concorrenti.
       const { data, error } = await admin.from('invoices').insert({

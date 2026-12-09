@@ -153,6 +153,19 @@ export function suggestArchivedInvoice(raw: string) {
       net: decimal(sums?.[1]), vat: decimal(sums?.[2]), total: decimal(sums?.[3]),
       reference: value(/\b(PEU\d+)\b/),
     })
+  } else if (/Google Cloud Italy S\.r\.l\./i.test(text)) {
+    // due layout della stessa fattura: l'originale via Tungsten (date numeriche) e il «riepilogo» di Google (mesi abbreviati)
+    const number = value(/\bNumero fattura:?\s*(GCITD\d+)/i) || value(/\b(GCITD\d+)\b/)
+    const date = localDate(value(/\bData fattura\s+(\d{2}\/\d{2}\/\d{4})/i))
+      || localDate(value(/\bGCITD\d+\s*\.{4,}\s*GCITD\d+\s*\.{4,}\s*(\d{1,2} [a-z]{3,9} \d{4})/i))
+    const tungsten = text.match(new RegExp(`Valore imponibile\\s+(${euroAmount.source})\\s+Imposta\\s+(${euroAmount.source})\\s+Importo totale\\s+(${euroAmount.source})`, 'i'))
+    const summary = text.match(new RegExp(`Totale in EUR\\s+(${euroAmount.source})\\s*€\\s+(${euroAmount.source})\\s*€\\s+(${euroAmount.source})\\s*€`, 'i'))
+    const sums = tungsten ?? summary
+    const vatId = value(/Partita IVA fornitore\s+(IT\d{11})/i) || (value(/Italy\s+Partita IVA:\s*(\d{11})\b/i) ? `IT${value(/Italy\s+Partita IVA:\s*(\d{11})\b/i)}` : '')
+    Object.assign(draft, {
+      supplier: 'Google Cloud Italy S.r.l.', vatId, number, date,
+      currency: sums ? 'EUR' : '', net: decimal(sums?.[1]), vat: decimal(sums?.[2]), total: decimal(sums?.[3]),
+    })
   } else if (/Regus Business Centres Italia/i.test(text)) {
     const total = decimal(value(new RegExp(`Totale \\(IVA incl\\.\\)\\s*€\\s*(${euroAmount.source})`, 'i')))
     const net = decimal(value(new RegExp(`Totale \\(IVA escl\\.\\)\\s*€\\s*(${euroAmount.source})`, 'i')))
