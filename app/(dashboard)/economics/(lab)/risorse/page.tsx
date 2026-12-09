@@ -13,7 +13,7 @@ import { loadLabResources } from '@/lib/lab-resources-load'
 import { resourceCost, resourceGroup, salaryEvidence, resourceF24, type ResourceRow, type ResourceTx } from '@/lib/lab-resources'
 import { knownAmount } from '@/lib/lab-deals'
 import { labMonth, romeToday } from '@/lib/lab-bank'
-import { monthLabel, shiftMonth } from '@/lib/pl'
+import { monthLabel } from '@/lib/pl'
 import { nextMonth20 } from '@/lib/cash-calendar'
 import { CONTRACTS } from '@/lib/payroll'
 import LabChecksPanel from '@/components/lab/LabChecksPanel'
@@ -31,7 +31,7 @@ const download = (id: unknown, kind: string) => `/api/economics/risorse/document
 export default async function LabResourcesPage({ searchParams }: { searchParams: { m?: string; tipo?: string; q?: string; vista?: string; persona?: string; f24?: string; ordina?: string; ordine?: string; stato?: string; anno?: string; mesi?: string; area?: string } }) {
   await requireLabAdmin()
   const today = romeToday()
-  const month = labMonth(searchParams.m, shiftMonth(`${today.slice(0, 7)}-01`, -1))
+  const month = labMonth(searchParams.m, today)
   const due = nextMonth20(month)
   const group = ['dipendenti', 'professionisti'].includes(searchParams.tipo ?? '') ? searchParams.tipo! : ''
   const query = (searchParams.q ?? '').trim().slice(0, 200)

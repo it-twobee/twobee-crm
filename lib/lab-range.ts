@@ -33,7 +33,7 @@ export function monthsBetween(from: string, to: string): string[] {
 export function parseOverviewRange(p: { p?: string; a?: string; m?: string; dal?: string; al?: string }, today: string): OverviewRange {
   const thisYear = Number(today.slice(0, 4))
   const month = labContextMonth(p.m)
-  let mode: RangeMode = RANGE_MODES.some(r => r.key === p.p) ? p.p as RangeMode : month ? 'mese' : 'anno'
+  let mode: RangeMode = RANGE_MODES.some(r => r.key === p.p) ? p.p as RangeMode : 'mese'
   let year = yearOf(p.a, month ? Number(month.slice(0, 4)) : thisYear)
   let from = `${year}-01-01`, to = `${year}-12-31`, issue: string | null = null
   if (/^t[1-4]$/.test(mode)) { const q = Number(mode[1]); from = `${year}-${String((q - 1) * 3 + 1).padStart(2, '0')}-01`; to = monthEnd(`${year}-${String(q * 3).padStart(2, '0')}-01`) }

@@ -5,7 +5,6 @@ import LabChecksExport from '@/components/lab/LabChecksExport'
 import { LabReturnFields, LabRecordScope } from '@/components/lab/LabJourney'
 import { requireLabAdmin } from '@/lib/lab-guard'
 import { romeToday, labMonth } from '@/lib/lab-bank'
-import { shiftMonth } from '@/lib/pl'
 import { LabPairTransfersButton } from '@/components/lab/LabPairTransfersButton'
 import { loadLabChecks } from '@/lib/lab-checks-load'
 import { CHECK_AREAS, CHECK_PRIORITIES, filterLabChecks, labCheckAnchor } from '@/lib/lab-checks'
@@ -13,7 +12,7 @@ import { eur2 } from '@/lib/money'
 export const dynamic = 'force-dynamic'
 export default async function LabChecksPage({ searchParams }: { searchParams: { m?: string; area?: string; priorita?: string; q?: string } }) {
   await requireLabAdmin()
-  const today = romeToday(), month = labMonth(searchParams.m, shiftMonth(`${today.slice(0, 7)}-01`, -1))
+  const today = romeToday(), month = labMonth(searchParams.m, today)
   const area = Object.hasOwn(CHECK_AREAS, searchParams.area ?? '') ? searchParams.area! : ''
   const priority = Object.hasOwn(CHECK_PRIORITIES, searchParams.priorita ?? '') ? searchParams.priorita! : ''
   const query = (searchParams.q ?? '').trim().slice(0, 200)

@@ -18,7 +18,7 @@ const sum = (xs: (number | null)[]) => xs.some(x => x == null) ? null : Math.rou
 
 export default async function LabCompensiPage({ searchParams }: { searchParams: { m?: string } }) {
   const userId = await requireLabAdmin()
-  const today = romeToday(), month = labMonth(searchParams.m, shiftMonth(`${today.slice(0, 7)}-01`, -1))
+  const today = romeToday(), month = labMonth(searchParams.m, today)
   const loaded = await loadLabEconomics(month, today)
   if (!loaded.ok) return <div className="mx-auto max-w-5xl min-w-0 space-y-4 p-5"><Link className="text-gold-text underline" href="/economics">Economics</Link><h1 className="text-xl font-semibold text-text-primary">Compensi</h1><p role="alert" className="text-warning">{loaded.message}</p></div>
   const { accrual: a, input: i } = loaded

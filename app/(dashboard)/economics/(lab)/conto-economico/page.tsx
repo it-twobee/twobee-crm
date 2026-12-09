@@ -13,7 +13,7 @@ import { economicsReport, economicMoney as money } from '@/lib/lab-economics-rep
 import { signEconomicsReport } from '@/lib/lab-economics-token'
 import { labMonth, romeToday } from '@/lib/lab-bank'
 import { competenzaDelMese } from '@/lib/lab-competenza'
-import { monthLabel, shiftMonth } from '@/lib/pl'
+import { monthLabel } from '@/lib/pl'
 import { bankReference } from '@/lib/lab-bank'
 import type { ResourceRow } from '@/lib/lab-resources'
 
@@ -21,7 +21,7 @@ export const dynamic = 'force-dynamic'
 
 export default async function LabEconomicsPage({ searchParams }: { searchParams: { m?: string; vista?: string; tutti?: string; riga?: string; tipoRiga?: string; documenti?: string } }) {
   const userId = await requireLabAdmin()
-  const today = romeToday(), month = labMonth(searchParams.m, shiftMonth(`${today.slice(0, 7)}-01`, -1))
+  const today = romeToday(), month = labMonth(searchParams.m, today)
   const deep = false, view = 'effettivo' as const, all = false
   const href = (m = month, v = view, complete = all) => `/economics/conto-economico?${new URLSearchParams({ m, vista: v, tutti: complete ? '1' : '0' })}`
   const loaded = await loadLabEconomics(month, today)

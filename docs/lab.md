@@ -317,3 +317,5 @@ Le quattro pagine sotto `/economics` (`prospetto`, `costi`, `personale`, `fiscal
 - **Non sono fatture** (`notAnInvoice`): proforma, preventivi, canone/bollettino, solleciti. Il 442 Gialeda era una proforma, il TCA un preventivo, l'ATTPRO il canone RAI.
 - **Fornitore italiano** (`isItalianSupplier`): il documento vero è l'XML dello SdI, il PDF una copia. Il PDF si **collega** alla fattura già nel registro (`attachOnly`), non ne crea una. Se l'XML non è ancora arrivato dice di caricarlo.
 - Slack è intestato a «Marco Lucci» con altra partita IVA (IT10952881216): finisce sempre «da controllare», perché dedurlo è una decisione fiscale, non di lettura.
+
+**Mese predefinito (9 dicembre 2026).** Panoramica `/economics`, conto economico, compensi, risorse e verifiche si aprono sul **mese in corso**, non più sull'anno o sul mese precedente. `?m=` sceglie un altro mese. Compensi: il mese scelto resta quello fatturato, quindi sul mese in corso l'erogazione è il 20 del successivo.
