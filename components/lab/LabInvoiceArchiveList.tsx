@@ -4,7 +4,9 @@ import { useState } from 'react'
 import Link from '@/components/lab/LabLink'
 import { acquireArchivedInvoice, selectArchivedInvoices } from '@/app/actions/lab-invoice-archive'
 import { parseArchiveInvoice, type ArchiveInvoiceDraft } from '@/lib/archived-invoice'
-import { readArchivedInvoiceDraft } from '@/lib/read-archived-invoice-pdf'
+import { readArchivedInvoiceText } from '@/lib/read-archived-invoice-pdf'
+import { suggestArchivedInvoice } from '@/lib/archived-invoice'
+import { notAnInvoice } from '@/lib/archive-auto'
 import { ARCHIVE_PAGE_SIZES, ARCHIVE_STATES, type ArchiveState } from '@/lib/archive-page-sizes'
 
 type ArchiveRow = { id: string; filename: string; uploadedAt: string | null; invoiceId: string | null }
@@ -61,8 +63,11 @@ export default function LabInvoiceArchiveList({ rows, query, page, more, size, s
         const row = list[i]
         setProgress(`Lettura PDF ${i + 1} di ${list.length}`)
         try {
-          const result = await readArchivedInvoiceDraft(row.id)
-          if (result.blocked) checked.push({ id: row.id, filename: row.filename, message: result.blocked })
+          const source = await readArchivedInvoiceText(row.id)
+          const skip = notAnInvoice(source.text)
+          const result = suggestArchivedInvoice(source.text)
+          if (skip) checked.push({ id: row.id, filename: row.filename, message: skip })
+          else if (result.blocked) checked.push({ id: row.id, filename: row.filename, message: result.blocked })
           else {
             parseArchiveInvoice(result.draft)
             checked.push({ id: row.id, filename: row.filename, draft: result.draft })
