@@ -17,6 +17,7 @@ is('un camt anche senza estensione giusta', tipoFile('vivid.txt', '<?xml?><Docum
 is('i firmati e gli zip dall\'estensione', [tipoFile('IT01_1.xml.p7m', ''), tipoFile('fatture.zip', '')], ['fattura_p7m', 'zip'])
 is('un PDF anche rinominato', tipoFile('estratto', '%PDF-1.7'), 'pdf')
 is('un CSV', tipoFile('movimenti.csv', 'Data contabile;Importo'), 'banca_testo')
+is('metadati SdI (_MT_001.xml): riconosciuti e ignorati', tipoFile('IT1_ZK4TL_MT_001.xml', '<?xml version="1.0"?><ns3:FileMetadati xmlns:ns3="x">'), 'metadati_sdi')
 is('un XML qualunque: non riconosciuto', tipoFile('altro.xml', '<ciao/>'), 'sconosciuto')
 
 console.log('\n— L\'estratto conto Excel —')

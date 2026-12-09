@@ -22,6 +22,7 @@ export type TipoFile =
   | 'pdf'            // un PDF: si apre e si guarda se è un cedolino o un F24
   | 'cedolino'       // cedolino Ranocchi letto dal PDF (§450)
   | 'f24'            // modello F24 letto dal PDF (§450)
+  | 'metadati_sdi'   // il file _MT_001.xml che lo SdI affianca alla fattura: non porta dati nostri
   | 'sconosciuto'
 
 export function tipoFile(nome: string, inizio: string): TipoFile {
@@ -31,6 +32,7 @@ export function tipoFile(nome: string, inizio: string): TipoFile {
   if (n.endsWith('.pdf') || inizio.startsWith('%PDF')) return 'pdf'
   if (n.endsWith('.xlsx')) return 'banca_excel'
   if (/<(?:\w+:)?FatturaElettronica[\s>]/.test(inizio)) return 'fattura'
+  if (/<(?:\w+:)?FileMetadati[\s>]/.test(inizio)) return 'metadati_sdi'
   if (/<Document[^>]*camt\.053/i.test(inizio) || /<Ntry>/.test(inizio)) return 'banca_camt'
   if (/\.(csv|tsv|txt)$/.test(n)) return 'banca_testo'
   if (n.endsWith('.xml')) return 'sconosciuto'
@@ -47,6 +49,7 @@ export const ETICHETTA_TIPO: Record<TipoFile, string> = {
   pdf: 'PDF',
   cedolino: 'Cedolino',
   f24: 'Modello F24',
+  metadati_sdi: 'Metadati SdI',
   sconosciuto: 'Non riconosciuto',
 }
 

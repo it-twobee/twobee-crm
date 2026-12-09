@@ -41,7 +41,7 @@ import { leggiCedolino, leggiF24, stessaPersona, type CedolinoLetto, type F24Let
 import { pagineDelPdf } from '@/lib/pdf-pagine'
 import { leggiExcel } from '@/components/shared/leggiExcel'
 
-type Stato = 'pronto' | 'da_confermare' | 'solo_archivio' | 'gia' | 'caricato' | 'errore'
+type Stato = 'pronto' | 'da_confermare' | 'solo_archivio' | 'ignorato' | 'gia' | 'caricato' | 'errore'
 
 type Voce = {
   id: string
@@ -115,6 +115,7 @@ export function CaricaClient({ conti, persone, fonti }: { conti: Conto[]; person
         }
         return out.length ? out : [voce({ stato: 'errore', nota: 'Archivio vuoto' })]
       }
+      if (tipo === 'metadati_sdi') return [voce({ stato: 'ignorato', nota: 'accompagna la fattura, non serve caricarlo' })]
       if (tipo === 'fattura') return [voce({ testo: await f.text(), nota: 'si importa con le altre fatture' })]
       if (tipo === 'fattura_p7m') {
         const xml = xmlDaP7m(new Uint8Array(await f.arrayBuffer()))
