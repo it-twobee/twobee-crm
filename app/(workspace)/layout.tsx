@@ -11,7 +11,7 @@ import { HeaderActions } from '@/components/shared/HeaderActions'
 import Link from 'next/link'
 import { GlobalSearch } from '@/components/shared/GlobalSearch'
 import { workspaceSearch } from '@/app/actions/global-search'
-import { isAdminRole, isWorkspaceRole, canPreviewClientPortal, sezioneUnica } from '@/lib/permissions'
+import { isAdminRole, isWorkspaceRole, canPreviewClientPortal, sezioneUnica, PORTAL_STAFF_ROLES } from '@/lib/permissions'
 import { Suspense } from 'react'
 import { NavMemory } from '@/components/shared/BackLink'
 import { PresenceBeat } from '@/components/shared/PresenceBeat'
@@ -119,6 +119,12 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   visibleSections = visibleSections.filter((s: { key: string }) => s.key !== 'commerciale')
   if (venditeAccesso) visibleSections.push({
     id: 'commerciale', key: 'commerciale', label: 'Commerciale', route: '/workspace/commerciale',
+    icon: 'TrendingUp', sort_order: 25, group_key: 'clienti', group_order: 2,
+  })
+  /* §582 — chi non lavora la pipeline vede Growth: i numeri dei lead senza la fase. Lo staff interno,
+     non freelance e partner; chi ha già «Commerciale» ha tutto e non ne ha bisogno. */
+  else if ((PORTAL_STAFF_ROLES as readonly string[]).includes(profile.app_role ?? '')) visibleSections.push({
+    id: 'growth', key: 'growth', label: 'Growth', route: '/workspace/growth',
     icon: 'TrendingUp', sort_order: 25, group_key: 'clienti', group_order: 2,
   })
 

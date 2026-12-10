@@ -1261,3 +1261,12 @@ Otto cose emerse guardando Monica De Matteo usare il tool per la prima volta.
 - **Scorrimento della bacheca.** Barra sticky con frecce e cursore: il touchpad di un portatile Windows non sempre scorre di lato.
 - **Registrare dopo.** In «Contatta» due tasti, «Registra chiamata» e «Registra nota», aprono lo stesso modulo del diario (`ModuloVoce`, calendario compreso). Il modulo rapido ha anche «altro giorno» (data nel passato).
 - **Proposte PDF** (migration `sales_proposals`, deny-all): `ProposteLead`, `app/actions/sales-proposte.ts`, `/api/vendite/proposte/[id]`. Solo PDF (si controllano i primi byte), 15 MB, accesso come il lead (`requireDealAccess`). Se il lead viene eliminato le righe vanno via per cascata, il file su MinIO resta orfano.
+
+## Growth nel workspace — §582
+
+Chi non lavora la pipeline (staff interno: `PORTAL_STAFF_ROLES`, non freelance né partner; chi ha già «Commerciale» non ne ha bisogno) vede in `/workspace/growth` **quanti lead arrivano, da quale campagna, che aziende sono e il fatturato dichiarato** — non dove sta la trattativa. Il portale admin non cambia.
+
+- **Quattro sezioni**, dal **ruolo** della fase (§424): nuovi · in contatto · clienti acquisiti · clienti persi. Il «pending» (ruolo sospeso) sta in *In contatto*: è un lead vivo, contarlo perso direbbe di aver perso chi non lo è (§176).
+- **Il taglio sta sul server** (`lib/growth-load.ts`): al browser arrivano azienda, giorno di arrivo, campagna, piattaforma, fascia di fatturato dichiarato e — solo per i persi — il motivo. Fase vera, contatti, note, valori e proprietari non vengono nemmeno chiesti al database (service role, perimetro e ruolo controllati dalla pagina).
+- **Filtri** (`lib/growth.ts`, gate `growth.check.ts`): ricerca (senza accenti), periodo definito (oggi, 7/30/90 giorni, mese, mese scorso, anno, da sempre) o personalizzato, campagne, sezione; ordinamento per arrivo, azienda, campagna, fatturato (il non dichiarato sta sempre in fondo); lettura «tutti insieme» o «divisi per campagna». Le quattro carte non si azzerano scegliendone una. Un lead senza data sta fuori da ogni periodo e dentro «da sempre».
+- **Feedback delle obiezioni**: «Perché si perdono» somma i motivi con cui i lead sono stati chiusi persi.
