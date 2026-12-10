@@ -17,7 +17,7 @@ import { PASSI, inFlusso, statoFlusso, type Passo } from '@/lib/sales-flusso'
 import { ETICHETTA_ESITO, ESITI, giornoEOraRoma, istanteRoma, type Direzione } from '@/lib/sales-timeline'
 import { ruoloDi } from '@/lib/sales-stages'
 import { useFasi } from './FasiContext'
-import { useTimeline } from './CrmTimeline'
+import { ModuloVoce, useTimeline } from './CrmTimeline'
 import type { RigaCrm } from './CrmTable'
 
 const CANALI = { chiamata: ['Chiamata', Phone], email: ['Email', Mail], whatsapp: ['WhatsApp', MessageCircle] } as const
@@ -37,8 +37,9 @@ export function RegistraRapido({ riga }: { riga: RigaCrm }) {
   const { TUTTE } = useFasi()
   const { voci, registra, lavoro } = useTimeline()
   const [aperto, setAperto] = useState<Passo | null>(null)
+  const [dopo, setDopo] = useState<'chiamata' | 'nota' | null>(null)
   const [nota, setNota] = useState('')
-  const [giorno, setGiorno] = useState<'oggi' | 'ieri'>('oggi')
+  const [giorno, setGiorno] = useState<string>('oggi')
   const [ora, setOra] = useState('')
   const [testi, setTesti] = useState<{ modelli: Modelli; mioNome: string } | null>(null)
   const attivo = inFlusso(ruoloDi(TUTTE, riga.stage as string), riga.created_at as string | null)
@@ -70,7 +71,7 @@ export function RegistraRapido({ riga }: { riga: RigaCrm }) {
   const segna = async (outcome: string | null, direction: Direzione | null) => {
     if (!aperto) return
     const adesso = giornoEOraRoma(Date.now())
-    const g = giorno === 'oggi' ? adesso.giorno : giornoEOraRoma(Date.now() - 86_400_000).giorno
+    const g = giorno === 'oggi' ? adesso.giorno : giorno === 'ieri' ? giornoEOraRoma(Date.now() - 86_400_000).giorno : giorno
     const istante = istanteRoma(g, ora || adesso.ora)
     if (!istante) { toast.error('Ora non valida'); return }
     if (Date.parse(istante) > Date.now() + 5 * 60_000) { toast.error('È nel futuro: per un contatto da fare c’è il follow-up'); return }
@@ -105,6 +106,15 @@ export function RegistraRapido({ riga }: { riga: RigaCrm }) {
       )}
       {bottone('chiamata', true)}
       <div className="grid grid-cols-2 gap-2">{bottone('email', false)}{bottone('whatsapp', false)}</div>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={() => { setAperto(null); setDopo(dopo === 'chiamata' ? null : 'chiamata') }} aria-expanded={dopo === 'chiamata'} className={secondario}>Registra chiamata</button>
+        <button type="button" onClick={() => { setAperto(null); setDopo(dopo === 'nota' ? null : 'nota') }} aria-expanded={dopo === 'nota'} className={secondario}>Registra nota</button>
+      </div>
+      <p className="text-xs text-text-tertiary">Per quello che hai già fatto: scegli il giorno (anche passato) e scrivi com’è andata.</p>
+      {dopo && (
+        <ModuloVoce key={dopo} titolo={dopo === 'nota' ? 'Aggiungi una nota' : 'Registra una chiamata già fatta'}
+          iniziale={{ type: dopo }} onSalva={registra} onChiudi={() => setDopo(null)} />
+      )}
       {mancano.length > 0 && <p className="text-xs text-text-tertiary">Manca {mancano.join(' e ')}: aggiungilo in «Tutti i dati del lead».</p>}
 
       {aperto && (
@@ -117,6 +127,12 @@ export function RegistraRapido({ riga }: { riga: RigaCrm }) {
           <div className="flex flex-wrap items-center gap-1.5">
             <button type="button" className={chipQ(giorno === 'oggi')} onClick={() => setGiorno('oggi')}>Oggi</button>
             <button type="button" className={chipQ(giorno === 'ieri')} onClick={() => setGiorno('ieri')}>Ieri</button>
+            <label className="inline-flex items-center gap-1.5 text-sm text-text-tertiary">
+              <span className="sr-only">Altro giorno</span>
+              <input type="date" max={giornoEOraRoma(Date.now()).giorno} value={/^\d{4}-/.test(giorno) ? giorno : ''} aria-label="Altro giorno"
+                onChange={e => e.target.value && setGiorno(e.target.value)}
+                className="min-h-10 rounded-xl border border-border-interactive bg-background px-2 text-base text-text-primary tabular sm:text-sm" />
+            </label>
             <label className="inline-flex items-center gap-1.5 text-sm text-text-tertiary">
               <span>alle</span>
               <input type="time" value={ora} step={300} onChange={e => setOra(e.target.value)} aria-label="Ora"

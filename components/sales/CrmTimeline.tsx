@@ -187,7 +187,7 @@ const adessoRoma = () => giornoEOraRoma(Date.now())
  * chiamata, risposto, adesso — così registrare quello che è appena successo
  * è un clic su «Salva».
  */
-function ModuloVoce({ iniziale, titolo, onSalva, onChiudi, tipi = TIPI }: {
+export function ModuloVoce({ iniziale, titolo, onSalva, onChiudi, tipi = TIPI }: {
   iniziale?: Partial<Bozza>
   titolo: string
   onSalva: (b: Bozza) => Promise<boolean>

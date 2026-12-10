@@ -117,6 +117,7 @@ export async function SalesPage({ base }: { base: string }) {
         puoiAssegnare={governaLead(contesto.access)}
         puoiEliminare={contesto.access === 'admin' || contesto.access === 'manager'}
         puoiConvertire={canCreateClients(io?.app_role)}
+        vistaIniziale={io?.app_role === 'commerciale' ? 'bacheca' : 'tabella'}
       />
     </FasiProvider>
   )

@@ -1250,3 +1250,14 @@ Conti in `lib/sales-dashboard.ts`, gate in `lib/sales-flusso.check.ts`.
 rapide, viste salvate, ordine — e gruppi, fasi e moduli in un pannello chiuso,
 ricordato per browser (`twobee-crm-filtri`). Da chiuso, quello che filtra resta
 scritto sotto, con la sua ×. Sul telefono non cambia (§496).
+
+## Dalla riunione del 10 dicembre — §581
+
+Otto cose emerse guardando Monica De Matteo usare il tool per la prima volta.
+
+- **«Tenaglia non esce».** Il lead c'era (Pending, visibile a Monica: è manager vendite, e la pagina legge col service role). Non era un problema dello stato «perso». Le cause vere erano due: `CrmTable` teneva le righe in uno `useState(iniziali)` che **non seguiva più le prop**, e i filtri si ricordano nel browser (`localStorage`) senza dirlo quando uno nasconde la riga cercata. Adesso lo stato segue i dati del server, e se la ricerca trova lead nascosti da altri filtri lo dice («altri N lead corrispondono…») con «Togli gli altri filtri».
+- **Note lunghe.** Nella scheda un campo `lunga` si legge intero, a capo (`esteso` su `CrmCella`); nel foglio resta una riga.
+- **Bacheca per il commerciale.** Vista di partenza `bacheca` per `app_role='commerciale'`; la scelta fatta si ricorda nel browser (`twobee-vendite-vista`).
+- **Scorrimento della bacheca.** Barra sticky con frecce e cursore: il touchpad di un portatile Windows non sempre scorre di lato.
+- **Registrare dopo.** In «Contatta» due tasti, «Registra chiamata» e «Registra nota», aprono lo stesso modulo del diario (`ModuloVoce`, calendario compreso). Il modulo rapido ha anche «altro giorno» (data nel passato).
+- **Proposte PDF** (migration `sales_proposals`, deny-all): `ProposteLead`, `app/actions/sales-proposte.ts`, `/api/vendite/proposte/[id]`. Solo PDF (si controllano i primi byte), 15 MB, accesso come il lead (`requireDealAccess`). Se il lead viene eliminato le righe vanno via per cascata, il file su MinIO resta orfano.

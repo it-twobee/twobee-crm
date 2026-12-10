@@ -89,8 +89,10 @@ function quando(v: unknown): string {
 const MEMORIA = 'twobee-crm-elenco'
 const GRUPPI_AMMESSI = ['tutti', ...GRUPPI]
 
-export function CrmTable({ righe: iniziali, puoiEliminare = false, persone = [], puoiAssegnare = false, io, puoiEsportare = false, puoiConvertire = false }: {
+export function CrmTable({ righe: iniziali, puoiEliminare = false, persone = [], puoiAssegnare = false, io, puoiEsportare = false, puoiConvertire = false, vistaIniziale = 'tabella' }: {
   righe: RigaCrm[]
+  /** §581 — la vista di partenza di chi non ne ha scelta una: per il commerciale è la bacheca, «chi richiamo» a colpo d'occhio */
+  vistaIniziale?: 'tabella' | 'bacheca'
   /** §441 — super admin, founder e admin */
   puoiEsportare?: boolean
   /** §440 — chi guarda: «Miei» è suoi */
@@ -106,6 +108,10 @@ export function CrmTable({ righe: iniziali, puoiEliminare = false, persone = [],
 }) {
   const { TUTTE, FASI, etichettaFase, faseConRuolo, etichettaScelta, ORDINI } = useFasi()
   const [righe, setRighe] = useState(iniziali)
+  /* §581 — `righe` nasce da una prop e poi vive di vita propria: senza questo, un lead spostato
+     da un collega restava com'era anche dopo un ricarico dei dati del server (router.refresh,
+     ritorno sulla pagina), e per chi guardava «non esisteva». */
+  useEffect(() => { setRighe(iniziali) }, [iniziali])
   /* §440 — cerca, gruppo, filtri, date e ordine sono **uno** stato, che sta
      nell'indirizzo e si ricorda: prima erano sette `useState` e al ricarico
      sparivano tutti. */
@@ -113,7 +119,17 @@ export function CrmTable({ righe: iniziali, puoiEliminare = false, persone = [],
   const [converto, setConverto] = useState<RigaCrm | null>(null)
   const [apertaId, setApertaId] = useState<string | null>(null)
   const [nuovo, setNuovo] = useState(false)
-  const [vista, setVista] = useState<'tabella' | 'foglio' | 'bacheca' | 'numeri' | 'controllo'>('tabella')
+  const [vista, setVistaGrezza] = useState<'tabella' | 'foglio' | 'bacheca' | 'numeri' | 'controllo'>(vistaIniziale)
+  const setVista = useCallback((v: 'tabella' | 'foglio' | 'bacheca' | 'numeri' | 'controllo') => {
+    setVistaGrezza(v)
+    try { window.localStorage.setItem('twobee-vendite-vista', v) } catch { /* senza memoria resta quella di partenza */ }
+  }, [])
+  useEffect(() => {
+    try {
+      const v = window.localStorage.getItem('twobee-vendite-vista')
+      if (v === 'tabella' || v === 'foglio' || v === 'bacheca' || v === 'numeri') setVistaGrezza(v)
+    } catch { /* idem */ }
+  }, [])
   const [aggiorno, setAggiorno] = useState(false)
   const [esitoSync, setEsitoSync] = useState<string | null>(null)
   /* La selezione vive sugli **id** e non sulle righe, come in Clienti: una
@@ -201,6 +217,15 @@ export function CrmTable({ righe: iniziali, puoiEliminare = false, persone = [],
   /* Il conteggio per fase si fa sulle righe **filtrate dalla ricerca** ma non
      dal gruppo: altrimenti scegliendo un gruppo gli altri direbbero zero, e
      il numero accanto al filtro serve proprio a sapere quanto c'è di là. */
+  /* §581 — chi cerca un nome e non lo trova deve sapere se non esiste o se lo nasconde un filtro
+     rimasto dalla volta prima (la vista si ricorda nel browser): Tenaglia era in Pending, il
+     filtro no. */
+  const nascosti = useMemo(() => {
+    if (!stato.q.trim()) return 0
+    const tutti = applicaStato(righe as unknown as Record<string, unknown>[], { ...VUOTO, q: stato.q }, contesto).length
+    return Math.max(0, tutti - viste.length)
+  }, [righe, stato.q, contesto, viste.length])
+
   const perGruppo = useMemo(() => {
     const base = applicaStato(righe as unknown as Record<string, unknown>[], stato, contesto, { senzaGruppo: true })
     const conta: Record<string, number> = { tutti: base.length }
@@ -641,6 +666,14 @@ export function CrmTable({ righe: iniziali, puoiEliminare = false, persone = [],
           conOrdine={vista !== 'numeri'}
           etichette={{ valore: etichettaValore }}
         />
+      )}
+
+      {nascosti > 0 && vista !== 'numeri' && vista !== 'controllo' && (
+        <p role="status" className="mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text-secondary">
+          <span>«{stato.q.trim()}»: {nascosti === 1 ? 'un altro lead corrisponde' : `altri ${nascosti} lead corrispondono`} ma {nascosti === 1 ? 'è nascosto' : 'sono nascosti'} dagli altri filtri (fase, gruppo, date).</span>
+          <button type="button" onClick={() => setStato({ ...VUOTO, q: stato.q, ordine: stato.ordine })}
+            className="min-h-10 rounded-xl border border-border-strong px-3 font-semibold text-text-primary hover:bg-surface-hover">Togli gli altri filtri</button>
+        </p>
       )}
 
       {vista === 'numeri' ? <CrmAnalytics righe={perNumeri as unknown as RigaAnalisi[]} totale={righe.length} nomeDi={nomeDi} />

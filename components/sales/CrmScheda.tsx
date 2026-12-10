@@ -29,6 +29,7 @@ import { useFasi } from './FasiContext'
 import { campiCheServono, prossimaAzione, suggerimenti } from '@/lib/sales-scheda'
 import type { PersonaCrm, RigaCrm } from './CrmTable'
 import { QrContatto } from './QrContatto'
+import { ProposteLead } from './ProposteLead'
 import { CrmTimeline, TimelineProvider, UltimoContatto } from './CrmTimeline'
 import type { Derivati } from '@/lib/sales-timeline'
 import { VOCI_ORIGINE } from '@/lib/sales-import'
@@ -132,7 +133,7 @@ function Campo({ colonna, riga, onSalva, persone, onOwner }: {
           : colonna.campo === 'last_interaction_at'
           ? <UltimoContatto />
           : <CrmCella colonna={colonna} valore={riga[colonna.campo]}
-              onSalva={v => onSalva(colonna.campo, v)} />}
+              onSalva={v => onSalva(colonna.campo, v)} esteso />}
       </div>
     </div>
   )
@@ -242,6 +243,8 @@ export function CrmScheda({ riga, onChiudi, onSalva, onConverti, onElimina, pend
         {rubrica && <QrContatto riga={riga} />}
 
         <CrmTimeline riga={riga} />
+
+        <ProposteLead dealId={riga.id} />
 
         {/* Una cosa sola, la più urgente: un elenco di sei cose da fare è un
             elenco che non si fa. L'ordine è quello del danno — un lead senza

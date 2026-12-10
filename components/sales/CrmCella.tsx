@@ -36,11 +36,13 @@ const euro = (n: number) =>
   new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n)
 const numero = (n: number) => new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 }).format(n)
 
-export function CrmCella({ colonna, valore, onSalva, disabilitato }: {
+export function CrmCella({ colonna, valore, onSalva, disabilitato, esteso }: {
   colonna: Colonna
   valore: unknown
   onSalva: (nuovo: unknown) => Promise<void>
   disabilitato?: boolean
+  /** §581 — nella scheda il testo lungo si legge intero, a capo: nel foglio resta una riga */
+  esteso?: boolean
 }) {
   const { MOTIVI, etichettaScelta, vociPer } = useFasi()
   const [aperta, setAperta] = useState(false)
@@ -202,7 +204,7 @@ export function CrmCella({ colonna, valore, onSalva, disabilitato }: {
     }
     return (
       <button type="button" onClick={apri} disabled={disabilitato} title={mostrato}
-        className="block w-full text-left truncate text-2xs text-text-primary hover:text-gold-text">
+        className={`block w-full text-left text-2xs text-text-primary hover:text-gold-text ${esteso && colonna.tipo === 'lunga' ? 'whitespace-pre-line break-words' : 'truncate'}`}>
         {mostrato || <span className="text-text-tertiary">—</span>}
       </button>
     )

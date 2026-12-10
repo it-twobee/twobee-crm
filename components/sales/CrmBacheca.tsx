@@ -35,7 +35,8 @@
  */
 
 import BadgeLead from './BadgeLead'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { GRUPPI, gruppoDi, type Gruppo } from '@/lib/sales-stages'
 import { useFasi } from './FasiContext'
 import type { RigaCrm } from './CrmTable'
@@ -62,6 +63,13 @@ export function CrmBacheca({ righe, gruppo, apertaId, onApri, onSposta }: {
   const { FASI, classiFase, etichettaFase } = useFasi()
   const [trascinato, setTrascinato] = useState<string | null>(null)
   const [sopra, setSopra] = useState<string | null>(null)
+  /* §581 — il touchpad di un portatile Windows non sempre scorre di lato: frecce e cursore, in una
+     barra che resta in vista (sticky) anche quando si scende nelle colonne */
+  const pista = useRef<HTMLDivElement | null>(null)
+  const [pos, setPos] = useState({ x: 0, max: 0 })
+  const leggiPos = () => { const e = pista.current; if (e) setPos({ x: e.scrollLeft, max: Math.max(0, e.scrollWidth - e.clientWidth) }) }
+  useEffect(() => { leggiPos(); window.addEventListener('resize', leggiPos); return () => window.removeEventListener('resize', leggiPos) }, [righe])
+  const vai = (dx: number) => pista.current?.scrollBy({ left: dx, behavior: 'smooth' })
 
   const colonne = (GRUPPI as readonly string[]).includes(gruppo)
     ? FASI.filter(f => gruppoDi(f) === gruppo as Gruppo)
@@ -76,7 +84,14 @@ export function CrmBacheca({ righe, gruppo, apertaId, onApri, onSposta }: {
   }
 
   return (
-    <div className="flex gap-3 overflow-x-auto pb-2">
+    <div>
+      <div className="sticky top-0 z-20 mb-2 flex items-center gap-2 rounded-xl border border-border bg-surface px-2 py-1">
+        <button type="button" onClick={() => vai(-320)} aria-label="Fasi precedenti" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-text-secondary hover:bg-surface-hover"><ChevronLeft className="h-5 w-5" aria-hidden /></button>
+        <input type="range" min={0} max={pos.max || 1} value={pos.x} aria-label="Scorri le fasi" disabled={!pos.max}
+          onChange={e => { if (pista.current) pista.current.scrollLeft = Number(e.target.value) }} className="h-6 min-w-0 flex-1 accent-gold" />
+        <button type="button" onClick={() => vai(320)} aria-label="Fasi successive" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-text-secondary hover:bg-surface-hover"><ChevronRight className="h-5 w-5" aria-hidden /></button>
+      </div>
+      <div ref={pista} onScroll={leggiPos} className="flex gap-3 overflow-x-auto pb-2 [touch-action:pan-x_pan-y]">
       {colonne.map(f => {
         const carte = righe.filter(r => r.stage === f.chiave)
         const bersaglio = sopra === f.chiave
@@ -149,6 +164,7 @@ export function CrmBacheca({ righe, gruppo, apertaId, onApri, onSposta }: {
           </section>
         )
       })}
+      </div>
     </div>
   )
 }
