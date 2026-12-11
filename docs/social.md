@@ -157,3 +157,11 @@ paragrafi sopra, vale questo.
 - **Per l'AI** (`lib/social-contesto-ai.ts`): contesto, memoria `.md` e prompt dal
   brief, dalle reference e dai contributi verificati. Si copia o si scarica: il
   gestionale non invia niente a servizi esterni.
+
+## §583 — dalla riunione del 9 dicembre 2026
+- **Progetti** (`ProgettiSocial.tsx`): la vista Progetti di OS filtrata sui soli progetti social, in sola lettura (calendario milestone per progetto + scheda con avanzamento). I dati sono quelli già tagliati dal server da `caricaLavori`, che ora porta anche `milestone_type`.
+- **Nuova task** (`NuovaTask` in `Lavori.tsx`): si sceglie il progetto e il cliente **non si sceglie** — lo decide il progetto, lato server in `creaLavoro`. Era la causa delle task sul cliente sbagliato.
+- **Shooting = evento, non task.** Il modulo evento ha il selettore cliente (`clientiPerEvento`: l'SMM vede i suoi, manager/admin i visibili al team) e gli inviti a email esterne, riservati a SMM, manager e admin (`puoInvitareEsterni`). Il controllo vive in `/api/google/events` (`controllaEvento`), non solo nel modulo (§329). Il cliente è salvato anche su Google (`extendedProperties.private.twobeeClientId`).
+- **PED approvato → «Fissa lo shooting sul calendario»**: apre `/calendario?nuovo=1&titolo=…&cliente=…`, modulo già compilato; data e ora le sceglie chi conferma, nessun evento nasce da solo.
+- **Canva** (`CanvaCliente.tsx`, `social_canva_links`): cartella per cliente con link tipizzati (PED, template, brand kit, altro), nessun file. Tabella chiusa, accesso solo da `app/actions/social-canva.ts` dopo `requireCliente`. Richiede la migration `309_social_canva.sql`.
+- Documenti dell'SMM: verificato, **non è un problema di permessi** — i file di «VIDEO ADV» sono nel cestino e Twobee non ha un'assegnazione social.

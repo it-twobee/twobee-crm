@@ -6,8 +6,8 @@
  * Struttura ed eliminazioni stanno nella pagina del progetto.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { AlertTriangle, CalendarClock, CheckCircle2, CircleDashed, ListTodo, Loader2, Search, UserX } from 'lucide-react'
-import { assegnaLavoro, commentaLavoro, datiLavoro, leggiLavoro, scadenzaLavoro, spuntaLavoro, statoLavoro, type SchedaTask } from '@/app/actions/social-lavori'
+import { AlertTriangle, CalendarClock, CheckCircle2, CircleDashed, ListTodo, Loader2, Plus, Search, UserX } from 'lucide-react'
+import { assegnaLavoro, commentaLavoro, creaLavoro, datiLavoro, leggiLavoro, scadenzaLavoro, spuntaLavoro, statoLavoro, type SchedaTask } from '@/app/actions/social-lavori'
 import { inCarico, passa, senzaResponsabile, type FiltroLavoro } from '@/lib/social-lavori'
 import { giornoBreve } from '@/lib/social-ped'
 import type { DatiSocial, TaskLavoro } from '@/lib/social-ped-types'
@@ -146,6 +146,54 @@ function Scheda({ dati, t, onChiudi }: { dati: DatiSocial; t: TaskLavoro; onChiu
   )
 }
 
+/**
+ * §583 — «Nuova task» per chi lavora i progetti social. Il **cliente non si sceglie**: lo dice il progetto
+ * (e lo rilegge il server in `creaLavoro`), così una task non può finire su un altro cliente. Si sceglie il
+ * progetto, la milestone — una task senza milestone è invisibile nel board — il titolo e la scadenza.
+ */
+function NuovaTask({ dati, onChiudi }: { dati: DatiSocial; onChiudi: () => void }) {
+  const progetti = dati.lavori.progetti
+  const [progetto, setProgetto] = useState(progetti.length === 1 ? progetti[0].id : '')
+  const aperte = (id: string) => dati.lavori.milestone.filter(m => m.project_id === id)
+  const prima = (id: string) => (aperte(id).find(m => m.status !== 'completata') ?? aperte(id)[0])?.id ?? ''
+  const [milestone, setMilestone] = useState(progetto ? prima(progetto) : '')
+  const [titolo, setTitolo] = useState('')
+  const [scadenza, setScadenza] = useState('')
+  const { esegui, inCorso } = useAzione()
+  const cliente = progetti.find(p => p.id === progetto)?.cliente
+  const scegli = (id: string) => { setProgetto(id); setMilestone(id ? prima(id) : '') }
+  return (
+    <Foglio occhiello="Social" titolo="Nuova task" onChiudi={onChiudi}>
+      <form onSubmit={e => { e.preventDefault(); esegui(() => creaLavoro({ milestoneId: milestone, titolo, scadenza: scadenza || null }), 'Task creata', onChiudi) }} className="space-y-4">
+        <label className="block space-y-1 text-sm font-semibold">Progetto
+          <select value={progetto} onChange={e => scegli(e.target.value)} required className={campo}>
+            <option value="">Scegli il progetto social</option>
+            {progetti.map(p => <option key={p.id} value={p.id}>{p.cliente} · {p.nome}</option>)}
+          </select>
+        </label>
+        {cliente && <p className="text-sm text-text-secondary">Cliente: <span className="font-semibold text-text-primary">{cliente}</span> <span className="text-2xs text-text-tertiary">(lo decide il progetto)</span></p>}
+        {progetto && !aperte(progetto).length
+          ? <p role="alert" className="text-sm text-warning">Questo progetto non ha milestone: una task senza milestone non si vede nel board. Chiedi a un admin o a un manager di aggiungerne una.</p>
+          : progetto && (
+            <label className="block space-y-1 text-sm font-semibold">Milestone
+              <select value={milestone} onChange={e => setMilestone(e.target.value)} required className={campo}>
+                {aperte(progetto).map(m => <option key={m.id} value={m.id}>{m.title}{m.due_date ? ` · ${giornoBreve(m.due_date)}` : ''}</option>)}
+              </select>
+            </label>
+          )}
+        <label className="block space-y-1 text-sm font-semibold">Titolo
+          <input value={titolo} onChange={e => setTitolo(e.target.value)} maxLength={200} required placeholder="Es. Carosello 3 · slide e copy" className={campo} />
+        </label>
+        <label className="block space-y-1 text-sm font-semibold">Scadenza <span className="font-normal text-text-tertiary">(facoltativa)</span>
+          <input type="date" value={scadenza} onChange={e => setScadenza(e.target.value)} className={campo} />
+        </label>
+        <button type="submit" disabled={inCorso || !milestone || !titolo.trim()} className={primario}>Crea task</button>
+        <p className="text-2xs text-text-tertiary">La task nasce in carico a te.</p>
+      </form>
+    </Foglio>
+  )
+}
+
 export function LeMieAttivita({ dati }: { dati: DatiSocial }) {
   const l = dati.lavori
   const io = dati.io.id
@@ -153,6 +201,7 @@ export function LeMieAttivita({ dati }: { dati: DatiSocial }) {
   const [cliente, setCliente] = useState('')
   const [q, setQ] = useState('')
   const [apertaId, setApertaId] = useState<string | null>(null)
+  const [nuova, setNuova] = useState(false)
   const aperta = l.task.find(t => t.id === apertaId)
   const apri = (t: TaskLavoro) => setApertaId(t.id)
 
@@ -174,6 +223,9 @@ export function LeMieAttivita({ dati }: { dati: DatiSocial }) {
   return (
     <div className="space-y-4">
       <Titolo occhiello="Solo tue" titolo="Le mie attività" spiega="Le task dei progetti social che hai in carico, per scadenza. Cambia stato e data dalla riga." />
+      {!dati.capacita.sola_lettura && l.progetti.length > 0 && (
+        <button type="button" onClick={() => setNuova(true)} className={`${primario} inline-flex items-center gap-2`}><Plus className="h-4 w-4" aria-hidden />Nuova task</button>
+      )}
       <div role="radiogroup" aria-label="Filtro" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {NUMERI.filter(n => n.k !== 'senza').map(({ k, nome, icona: I, tono }) => (
           <button key={k} type="button" role="radio" aria-checked={filtro === k} onClick={() => setFiltro(k)}
@@ -197,6 +249,7 @@ export function LeMieAttivita({ dati }: { dati: DatiSocial }) {
       {gruppi.filter(g => g[1].length).map(([nome, righe]) => (
         <Pannello key={nome} titolo={`${nome} · ${righe.length}`}><ul className="divide-y divide-border">{righe.map(t => <RigaTask key={t.id} dati={dati} t={t} apri={apri} sotto={contesto(dati, t)} />)}</ul></Pannello>
       ))}
+      {nuova && <NuovaTask dati={dati} onChiudi={() => setNuova(false)} />}
       {aperta && <Scheda key={aperta.id} dati={dati} t={aperta} onChiudi={() => setApertaId(null)} />}
     </div>
   )

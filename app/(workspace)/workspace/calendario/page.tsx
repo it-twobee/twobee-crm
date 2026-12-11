@@ -1,6 +1,8 @@
 import { createClient } from '@/lib/supabase/server'
 import { getSessionProfile } from '@/lib/auth'
 import { redirect } from 'next/navigation'
+import { clientiPerEvento } from '@/lib/calendario-clienti'
+import { puoInvitareEsterni } from '@/lib/calendario-esterni'
 import { CalendarioClient } from '@/components/calendario/CalendarioClient'
 import type { Profile } from '@/lib/types/database'
 import { INTERNAL_COARSE_ROLES } from '@/lib/permissions'
@@ -29,12 +31,15 @@ export default async function WorkspaceCalendarioPage() {
       .in('role', INTERNAL_COARSE_ROLES as unknown as string[]).order('full_name'),
   ])
 
+  const clienti = await clientiPerEvento(profile.id, profile.app_role)
   return (
     <CalendarioClient
       isGoogleConnected={isGoogleConnected}
       localMeetings={meetingsRes.data ?? []}
       profiles={(profilesRes.data ?? []) as unknown as Pick<Profile, 'id' | 'full_name' | 'avatar_url' | 'avatar_color'>[]}
       currentUserId={profile.id}
+      clienti={clienti}
+      invitaEsterni={puoInvitareEsterni(profile.app_role)}
       base="/workspace"
     />
   )

@@ -47,7 +47,7 @@ export async function caricaLavori(io: string, progetti: { id: string; client_id
 
   const progettoDi = new Map(corsie.map(w => [w.id, w.project_id]))
   const milestone = (await aBlocchi<Omit<MilestoneLavoro, 'project_id'> & { workstream_id: string }>(corsie.map(w => w.id), (b, da) =>
-    db.from('milestones').select('id, workstream_id, title, status, due_date, owner_id, approval_required').in('workstream_id', b).order('id').range(da, da + 999)))
+    db.from('milestones').select('id, workstream_id, title, status, due_date, owner_id, approval_required, milestone_type').in('workstream_id', b).order('id').range(da, da + 999)))
     .map(({ workstream_id, ...m }) => ({ ...m, project_id: progettoDi.get(workstream_id)! }))
     .sort((a, b) => (a.due_date ?? '9').localeCompare(b.due_date ?? '9'))
 

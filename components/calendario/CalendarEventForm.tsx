@@ -5,6 +5,7 @@ import { format, addDays } from 'date-fns'
 import { X, Users, ChevronRight, Lock } from 'lucide-react'
 import { toast } from 'sonner'
 import { istanteRoma } from '@/lib/sales-timeline'
+import { emailValida } from '@/lib/calendario-esterni'
 import { Disponibilita } from './Disponibilita'
 import type { Profile } from '@/lib/types/database'
 
@@ -50,18 +51,30 @@ const REMINDER_OPTS: { v: string; label: string }[] = [
   { v: '1440', label: '1 giorno prima' },
 ]
 
-export function CalendarEventForm({ form: initial, profiles, currentUserId, onClose, onSaved }: {
+export function CalendarEventForm({ form: initial, profiles, currentUserId, onClose, onSaved, clienti, invitaEsterni = false }: {
   form: EventForm
   profiles: Pick<Profile, 'id' | 'full_name' | 'avatar_url' | 'avatar_color'>[]
   currentUserId: string
   onClose: () => void
   onSaved: () => void
+  /** §583 — il cliente a cui si lega l'evento (uno shooting); senza elenco il campo non c'è */
+  clienti?: { id: string; nome: string }[]
+  /** §583 — social, manager e admin: si può invitare un indirizzo che non è di un collega */
+  invitaEsterni?: boolean
 }) {
   const [form, setForm] = useState<EventForm>(initial)
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [showGuests, setShowGuests] = useState(false)
   const isEdit = form.id !== null
+  const [nuovaEmail, setNuovaEmail] = useState('')
+  const aggiungiEmail = () => {
+    const e = nuovaEmail.trim()
+    if (!e) return
+    if (!emailValida(e)) { toast.error('Indirizzo email non valido'); return }
+    if (!form.attendeeEmails.some(x => x.toLowerCase() === e.toLowerCase())) set('attendeeEmails', [...form.attendeeEmails, e])
+    setNuovaEmail('')
+  }
   const set = <K extends keyof EventForm>(k: K, v: EventForm[K]) => setForm(f => ({ ...f, [k]: v }))
 
   const save = async () => {
@@ -172,7 +185,22 @@ export function CalendarEventForm({ form: initial, profiles, currentUserId, onCl
                 </label>
               ))}
               {form.attendeeEmails.length > 0 && (
-                <p className="text-2xs text-text-tertiary px-2 pt-1">Già invitati: {form.attendeeEmails.join(', ')}</p>
+                <ul className="flex flex-wrap gap-1 px-2 pt-1" aria-label="Indirizzi invitati">
+                  {form.attendeeEmails.map(m => (
+                    <li key={m} className="inline-flex items-center gap-1 rounded-full bg-surface-active px-2 py-0.5 text-2xs text-text-secondary">
+                      {m}
+                      {invitaEsterni && <button type="button" aria-label={`Togli ${m}`} onClick={() => set('attendeeEmails', form.attendeeEmails.filter(x => x !== m))} className="text-text-tertiary hover:text-text-primary"><X className="h-3 w-3" aria-hidden /></button>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {invitaEsterni && (
+                <div className="flex gap-1.5 px-2 pt-2">
+                  <input type="email" value={nuovaEmail} onChange={e => setNuovaEmail(e.target.value)} aria-label="Aggiungi un indirizzo email esterno"
+                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); aggiungiEmail() } }}
+                    placeholder="Email esterna (cliente, videomaker)" className={`${inputCls} !py-1.5`} />
+                  <button type="button" onClick={aggiungiEmail} className="shrink-0 rounded-xl border border-border-strong px-3 text-xs font-semibold text-text-primary hover:bg-surface-hover">Aggiungi</button>
+                </div>
               )}
             </div>
           )}
@@ -183,6 +211,16 @@ export function CalendarEventForm({ form: initial, profiles, currentUserId, onCl
           <Disponibilita giorno={form.date} inizio={form.startTime} fine={form.endTime}
             persone={[currentUserId, ...form.attendeeIds]} profili={profiles} ioId={currentUserId} eventoId={form.id}
             onScegli={(g, da, a) => setForm(f => ({ ...f, date: g, endDate: g, startTime: da, endTime: a }))} />
+        )}
+
+        {clienti && clienti.length > 0 && (
+          <label className="block">
+            <span className="sr-only">Cliente</span>
+            <select value={form.clientId ?? ''} onChange={e => set('clientId', e.target.value || null)} className={inputCls} aria-label="Cliente dell'evento">
+              <option value="">Nessun cliente</option>
+              {clienti.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
+            </select>
+          </label>
         )}
 
         <input value={form.location} onChange={e => set('location', e.target.value)} placeholder="Aggiungi luogo" className={inputCls} />

@@ -1,3 +1,5 @@
+import { emailValida, esterni, puoInvitareEsterni } from '@/lib/calendario-esterni'
+import { socialHaCliente } from '@/lib/storage/social-files'
 import { NextRequest, NextResponse } from 'next/server'
 import { google } from 'googleapis'
 import { createClient } from '@/lib/supabase/server'
@@ -15,6 +17,8 @@ export interface CalendarEvent {
   allDay: boolean
   /** true se il titolo è stato oscurato: evento privato di un collega, o chi guarda non è staff interno */
   masked: boolean
+  /** §583 — il cliente legato all'evento (solo i propri) */
+  clientId?: string | null
   /** §446 — l'evento è privato (visibility private/confidential su Google) */
   privato?: boolean
   // Popolati solo per i propri eventi (masked=false): servono all'editor.
@@ -153,6 +157,7 @@ export async function GET(req: NextRequest) {
             location: e.location ?? null,
             meetLink: e.hangoutLink ?? null,
             attendeeEmails: (e.attendees ?? []).map(a => a.email ?? '').filter(Boolean),
+            clientId: e.extendedProperties?.private?.twobeeClientId ?? null,
           } : {}),
         })
       }
@@ -189,6 +194,45 @@ interface EventBody {
   projectId?: string | null // link mirror (non inviato a Google)
 }
 
+/**
+ * §583 — chi può invitare un indirizzo esterno, e quale cliente si può legare all'evento.
+ * Il modulo nasconde il campo, ma l'endpoint si chiama a mano: il controllo è qui (§329).
+ * Torna il messaggio di rifiuto, o null se si può procedere.
+ */
+async function controllaEvento(
+  ctx: NonNullable<Awaited<ReturnType<typeof myCalendar>>>, userId: string, body: EventBody,
+): Promise<string | null> {
+  const richiesti = (body.attendeeEmails ?? []).map(e => String(e)).filter(Boolean)
+  if (richiesti.length > 30) return 'Troppi invitati'
+  if (richiesti.some(e => !emailValida(e))) return 'Un indirizzo email non è valido'
+  const [{ data: me }, { data: aziendali }] = await Promise.all([
+    ctx.admin.from('profiles').select('app_role, is_active').eq('id', userId).maybeSingle(),
+    richiesti.length ? ctx.admin.from('profiles').select('email').not('email', 'is', null) : Promise.resolve({ data: [] as { email: string | null }[] }),
+  ])
+  if (me?.is_active === false) return 'Accesso non attivo'
+  if (richiesti.length) {
+    let gia: string[] = []
+    if (body.eventId) {
+      try {
+        const ev = await ctx.calendar.events.get({ calendarId: 'primary', eventId: body.eventId })
+        gia = (ev.data.attendees ?? []).map(a => a.email ?? '').filter(Boolean)
+      } catch { /* evento non leggibile: nessun invitato già noto */ }
+    }
+    const fuori = esterni(richiesti, (aziendali ?? []).map(p => p.email as string).filter(Boolean), gia)
+    if (fuori.length && !puoInvitareEsterni(me?.app_role)) return 'Gli inviti a indirizzi esterni sono per social, manager e admin'
+  }
+  if (body.clientId) {
+    if (!/^[0-9a-f-]{36}$/i.test(body.clientId)) return 'Cliente non valido'
+    if (me?.app_role === 'smm') {
+      if (!(await socialHaCliente(userId, body.clientId))) return 'Il cliente non è fra i tuoi'
+    } else {
+      const { data: c } = await ctx.admin.from('clients').select('id').eq('id', body.clientId).maybeSingle()
+      if (!c) return 'Cliente non valido'
+    }
+  }
+  return null
+}
+
 /** Le email degli invitati non passano dal client: si risolvono dai profili. */
 async function resolveAttendeeEmails(
   admin: ReturnType<typeof createAdminClient>, body: EventBody,
@@ -217,6 +261,8 @@ function buildRequestBody(body: EventBody, attendeeEmails: string[]) {
     rb.end = { dateTime: body.end, timeZone: tz }
   }
   if (attendeeEmails.length) rb.attendees = attendeeEmails.map(email => ({ email }))
+  // §583 — il cliente dello shooting sull'evento stesso: sopravvive a una modifica dal modulo
+  if (body.clientId) rb.extendedProperties = { private: { twobeeClientId: body.clientId } }
   if (body.privato !== undefined) rb.visibility = body.privato ? 'private' : 'default'
   if (body.addMeet) {
     rb.conferenceData = {
@@ -290,6 +336,8 @@ export async function POST(req: NextRequest) {
   if (!ctx) return NextResponse.json({ error: 'not_connected' }, { status: 403 })
 
   const body = (await req.json()) as EventBody
+  const rifiuto = await controllaEvento(ctx, user.id, body)
+  if (rifiuto) return NextResponse.json({ error: rifiuto }, { status: 403 })
   const attendees = await resolveAttendeeEmails(ctx.admin, body)
 
   const { data } = await ctx.calendar.events.insert({
@@ -313,6 +361,8 @@ export async function PATCH(req: NextRequest) {
 
   const body = (await req.json()) as EventBody
   if (!body.eventId) return NextResponse.json({ error: 'missing_event_id' }, { status: 400 })
+  const rifiuto = await controllaEvento(ctx, user.id, body)
+  if (rifiuto) return NextResponse.json({ error: rifiuto }, { status: 403 })
   const attendees = await resolveAttendeeEmails(ctx.admin, body)
 
   const { data } = await ctx.calendar.events.patch({

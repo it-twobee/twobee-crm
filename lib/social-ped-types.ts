@@ -28,7 +28,7 @@ export type TaskLavoro = {
   /** di un progetto social; le altre sono «altre mie task» */
   social: boolean
 }
-export type MilestoneLavoro = { id: string; project_id: string; title: string; status: string; due_date: string | null; owner_id: string | null; approval_required: boolean }
+export type MilestoneLavoro = { id: string; project_id: string; title: string; status: string; due_date: string | null; owner_id: string | null; approval_required: boolean; milestone_type?: string }
 export type Lavori = {
   progetti: { id: string; client_id: string; nome: string; cliente: string }[]
   milestone: MilestoneLavoro[]

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Archive, RefreshCw, ListChecks, CalendarClock, Compass, LayoutDashboard, MessageSquare, Users, FileText } from 'lucide-react'
+import { Archive, FolderKanban, RefreshCw, ListChecks, CalendarClock, Compass, LayoutDashboard, MessageSquare, Users, FileText } from 'lucide-react'
 import { meseValido } from '@/lib/social-ped'
 import type { DatiSocial } from '@/lib/social-ped-types'
 import { ListaPed, Panoramica } from './VistePed'
@@ -12,12 +12,13 @@ import { Clienti } from './VisteClienti'
 import { Direzione } from './Direzione'
 import { LeMieAttivita } from './Lavori'
 import { Ciclo } from './Ciclo'
+import { ProgettiSocial } from './ProgettiSocial'
 import { PedScheda } from './PedScheda'
 import { SoloTu } from '@/components/shared/SoloTu'
 
 /* §516 — Panoramica, poi il PED: è la sezione principale */
 const VISTE = [
-  ['panoramica', 'Panoramica', LayoutDashboard], ['ped', 'PED', FileText], ['attivita', 'Le mie attività', ListChecks], ['clienti', 'Clienti', Users],
+  ['panoramica', 'Panoramica', LayoutDashboard], ['ped', 'PED', FileText], ['attivita', 'Le mie attività', ListChecks], ['progetti', 'Progetti', FolderKanban], ['clienti', 'Clienti', Users],
   ['feedback', 'Feedback', MessageSquare], ['direzione', 'Direzione', Compass], ['ciclo', 'Ciclo', RefreshCw], ['calendario', 'Calendario', CalendarClock],
 ] as const
 /** ancora in prova: le vede solo il super admin */
@@ -75,13 +76,14 @@ export function SocialApp({ dati, base, iniziale }: { dati: DatiSocial; base: Ba
         {vista === 'panoramica' && <Panoramica dati={dati} nav={nav} />}
         {vista === 'ped' && <ListaPed dati={dati} nav={nav} />}
         {vista === 'attivita' && <LeMieAttivita dati={dati} />}
+        {vista === 'progetti' && <ProgettiSocial dati={dati} />}
         {vista === 'clienti' && <Clienti dati={dati} nav={nav} />}
         {vista === 'feedback' && <VistaFeedback dati={dati} nav={nav} />}
         {vista === 'direzione' && <Direzione dati={dati} nav={nav} />}
         {vista === 'ciclo' && <Ciclo dati={dati} nav={nav} />}
         {vista === 'calendario' && <Calendario dati={dati} nav={nav} />}
       </div>
-      {aperto && <PedScheda key={`${stato.ped}:${stato.carica}`} dati={dati} clienteId={clienteAperto} periodo={periodoAperto} carica={stato.carica === '1'}
+      {aperto && <PedScheda key={`${stato.ped}:${stato.carica}`} dati={dati} base={base} clienteId={clienteAperto} periodo={periodoAperto} carica={stato.carica === '1'}
         onChiudi={() => nav.imposta({ ped: '', carica: '' })} onApri={nav.apri} />}
     </div>
   )

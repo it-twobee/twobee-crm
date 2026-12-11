@@ -61,7 +61,7 @@ const GUARD_CONDIVISE = [
      e il ruolo da `profiles`, ammettono solo il team interno e, per brand e
      clienti, chiedono l'assegnazione; il database lo ricontrolla nelle sue
      funzioni. */
-  'requireSocial', 'requireSocialGestione', 'requireSocialDirezione', 'requireBrand', 'requireSocialSperimentale',
+  'requireSocial', 'requireSocialGestione', 'requireSocialDirezione', 'requireBrand', 'requireCliente', 'requireSocialSperimentale',
 ]
 const LEGGE_SESSIONE = /auth\.getUser\(|getSessionProfile\(|getSessionUser\(|getViewer\(/
 /**

@@ -35,7 +35,7 @@ import { CalendarEventForm, type EventForm } from './CalendarEventForm'
 interface GoogleEvent {
   id: string; profileId: string; summary: string; start: string; end: string; allDay: boolean
   masked: boolean; privato?: boolean
-  description?: string | null; location?: string | null; meetLink?: string | null; attendeeEmails?: string[]
+  description?: string | null; location?: string | null; meetLink?: string | null; attendeeEmails?: string[]; clientId?: string | null
 }
 interface LocalMeeting { id: string; title: string; meeting_date: string; duration_minutes?: number; description?: string }
 type Persona = Pick<Profile, 'id' | 'full_name' | 'avatar_url' | 'avatar_color'>
@@ -90,7 +90,7 @@ function eventoAForm(e: GoogleEvent): EventForm {
     date: e.allDay ? e.start.slice(0, 10) : s.giorno, endDate: e.allDay ? giornoDopo(e.end.slice(0, 10), -1) : f.giorno,
     startTime: s.ora, endTime: f.ora, location: e.location ?? '', description: e.description ?? '',
     addMeet: !!e.meetLink, meetLink: e.meetLink ?? null, attendeeIds: [], attendeeEmails: e.attendeeEmails ?? [],
-    privato: !!e.privato,
+    privato: !!e.privato, clientId: e.clientId ?? null,
   }
 }
 const nuovo = (date: string, startTime = '09:00', endTime = '10:00'): EventForm => ({
@@ -98,7 +98,7 @@ const nuovo = (date: string, startTime = '09:00', endTime = '10:00'): EventForm 
   addMeet: false, meetLink: null, attendeeIds: [], attendeeEmails: [], privato: false,
 })
 
-export function CalendarioClient({ isGoogleConnected, localMeetings = [], profiles = [], currentUserId, base = '', sempreInclusi = [] }: {
+export function CalendarioClient({ isGoogleConnected, localMeetings = [], profiles = [], currentUserId, base = '', sempreInclusi = [], clienti, invitaEsterni = false }: {
   isGoogleConnected: boolean
   localMeetings: LocalMeeting[]
   profiles: Persona[]
@@ -107,6 +107,10 @@ export function CalendarioClient({ isGoogleConnected, localMeetings = [], profil
   base?: string
   /** persone sempre attive all'apertura (Vendite: i due ospiti dell'audit) */
   sempreInclusi?: string[]
+  /** §583 — i clienti che si possono legare a un evento; senza, il modulo non chiede il cliente */
+  clienti?: { id: string; nome: string }[]
+  /** §583 — social, manager e admin invitano anche indirizzi esterni */
+  invitaEsterni?: boolean
 }) {
   const [giorno, setGiorno] = useState(oggiRoma())
   const [vista, setVista] = useState<Vista>('settimana')
@@ -181,6 +185,15 @@ export function CalendarioClient({ isGoogleConnected, localMeetings = [], profil
     if (v.modificabile && v.origine) { setEditor(eventoAForm(v.origine as GoogleEvent)); return }
     setAperta(v)
   }
+  /* §583 — il link «Fissa lo shooting» del PED approvato: /calendario?nuovo=1&titolo=…&cliente=… apre il modulo già
+     compilato. La data resta a chi lo apre — non si inventa un evento — e il cliente deve essere uno di quelli offerti. */
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search)
+    if (p.get('nuovo') !== '1' || !isGoogleConnected) return
+    const cliente = p.get('cliente')
+    setEditor({ ...nuovo(oggiRoma()), title: (p.get('titolo') ?? '').slice(0, 200), clientId: clienti?.some(c => c.id === cliente) ? cliente : null })
+    window.history.replaceState(window.history.state, '', window.location.pathname)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const crea = (g: string, oraDa?: string) => {
     if (!isGoogleConnected) { toast.message('Collega Google Calendar per creare eventi'); return }
     const [h] = (oraDa ?? '09:00').split(':').map(Number)
@@ -349,7 +362,7 @@ export function CalendarioClient({ isGoogleConnected, localMeetings = [], profil
 
       {aperta && <Dettaglio voce={aperta} persona={profiles.find(p => p.id === aperta.profileId) ?? null} onChiudi={() => setAperta(null)} />}
       {editor && (
-        <CalendarEventForm form={editor} profiles={profiles} currentUserId={currentUserId}
+        <CalendarEventForm form={editor} profiles={profiles} currentUserId={currentUserId} clienti={clienti} invitaEsterni={invitaEsterni}
           onClose={() => setEditor(null)} onSaved={() => { setEditor(null); void carica() }} />
       )}
     </div>

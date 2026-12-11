@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
-import { Download, ExternalLink, Eye, Loader2 } from 'lucide-react'
+import { CalendarClock, Download, ExternalLink, Eye, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { chiudiBrainstorming, decidiPed, fissaScadenza } from '@/app/actions/social-ped'
 import { CartaFeedback, RichiestaModifiche } from './FeedbackPed'
@@ -131,8 +131,8 @@ function Caricamento({ dati, clienteId, periodo, onFatto, onAnnulla }: {
   )
 }
 
-export function PedScheda({ dati, clienteId, periodo, carica, onChiudi, onApri }: {
-  dati: DatiSocial; clienteId: string; periodo: string; carica: boolean; onChiudi: () => void; onApri: (cliente: string, periodo: string, carica?: boolean) => void
+export function PedScheda({ dati, base, clienteId, periodo, carica, onChiudi, onApri }: {
+  dati: DatiSocial; base: string; clienteId: string; periodo: string; carica: boolean; onChiudi: () => void; onApri: (cliente: string, periodo: string, carica?: boolean) => void
 }) {
   const cliente = dati.clienti.find(c => c.id === clienteId)
   const { esegui, inCorso } = useAzione()
@@ -190,6 +190,14 @@ export function PedScheda({ dati, clienteId, periodo, carica, onChiudi, onApri }
           {azioni.includes('pubblica') && <button type="button" disabled={inCorso} onClick={() => decidi('pubblica', 'PED pubblicato')} className={primario}>Segna come pubblicato</button>}
           {azioni.includes('invio_cliente') && <button type="button" disabled={inCorso} onClick={() => decidi('invio_cliente', 'Invio registrato')} className={primario}>Registra invio al cliente</button>}
         </div>
+        {['approvato', 'cliente', 'approvato_cliente'].includes(r.stato) && (
+          /* §583 — approvato il piano si fissa lo shooting: è un evento (si invitano il cliente e chi gira), non una task.
+             Il modulo si apre compilato; data e ora le sceglie chi conferma, nessun evento nasce da solo. */
+          <a href={`${base}/calendario?${new URLSearchParams({ nuovo: '1', titolo: `Shooting · ${cliente.nome}`, cliente: cliente.id })}`}
+            className="flex min-h-11 items-center justify-center gap-2 rounded-xl border-2 border-gold bg-gold-dim px-4 text-sm font-bold text-gold-text">
+            <CalendarClock className="h-4 w-4" aria-hidden />Fissa lo shooting sul calendario
+          </a>
+        )}
         {azioni.includes('invio_cliente') && <p className="text-2xs text-text-tertiary">Registra che l’hai mandato: il gestionale non invia email.</p>}
         {r.stato === 'modifiche' && <p className="text-sm text-warning">Per rimandarlo in verifica serve una versione aggiornata.</p>}
         {azioni.includes('approva_cliente') && (

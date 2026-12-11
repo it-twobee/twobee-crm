@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { CanvaCliente } from './CanvaCliente'
 import { ClientFileArea } from '@/components/shared/file-area/ClientFileArea'
 
 export function DocumentiSocial({ clienti }: { clienti: { id: string; company_name: string }[] }) {
@@ -20,6 +21,7 @@ export function DocumentiSocial({ clienti }: { clienti: { id: string; company_na
           {clienti.map(c => <option key={c.id} value={c.id}>{c.company_name}</option>)}
         </select>
       </label>
+      <CanvaCliente key={`canva-${scelto}`} clientId={scelto} />
       <ClientFileArea key={scelto} clientId={scelto} />
     </div>
   )
