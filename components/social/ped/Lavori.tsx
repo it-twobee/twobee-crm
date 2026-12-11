@@ -6,8 +6,8 @@
  * Struttura ed eliminazioni stanno nella pagina del progetto.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { AlertTriangle, CalendarClock, CheckCircle2, CircleDashed, ListTodo, Loader2, Plus, Search, UserX } from 'lucide-react'
-import { assegnaLavoro, commentaLavoro, creaLavoro, datiLavoro, leggiLavoro, scadenzaLavoro, spuntaLavoro, statoLavoro, type SchedaTask } from '@/app/actions/social-lavori'
+import { AlertTriangle, CalendarClock, CheckCircle2, CircleDashed, ListTodo, Loader2, Plus, Search, Trash2, Undo2, UserX } from 'lucide-react'
+import { assegnaLavoro, cestinoLavori, commentaLavoro, creaLavoro, datiLavoro, eliminaLavoro, leggiLavoro, modificaLavoro, ripristinaLavoro, scadenzaLavoro, spuntaLavoro, statoLavoro, type SchedaTask, type TaskNelCestino } from '@/app/actions/social-lavori'
 import { inCarico, passa, senzaResponsabile, type FiltroLavoro } from '@/lib/social-lavori'
 import { giornoBreve } from '@/lib/social-ped'
 import type { DatiSocial, TaskLavoro } from '@/lib/social-ped-types'
@@ -83,6 +83,9 @@ function Scheda({ dati, t, onChiudi }: { dati: DatiSocial; t: TaskLavoro; onChiu
   const [note, setNote] = useState('')
   const [scadenza, setScadenza] = useState(t.due_date ?? '')
   const [commento, setCommento] = useState('')
+  const [titolo, setTitolo] = useState(t.title)
+  const [progetto, setProgetto] = useState(t.project_id ?? '')
+  const [conferma, setConferma] = useState(false)
   const { esegui, inCorso } = useAzione()
   const carica = useCallback(async (anche = false) => {
     const r = await leggiLavoro(t.id).catch(() => null)
@@ -103,6 +106,21 @@ function Scheda({ dati, t, onChiudi }: { dati: DatiSocial; t: TaskLavoro; onChiu
             ) : <Chip>{COLUMNS.find(c => c.key === t.status)?.label}</Chip>}
             <span className="text-2xs text-text-secondary">In carico a: {s.assegnatari.join(', ') || 'nessuno'}</span>
           </div>
+          {s.mia && (
+            <form onSubmit={e => { e.preventDefault(); esegui(() => modificaLavoro(t.id, { titolo, progettoId: progetto || null }), 'Task aggiornata', onChiudi) }} className="space-y-3 rounded-2xl border border-border bg-surface p-3">
+              <label className="block space-y-1 text-sm font-semibold">Titolo
+                <input value={titolo} onChange={e => setTitolo(e.target.value)} maxLength={200} required className={campo} />
+              </label>
+              {t.social && dati.lavori.progetti.length > 0 && (
+                <label className="block space-y-1 text-sm font-semibold">Progetto <span className="font-normal text-text-tertiary">(il cliente lo decide lui)</span>
+                  <select value={progetto} onChange={e => setProgetto(e.target.value)} className={campo}>
+                    {dati.lavori.progetti.map(p => <option key={p.id} value={p.id}>{p.cliente} · {p.nome}</option>)}
+                  </select>
+                </label>
+              )}
+              <button type="submit" disabled={inCorso || !titolo.trim() || (titolo.trim() === t.title && progetto === (t.project_id ?? ''))} className={bottone}>Salva titolo e progetto</button>
+            </form>
+          )}
           <form onSubmit={e => { e.preventDefault(); esegui(() => datiLavoro(t.id, { scadenza: scadenza || null, note }), 'Salvata', () => void carica()) }} className="space-y-3">
             <label className="block space-y-1 text-sm font-semibold">Scadenza
               <input type="date" value={scadenza} disabled={!s.mia} onChange={e => setScadenza(e.target.value)} className={campo} />
@@ -123,6 +141,21 @@ function Scheda({ dati, t, onChiudi }: { dati: DatiSocial; t: TaskLavoro; onChiu
                   <span className={v.is_done ? 'text-text-tertiary line-through' : ''}>{v.content}</span>
                 </label>
               ))}
+            </section>
+          )}
+          {s.mia && (
+            <section className="border-t border-border pt-4">
+              {!conferma ? (
+                <button type="button" onClick={() => setConferma(true)} className={`${bottone} inline-flex items-center gap-2 text-error`}><Trash2 className="h-4 w-4" aria-hidden />Elimina task</button>
+              ) : (
+                <div className="space-y-2 rounded-2xl border border-error/40 bg-error-dim p-3">
+                  <p className="text-sm font-semibold text-error">Va nel cestino: la ritrovi per 30 giorni e la ripristini da lì.</p>
+                  <div className="flex gap-2">
+                    <button type="button" disabled={inCorso} onClick={() => esegui(() => eliminaLavoro(t.id), 'Task nel cestino', onChiudi)} className={primario}>Sì, elimina</button>
+                    <button type="button" onClick={() => setConferma(false)} className={bottone}>Annulla</button>
+                  </div>
+                </div>
+              )}
             </section>
           )}
           <section className="space-y-2 border-t border-border pt-4">
@@ -148,48 +181,63 @@ function Scheda({ dati, t, onChiudi }: { dati: DatiSocial; t: TaskLavoro; onChiu
 
 /**
  * §583 — «Nuova task» per chi lavora i progetti social. Il **cliente non si sceglie**: lo dice il progetto
- * (e lo rilegge il server in `creaLavoro`), così una task non può finire su un altro cliente. Si sceglie il
- * progetto, la milestone — una task senza milestone è invisibile nel board — il titolo e la scadenza.
+ * (e lo rilegge il server in `creaLavoro`), così una task non può finire su un altro cliente. **Niente milestone**:
+ * la task cade in «Operatività continua», la milestone di sistema del progetto. Si sceglie progetto, titolo, scadenza.
  */
 function NuovaTask({ dati, onChiudi }: { dati: DatiSocial; onChiudi: () => void }) {
   const progetti = dati.lavori.progetti
   const [progetto, setProgetto] = useState(progetti.length === 1 ? progetti[0].id : '')
-  const aperte = (id: string) => dati.lavori.milestone.filter(m => m.project_id === id)
-  const prima = (id: string) => (aperte(id).find(m => m.status !== 'completata') ?? aperte(id)[0])?.id ?? ''
-  const [milestone, setMilestone] = useState(progetto ? prima(progetto) : '')
   const [titolo, setTitolo] = useState('')
   const [scadenza, setScadenza] = useState('')
   const { esegui, inCorso } = useAzione()
   const cliente = progetti.find(p => p.id === progetto)?.cliente
-  const scegli = (id: string) => { setProgetto(id); setMilestone(id ? prima(id) : '') }
   return (
     <Foglio occhiello="Social" titolo="Nuova task" onChiudi={onChiudi}>
-      <form onSubmit={e => { e.preventDefault(); esegui(() => creaLavoro({ milestoneId: milestone, titolo, scadenza: scadenza || null }), 'Task creata', onChiudi) }} className="space-y-4">
+      <form onSubmit={e => { e.preventDefault(); esegui(() => creaLavoro({ progettoId: progetto, titolo, scadenza: scadenza || null }), 'Task creata', onChiudi) }} className="space-y-4">
         <label className="block space-y-1 text-sm font-semibold">Progetto
-          <select value={progetto} onChange={e => scegli(e.target.value)} required className={campo}>
+          <select value={progetto} onChange={e => setProgetto(e.target.value)} required className={campo}>
             <option value="">Scegli il progetto social</option>
             {progetti.map(p => <option key={p.id} value={p.id}>{p.cliente} · {p.nome}</option>)}
           </select>
         </label>
         {cliente && <p className="text-sm text-text-secondary">Cliente: <span className="font-semibold text-text-primary">{cliente}</span> <span className="text-2xs text-text-tertiary">(lo decide il progetto)</span></p>}
-        {progetto && !aperte(progetto).length
-          ? <p role="alert" className="text-sm text-warning">Questo progetto non ha milestone: una task senza milestone non si vede nel board. Chiedi a un admin o a un manager di aggiungerne una.</p>
-          : progetto && (
-            <label className="block space-y-1 text-sm font-semibold">Milestone
-              <select value={milestone} onChange={e => setMilestone(e.target.value)} required className={campo}>
-                {aperte(progetto).map(m => <option key={m.id} value={m.id}>{m.title}{m.due_date ? ` · ${giornoBreve(m.due_date)}` : ''}</option>)}
-              </select>
-            </label>
-          )}
         <label className="block space-y-1 text-sm font-semibold">Titolo
           <input value={titolo} onChange={e => setTitolo(e.target.value)} maxLength={200} required placeholder="Es. Carosello 3 · slide e copy" className={campo} />
         </label>
         <label className="block space-y-1 text-sm font-semibold">Scadenza <span className="font-normal text-text-tertiary">(facoltativa)</span>
           <input type="date" value={scadenza} onChange={e => setScadenza(e.target.value)} className={campo} />
         </label>
-        <button type="submit" disabled={inCorso || !milestone || !titolo.trim()} className={primario}>Crea task</button>
-        <p className="text-2xs text-text-tertiary">La task nasce in carico a te.</p>
+        <button type="submit" disabled={inCorso || !progetto || !titolo.trim()} className={primario}>Crea task</button>
+        <p className="text-2xs text-text-tertiary">La task nasce in carico a te. Se hai sbagliato progetto, lo cambi dalla scheda.</p>
       </form>
+    </Foglio>
+  )
+}
+
+/** §583 — le task tolte negli ultimi 30 giorni: chi le ha tolte (o chi governa) le ripristina */
+function Cestino({ onChiudi }: { onChiudi: () => void }) {
+  const [righe, setRighe] = useState<TaskNelCestino[] | null>(null)
+  const [errore, setErrore] = useState('')
+  const { esegui, inCorso } = useAzione()
+  const carica = useCallback(async () => {
+    const r = await cestinoLavori().catch(() => null)
+    if (!r || !r.ok) { setErrore(r ? r.errore : 'Collegamento non riuscito'); return }
+    setRighe(r.valore)
+  }, [])
+  useEffect(() => { void carica() }, [carica])
+  return (
+    <Foglio occhiello="Ultimi 30 giorni" titolo="Cestino" onChiudi={onChiudi}>
+      {errore ? <p role="alert" className="text-sm text-error">{errore}</p> : !righe ? <p className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-text-tertiary" aria-label="Carico" /></p>
+        : !righe.length ? <p className="py-6 text-center text-sm text-text-secondary">Il cestino è vuoto.</p> : (
+          <ul className="divide-y divide-border">
+            {righe.map(r => (
+              <li key={r.id} className="flex items-center gap-3 py-2">
+                <div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold">{r.title}</p><p className="text-2xs text-text-tertiary">{r.progetto} · tolta {quando(r.quando)}</p></div>
+                <button type="button" disabled={inCorso} onClick={() => esegui(() => ripristinaLavoro(r.id), 'Task ripristinata', () => void carica())} className={bottone}><Undo2 className="mr-1 inline h-4 w-4" aria-hidden />Ripristina</button>
+              </li>
+            ))}
+          </ul>
+        )}
     </Foglio>
   )
 }
@@ -202,6 +250,7 @@ export function LeMieAttivita({ dati }: { dati: DatiSocial }) {
   const [q, setQ] = useState('')
   const [apertaId, setApertaId] = useState<string | null>(null)
   const [nuova, setNuova] = useState(false)
+  const [cestino, setCestino] = useState(false)
   const aperta = l.task.find(t => t.id === apertaId)
   const apri = (t: TaskLavoro) => setApertaId(t.id)
 
@@ -224,7 +273,10 @@ export function LeMieAttivita({ dati }: { dati: DatiSocial }) {
     <div className="space-y-4">
       <Titolo occhiello="Solo tue" titolo="Le mie attività" spiega="Le task dei progetti social che hai in carico, per scadenza. Cambia stato e data dalla riga." />
       {!dati.capacita.sola_lettura && l.progetti.length > 0 && (
-        <button type="button" onClick={() => setNuova(true)} className={`${primario} inline-flex items-center gap-2`}><Plus className="h-4 w-4" aria-hidden />Nuova task</button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setNuova(true)} className={`${primario} inline-flex items-center gap-2`}><Plus className="h-4 w-4" aria-hidden />Nuova task</button>
+          <button type="button" onClick={() => setCestino(true)} className={`${bottone} inline-flex items-center gap-2`}><Trash2 className="h-4 w-4" aria-hidden />Cestino</button>
+        </div>
       )}
       <div role="radiogroup" aria-label="Filtro" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {NUMERI.filter(n => n.k !== 'senza').map(({ k, nome, icona: I, tono }) => (
@@ -249,6 +301,7 @@ export function LeMieAttivita({ dati }: { dati: DatiSocial }) {
       {gruppi.filter(g => g[1].length).map(([nome, righe]) => (
         <Pannello key={nome} titolo={`${nome} · ${righe.length}`}><ul className="divide-y divide-border">{righe.map(t => <RigaTask key={t.id} dati={dati} t={t} apri={apri} sotto={contesto(dati, t)} />)}</ul></Pannello>
       ))}
+      {cestino && <Cestino onChiudi={() => setCestino(false)} />}
       {nuova && <NuovaTask dati={dati} onChiudi={() => setNuova(false)} />}
       {aperta && <Scheda key={aperta.id} dati={dati} t={aperta} onChiudi={() => setApertaId(null)} />}
     </div>

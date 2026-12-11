@@ -165,3 +165,8 @@ paragrafi sopra, vale questo.
 - **PED approvato → «Fissa lo shooting sul calendario»**: apre `/calendario?nuovo=1&titolo=…&cliente=…`, modulo già compilato; data e ora le sceglie chi conferma, nessun evento nasce da solo.
 - **Canva** (`CanvaCliente.tsx`, `social_canva_links`): cartella per cliente con link tipizzati (PED, template, brand kit, altro), nessun file. Tabella chiusa, accesso solo da `app/actions/social-canva.ts` dopo `requireCliente`. Richiede la migration `309_social_canva.sql`.
 - Documenti dell'SMM: verificato, **non è un problema di permessi** — i file di «VIDEO ADV» sono nel cestino e Twobee non ha un'assegnazione social.
+
+## §584 — le task dell'SMM: niente milestone, modifica, cestino (riunione con Annalisa, 11 dicembre 2026)
+- **Una task social non chiede la milestone.** Il database vuole progetto, sottoprogetto e milestone su ogni task di progetto (vincolo 147), quindi `creaLavoro({ progettoId, … })` la mette nella milestone di sistema «Operatività continua» del progetto (`milestoneDiSistema`), che ogni sottoprogetto ha dalla nascita. Il cliente lo rilegge dal progetto, mai da chi scrive. «Progetti» non conta quella milestone fra i traguardi.
+- **Modifica**: `modificaLavoro` cambia titolo e progetto; cambiando progetto si riallinea anche cliente, sottoprogetto e milestone — il rimedio alla task finita sul cliente sbagliato. Passa da `puoLavorareTask`: la modifica chi l'ha in carico, un admin o un manager.
+- **Elimina e cestino**: `eliminaLavoro` mette `deleted_at`/`deleted_by` (soft delete, come in tutto il tool); `cestinoLavori` elenca gli ultimi 30 giorni dei progetti visibili (chi non governa vede solo le proprie), `ripristinaLavoro` le riporta. Nessuna migration.

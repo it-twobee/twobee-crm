@@ -137,28 +137,104 @@ export async function spuntaLavoro(taskId: string, voceId: string, fatta: boolea
   })
 }
 
-export async function creaLavoro(v: { milestoneId: string; titolo: string; scadenza: string | null; assegnatario?: string | null }) {
+/**
+ * §583 — la milestone che accoglie una task «senza milestone». Nel database una task di progetto ha sempre
+ * progetto, sottoprogetto e milestone (vincolo 147), ma ogni sottoprogetto nasce con «Operatività continua»,
+ * la milestone di sistema senza data: la task social ci cade dentro e chi lavora non sceglie niente.
+ */
+async function milestoneDiSistema(db: ReturnType<typeof createAdminClient>, projectId: string) {
+  const w = await db.from('project_workstreams').select('id').eq('project_id', projectId).order('created_at')
+  controlla(w)
+  const ids = (w.data ?? []).map(x => x.id as string)
+  if (!ids.length) throw new Rifiuto('Il progetto non ha un sottoprogetto: chiedi a un admin o a un manager')
+  const m = await db.from('milestones').select('id, workstream_id').in('workstream_id', ids).eq('milestone_type', 'system').order('created_at').limit(1)
+  controlla(m)
+  if (!m.data?.length) throw new Rifiuto('Il progetto non ha la milestone «Operatività continua»: chiedi a un admin o a un manager')
+  return { milestoneId: m.data[0].id as string, workstreamId: m.data[0].workstream_id as string }
+}
+
+async function clienteDelProgetto(db: ReturnType<typeof createAdminClient>, projectId: string) {
+  const p = await db.from('projects').select('client_id').eq('id', projectId).maybeSingle()
+  controlla(p)
+  return (p.data?.client_id as string | null) ?? null
+}
+
+export async function creaLavoro(v: { progettoId: string; titolo: string; scadenza: string | null; assegnatario?: string | null }) {
   return scrivi(async () => {
     const titolo = String(v?.titolo ?? '').trim()
     if (!titolo || titolo.length > 200) throw new Rifiuto('Il titolo va da 1 a 200 caratteri')
     if (v.scadenza && !giornoValido(v.scadenza)) throw new Rifiuto('Data non valida')
     const { db, scrive, chi } = await contesto()
-    const m = await db.from('milestones').select('id, workstream_id').eq('id', uuid(v.milestoneId)).maybeSingle()
-    controlla(m)
-    if (!m.data) throw new Rifiuto('Milestone non disponibile')
-    const w = await db.from('project_workstreams').select('project_id, projects!inner(client_id)').eq('id', m.data.workstream_id).maybeSingle()
-    controlla(w)
-    const corsia = w.data as unknown as { project_id: string; projects: { client_id: string | null } } | null
-    if (!corsia || !puoCreareIn(corsia.project_id, chi)) throw new Rifiuto('Il progetto non è fra quelli dei tuoi clienti')
+    const progetto = uuid(v.progettoId)
+    if (!puoCreareIn(progetto, chi)) throw new Rifiuto('Il progetto non è fra quelli dei tuoi clienti')
+    const m = await milestoneDiSistema(db, progetto)
     const nuova = await scrive.from('tasks').insert({
-      client_id: corsia.projects.client_id, task_type: 'project', project_id: corsia.project_id,
-      workstream_id: m.data.workstream_id, milestone_id: m.data.id, title: titolo, priority: 'media',
+      // il cliente lo dice il progetto, mai chi scrive (§583)
+      client_id: await clienteDelProgetto(db, progetto), task_type: 'project', project_id: progetto,
+      workstream_id: m.workstreamId, milestone_id: m.milestoneId, title: titolo, priority: 'media',
       due_date: v.scadenza || null, visibility: 'internal', created_by: chi.io,
     }).select('id').single()
     controlla(nuova)
     // nasce in carico a chi la scrive; chi governa può darla subito a un altro
     const aChi = v.assegnatario && chi.gestione ? await persona(db, v.assegnatario) : chi.io
     await scriviAssegnatari(scrive, { taskId: nuova.data!.id as string, ids: [aChi], autore: chi.io, titolo })
+  })
+}
+
+/** titolo e progetto della task. Cambiare progetto riallinea anche il cliente: è il rimedio alla task finita sul cliente sbagliato */
+export async function modificaLavoro(id: string, v: { titolo: string; progettoId?: string | null }) {
+  return scrivi(async () => {
+    const titolo = String(v?.titolo ?? '').trim()
+    if (!titolo || titolo.length > 200) throw new Rifiuto('Il titolo va da 1 a 200 caratteri')
+    const { scrive, db, chi, task } = await taskDi(id, 'lavorare')
+    const campi: Record<string, unknown> = { title: titolo }
+    if (v.progettoId && v.progettoId !== task.project_id) {
+      const progetto = uuid(v.progettoId)
+      if (!puoCreareIn(progetto, chi)) throw new Rifiuto('Il progetto non è fra quelli dei tuoi clienti')
+      const m = await milestoneDiSistema(db, progetto)
+      Object.assign(campi, { project_id: progetto, client_id: await clienteDelProgetto(db, progetto), workstream_id: m.workstreamId, milestone_id: m.milestoneId })
+    }
+    controlla(await scrive.from('tasks').update(campi).eq('id', task.id))
+  })
+}
+
+/** va nel cestino, non si cancella: la ripristina chi l'ha tolta, o chi governa */
+export async function eliminaLavoro(id: string) {
+  return scrivi(async () => {
+    const { scrive, chi, task } = await taskDi(id, 'lavorare')
+    controlla(await scrive.from('tasks').update({ deleted_at: new Date().toISOString(), deleted_by: chi.io }).eq('id', task.id))
+  })
+}
+
+export type TaskNelCestino = { id: string; title: string; progetto: string; quando: string }
+const GIORNI_CESTINO = 30
+
+export async function cestinoLavori() {
+  return esegui(async (): Promise<TaskNelCestino[]> => {
+    const { db, chi } = await contesto()
+    const da = new Date(Date.now() - GIORNI_CESTINO * 86_400_000).toISOString()
+    const r = await db.from('tasks').select('id, title, project_id, deleted_at, deleted_by').not('deleted_at', 'is', null).gte('deleted_at', da)
+      .in('project_id', Array.from(chi.progettiVisibili).length ? Array.from(chi.progettiVisibili) : ['00000000-0000-0000-0000-000000000000'])
+      .order('deleted_at', { ascending: false }).limit(100)
+    controlla(r)
+    const righe = (r.data ?? []).filter(t => chi.gestione || t.deleted_by === chi.io)
+    const ids = Array.from(new Set(righe.map(t => t.project_id as string)))
+    const p = ids.length ? await db.from('projects').select('id, name').in('id', ids) : { data: [], error: null }
+    controlla(p)
+    const nomi = new Map((p.data ?? []).map(x => [x.id as string, x.name as string]))
+    return righe.map(t => ({ id: t.id as string, title: t.title as string, progetto: nomi.get(t.project_id as string) ?? '', quando: t.deleted_at as string }))
+  })
+}
+
+export async function ripristinaLavoro(id: string) {
+  return scrivi(async () => {
+    const { db, scrive, chi } = await contesto()
+    const t = await db.from('tasks').select('id, project_id, deleted_at, deleted_by').eq('id', uuid(id)).maybeSingle()
+    controlla(t)
+    const d = t.data as { id: string; project_id: string | null; deleted_at: string | null; deleted_by: string | null } | null
+    if (!d?.deleted_at || !d.project_id || !chi.progettiVisibili.has(d.project_id)) throw new Rifiuto('Questa task non è nel cestino')
+    if (chi.solaLettura || (!chi.gestione && d.deleted_by !== chi.io)) throw new Rifiuto('La ripristina chi l’ha tolta, un admin o un manager')
+    controlla(await scrive.from('tasks').update({ deleted_at: null, deleted_by: null }).eq('id', d.id))
   })
 }
 

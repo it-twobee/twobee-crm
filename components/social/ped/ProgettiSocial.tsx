@@ -29,12 +29,13 @@ export function ProgettiSocial({ dati }: { dati: DatiSocial }) {
 
   const lanes: GanttLane[] = useMemo(() => progetti.map((p, i) => ({
     id: p.id, name: p.nome, subtitle: p.cliente, accent: ACCENTI[i % ACCENTI.length], depth: 0,
-    milestones: l.milestone.filter(m => m.project_id === p.id).map(m => ({ milestone_type: 'delivery', ...m, workstream_id: p.id }) as unknown as Milestone),
+    milestones: l.milestone.filter(m => m.project_id === p.id && m.milestone_type !== 'system').map(m => ({ milestone_type: 'delivery', ...m, workstream_id: p.id }) as unknown as Milestone),
     emptyLabel: 'nessuna milestone datata',
   })), [progetti, l.milestone])
 
   const scheda = (id: string) => {
-    const ms = l.milestone.filter(m => m.project_id === id)
+    // «Operatività continua» è il contenitore delle task senza milestone: non è un traguardo
+    const ms = l.milestone.filter(m => m.project_id === id && m.milestone_type !== 'system')
     const fatte = ms.filter(m => m.status === 'completata').length
     const prossima = ms.filter(m => m.status !== 'completata' && m.due_date).sort((a, b) => a.due_date!.localeCompare(b.due_date!))[0]
     const task = l.task.filter(t => t.project_id === id)
