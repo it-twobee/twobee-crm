@@ -5,7 +5,7 @@ import { createAdminClient, createActorClient } from '@/lib/supabase/admin'
 import { revalidatePath } from 'next/cache'
 import { SUPER_ADMIN_EMAILS, ADMIN_ROLES, canCreateClients } from '@/lib/permissions'
 import { puoCambiareStato, type ClientSegment } from '@/lib/clients'
-import { CAMPI_FISCALI, candidatiCapofila, controllaCollegamento } from '@/lib/client-group'
+import { CAMPI_FISCALI, candidatiCliente, controllaSpostamento, type FattiBrand } from '@/lib/client-group'
 import type {
   Client, ClientContact, ClientStakeholder, StakeholderRole,
   ClientType, ClientLabel, PaymentStatus,
@@ -253,71 +253,103 @@ export async function updateClientRecord(clientId: string, patch: ClientPatch) {
   revalidatePath('/workspace/clienti')
 }
 
-/**
- * §585 — Collega un cliente all'anagrafica fiscale di un altro (due clienti, una sola ragione sociale), o lo scollega.
- *
- * Il capofila tiene fatture e accordo; il collegato porta il suo lavoro (brand, progetti, SMM, PED) e legge i dati
- * fiscali. Al collegamento i campi fiscali **vuoti** del collegato si riempiono da quelli del capofila: due clienti
- * con la stessa ragione sociale devono dire la stessa cosa, e il riconoscimento di fatture e bonifici li legge da
- * qui. Un dato fiscale **diverso** non si sovrascrive: si ferma e lo si dice, perché dietro c'è quasi sempre
- * un'altra società. Non tocca contratti né fatture: quelli restano dove sono.
- */
-export async function collegaAnagrafica(clientId: string, capofilaId: string | null) {
-  const uid = await requireAdmin()
-  const uuid = /^[0-9a-f-]{36}$/i
-  if (!uuid.test(clientId) || (capofilaId !== null && !uuid.test(capofilaId))) throw new Error('Cliente non valido')
-  const db = createAdminClient()
-  const { data: tutti, error } = await db.from('clients').select('id, fiscal_parent_id, ' + CAMPI_FISCALI.join(', '))
-  if (error) throw new Error(error.message)
-  const righe = (tutti ?? []) as unknown as ({ id: string; fiscal_parent_id: string | null } & Record<string, string | null>)[]
-  const rifiuto = controllaCollegamento(clientId, capofilaId, righe)
-  if (rifiuto) throw new Error(rifiuto)
-
-  const patch: Record<string, unknown> = { fiscal_parent_id: capofilaId }
-  if (capofilaId) {
-    const figlio = righe.find(r => r.id === clientId)!, capo = righe.find(r => r.id === capofilaId)!
-    const norm = (v: string | null | undefined) => (v ?? '').replace(/\s+/g, '').toLowerCase()
-    if (figlio.piva && capo.piva && norm(figlio.piva) !== norm(capo.piva)) throw new Error('La partita IVA è diversa da quella del capofila: non sono la stessa società')
-    for (const k of CAMPI_FISCALI) if (!String(figlio[k] ?? '').trim() && String(capo[k] ?? '').trim()) patch[k] = capo[k]
-  }
-  const { error: e2 } = await createActorClient(uid).from('clients').update(patch).eq('id', clientId)
-  if (e2?.code === '42703') throw new Error('Esegui prima la migration dell\'anagrafica condivisa (§585)')
-  if (e2) throw new Error(e2.message)
-
-  revClient(clientId)
-  if (capofilaId) revClient(capofilaId)
-  revalidatePath('/clienti')
-  revalidatePath('/economics')
+/* §586 — Cliente e brand. Il Cliente (`accounts`) è la ragione sociale; il brand è l'attuale `clients`.
+   Tutto passa da `requireAdmin`: la tabella dei Clienti è chiusa agli utenti, si legge solo da qui. */
+export type StatoCliente = {
+  cliente: { id: string; nome: string; legale: string | null; piva: string | null }
+  brand: { id: string; nome: string }[]
+  /** gli altri Clienti in cui questo brand si può spostare; `suggerito` = stessa P.IVA o ragione sociale */
+  scelte: { id: string; nome: string; suggerito: boolean; brand: string }[]
 }
 
-export type StatoAnagraficaCondivisa = {
-  capofila: { id: string; nome: string } | null
-  collegati: { id: string; nome: string }[]
-  /** a chi si può collegare: i clienti che non sono collegati a nessuno e non hanno collegati; `suggerito` = stessa P.IVA o ragione sociale */
-  scelte: { id: string; nome: string; suggerito: boolean }[]
-}
+const uuidOk = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v)
+const nomeBrand = (r: { display_name: string | null; company_name: string }) => r.display_name || r.company_name
 
-/** §585 — com'è collegata l'anagrafica di un cliente, e a chi la si può collegare */
-export async function statoAnagraficaCondivisa(clientId: string): Promise<StatoAnagraficaCondivisa | null> {
+export async function statoCliente(clientId: string): Promise<StatoCliente | null> {
   await requireAdmin()
-  if (!/^[0-9a-f-]{36}$/i.test(clientId)) return null
-  const { data, error } = await createAdminClient().from('clients').select('id, company_name, display_name, legal_name, piva, fiscal_parent_id, is_internal, client_label')
-  if (error) return null // migration non applicata: la sezione non compare
-  const righe = (data ?? []) as { id: string; company_name: string; display_name: string | null; legal_name: string | null; piva: string | null; fiscal_parent_id: string | null; is_internal: boolean | null; client_label: string }[]
-  const me = righe.find(r => r.id === clientId)
-  if (!me) return null
-  const nome = (r: typeof righe[number]) => r.display_name || r.company_name
-  const capi = new Set(righe.filter(r => r.fiscal_parent_id).map(r => r.fiscal_parent_id as string))
-  const suggeriti = new Set(candidatiCapofila(me, righe))
-  const collegati = righe.filter(r => r.fiscal_parent_id === clientId)
+  if (!uuidOk(clientId)) return null
+  const db = createAdminClient()
+  const [b, a] = await Promise.all([
+    db.from('clients').select('id, company_name, display_name, account_id, is_internal, client_label'),
+    db.from('accounts').select('id, name, legal_name, piva'),
+  ])
+  // migration non applicata: la sezione non compare
+  if (b.error || a.error) return null
+  const brand = (b.data ?? []) as { id: string; company_name: string; display_name: string | null; account_id: string; is_internal: boolean | null; client_label: string }[]
+  const clienti = (a.data ?? []) as { id: string; name: string; legal_name: string | null; piva: string | null }[]
+  const me = brand.find(x => x.id === clientId)
+  const mio = clienti.find(x => x.id === me?.account_id)
+  if (!me || !mio) return null
+  const { data: miei } = await db.from('clients').select('piva').eq('id', clientId).maybeSingle()
+  const suggeriti = new Set(candidatiCliente({ id: clientId, account_id: mio.id, legal_name: mio.legal_name, piva: (miei?.piva as string | null) ?? mio.piva }, clienti))
+  const perCliente = new Map<string, string[]>()
+  for (const x of brand) perCliente.set(x.account_id, [...(perCliente.get(x.account_id) ?? []), nomeBrand(x)])
   return {
-    capofila: me.fiscal_parent_id ? { id: me.fiscal_parent_id, nome: nome(righe.find(r => r.id === me.fiscal_parent_id) ?? me) } : null,
-    collegati: collegati.map(r => ({ id: r.id, nome: nome(r) })),
-    scelte: collegati.length || me.fiscal_parent_id ? [] : righe
-      .filter(r => r.id !== clientId && !r.fiscal_parent_id && !r.is_internal && r.client_label !== 'perso')
-      .map(r => ({ id: r.id, nome: nome(r), suggerito: suggeriti.has(r.id) }))
-      .sort((a, b) => Number(b.suggerito) - Number(a.suggerito) || a.nome.localeCompare(b.nome, 'it')),
+    cliente: { id: mio.id, nome: mio.name, legale: mio.legal_name, piva: mio.piva },
+    brand: brand.filter(x => x.account_id === mio.id).map(x => ({ id: x.id, nome: nomeBrand(x) })),
+    scelte: clienti.filter(c => c.id !== mio.id)
+      .map(c => ({ id: c.id, nome: c.name, suggerito: suggeriti.has(c.id), brand: (perCliente.get(c.id) ?? []).join(', ') }))
+      .sort((x, y) => Number(y.suggerito) - Number(x.suggerito) || x.nome.localeCompare(y.nome, 'it')),
   }
+}
+
+async function fattiDelBrand(db: ReturnType<typeof createAdminClient>, clientId: string): Promise<FattiBrand> {
+  const [s, i] = await Promise.all([
+    db.from('revenue_streams').select('id', { count: 'exact', head: true }).eq('client_id', clientId),
+    db.from('invoices').select('id', { count: 'exact', head: true }).eq('client_id', clientId),
+  ])
+  if (s.error || i.error) throw new Error('Non riesco a controllare accordi e fatture del brand: riprova')
+  return { haAccordi: (s.count ?? 0) > 0, haFatture: (i.count ?? 0) > 0 }
+}
+
+/**
+ * Sposta un brand in un altro Cliente (la stessa ragione sociale): ne eredita i dati fiscali, che sono del Cliente.
+ * Chi ha già accordi o fatture non si sposta (vedi `controllaSpostamento`). Il Cliente che resta senza brand sparisce.
+ */
+export async function spostaBrandInCliente(clientId: string, accountId: string) {
+  const uid = await requireAdmin()
+  if (!uuidOk(clientId) || !uuidOk(accountId)) throw new Error('Riferimento non valido')
+  const db = createAdminClient()
+  const [b, acc] = await Promise.all([
+    db.from('clients').select('id, account_id, piva, legal_name'),
+    db.from('accounts').select('*').eq('id', accountId).maybeSingle(),
+  ])
+  if (b.error) throw new Error(b.error.message)
+  if (!acc.data) throw new Error('Cliente non trovato')
+  const brand = (b.data ?? []) as { id: string; account_id: string; piva: string | null; legal_name: string | null }[]
+  const vecchio = brand.find(x => x.id === clientId)?.account_id
+  const rifiuto = controllaSpostamento(clientId, accountId, brand, await fattiDelBrand(db, clientId), (acc.data.piva as string | null) ?? null)
+  if (rifiuto) throw new Error(rifiuto)
+  const patch: Record<string, unknown> = { account_id: accountId }
+  for (const k of CAMPI_FISCALI) patch[k] = acc.data[k] ?? null
+  const { error } = await createActorClient(uid).from('clients').update(patch).eq('id', clientId)
+  if (error) throw new Error(error.message)
+  if (vecchio && !brand.some(x => x.id !== clientId && x.account_id === vecchio)) await db.from('accounts').delete().eq('id', vecchio)
+  revClient(clientId)
+  revalidatePath('/clienti'); revalidatePath('/economics')
+}
+
+/** Il brand esce dal Cliente e ne diventa uno suo, con gli stessi dati fiscali di partenza. Non se ha accordi o fatture e il Cliente ha altri brand. */
+export async function separaBrandDalCliente(clientId: string) {
+  const uid = await requireAdmin()
+  if (!uuidOk(clientId)) throw new Error('Riferimento non valido')
+  const db = createAdminClient()
+  const { data: b, error } = await db.from('clients').select('id, account_id, company_name, display_name, ' + CAMPI_FISCALI.join(', ')).eq('id', clientId).maybeSingle()
+  if (error || !b) throw new Error(error?.message ?? 'Brand non trovato')
+  const riga = b as unknown as Record<string, string | null>
+  const { count } = await db.from('clients').select('id', { count: 'exact', head: true }).eq('account_id', riga.account_id as string)
+  if ((count ?? 0) < 2) throw new Error('È l’unico brand del suo Cliente: non c’è niente da separare')
+  const fatti = await fattiDelBrand(db, clientId)
+  if (fatti.haAccordi || fatti.haFatture) throw new Error('Questo brand ha accordi o fatture sull’anagrafica del Cliente: sposta prima quelli')
+  const nuovo = await db.from('accounts').insert({
+    name: (riga.legal_name || riga.display_name || riga.company_name) as string,
+    ...Object.fromEntries(CAMPI_FISCALI.map(k => [k, riga[k] ?? null])),
+  }).select('id').single()
+  if (nuovo.error) throw new Error(nuovo.error.message)
+  const up = await createActorClient(uid).from('clients').update({ account_id: nuovo.data.id }).eq('id', clientId)
+  if (up.error) throw new Error(up.error.message)
+  revClient(clientId)
+  revalidatePath('/clienti'); revalidatePath('/economics')
 }
 
 /**

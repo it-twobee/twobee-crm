@@ -1,4 +1,4 @@
--- 310 — due clienti, una sola anagrafica fiscale (§585)
+-- 310 — due clienti, una sola anagrafica fiscale (§585, superata dalla 311)
 -- Sartoria Condotti e Condotti & Co sono due clienti (brand, progetti, SMM, PED) ma una sola ragione sociale:
 -- la fattura è una, l'accordo è uno. `fiscal_parent_id` dice chi è il capofila: la fatturazione e l'accordo
 -- stanno lì, l'altro cliente porta il suo lavoro e legge i dati fiscali. Additiva, non riscrive funzioni.
