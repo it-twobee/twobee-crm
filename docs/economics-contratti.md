@@ -292,3 +292,10 @@ Non cambia il conto economico: la riga di ricavo di un accordo condiviso resta u
 porta nessun progetto (§188), e il margine digital toglie i subappalti di **tutti** i
 progetti coperti dall'intero ricavo — a livello di accordo la somma torna.
 Gate: `npx tsx lib/ripartizione.check.ts`.
+
+## §585 — due clienti, una sola anagrafica fiscale (Sartoria Condotti e Condotti & Co)
+- **Il legame** è `clients.fiscal_parent_id` (migration `310_anagrafica_condivisa`): il **capofila** tiene fatture e accordo, il collegato porta brand, progetti, SMM e PED. Un livello solo (lo garantisce un trigger). Lo scrive un admin da scheda cliente → Anagrafica (`collegaAnagrafica`); la ragione sociale o la P.IVA uguali **suggeriscono**, non decidono (`candidatiCapofila`, `lib/client-group.ts`).
+- **L'accordo resta uno**, sul capofila, e copre i progetti di **tutti** i clienti del gruppo con le quote di §531 (parti uguali se non scritte): `progettiDelCliente` offre i progetti del gruppo e `collegaProgettoAccordo` accetta «stesso cliente» = stesso gruppo. L'MRR si conta **una volta**, sul capofila; il collegato non è «da quotare» (eredita il conteggio contratti del capofila nella lista clienti).
+- **Fatture e banca** restano sul capofila: la fattura è una, intestata alla ragione sociale. Il collegato eredita i campi fiscali **vuoti** al collegamento (mai sovrascrive, e si ferma se la P.IVA è diversa).
+- **Non fatto** (volutamente): la quota dell'accordo per cliente non è un MRR separato — è la quota dei suoi progetti nel margine (`accordiDelProgetto`). Riscrivere `sync_client_mrr` per spezzare l'MRR sarebbe un secondo numero da far quadrare col primo.
+- Sposta il progetto «Condotti & Co» sul suo cliente: `scripts/condotti-sposta-progetto.ts` (dry-run, poi `--apply`).

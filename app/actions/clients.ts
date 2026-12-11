@@ -5,6 +5,7 @@ import { createAdminClient, createActorClient } from '@/lib/supabase/admin'
 import { revalidatePath } from 'next/cache'
 import { SUPER_ADMIN_EMAILS, ADMIN_ROLES, canCreateClients } from '@/lib/permissions'
 import { puoCambiareStato, type ClientSegment } from '@/lib/clients'
+import { CAMPI_FISCALI, candidatiCapofila, controllaCollegamento } from '@/lib/client-group'
 import type {
   Client, ClientContact, ClientStakeholder, StakeholderRole,
   ClientType, ClientLabel, PaymentStatus,
@@ -250,6 +251,73 @@ export async function updateClientRecord(clientId: string, patch: ClientPatch) {
   /* §213 — `workspace_hidden` cambia cosa vede un altro portale: senza questa
      la lista operativa continuava a mostrarlo fino alla scadenza della cache. */
   revalidatePath('/workspace/clienti')
+}
+
+/**
+ * §585 — Collega un cliente all'anagrafica fiscale di un altro (due clienti, una sola ragione sociale), o lo scollega.
+ *
+ * Il capofila tiene fatture e accordo; il collegato porta il suo lavoro (brand, progetti, SMM, PED) e legge i dati
+ * fiscali. Al collegamento i campi fiscali **vuoti** del collegato si riempiono da quelli del capofila: due clienti
+ * con la stessa ragione sociale devono dire la stessa cosa, e il riconoscimento di fatture e bonifici li legge da
+ * qui. Un dato fiscale **diverso** non si sovrascrive: si ferma e lo si dice, perché dietro c'è quasi sempre
+ * un'altra società. Non tocca contratti né fatture: quelli restano dove sono.
+ */
+export async function collegaAnagrafica(clientId: string, capofilaId: string | null) {
+  const uid = await requireAdmin()
+  const uuid = /^[0-9a-f-]{36}$/i
+  if (!uuid.test(clientId) || (capofilaId !== null && !uuid.test(capofilaId))) throw new Error('Cliente non valido')
+  const db = createAdminClient()
+  const { data: tutti, error } = await db.from('clients').select('id, fiscal_parent_id, ' + CAMPI_FISCALI.join(', '))
+  if (error) throw new Error(error.message)
+  const righe = (tutti ?? []) as unknown as ({ id: string; fiscal_parent_id: string | null } & Record<string, string | null>)[]
+  const rifiuto = controllaCollegamento(clientId, capofilaId, righe)
+  if (rifiuto) throw new Error(rifiuto)
+
+  const patch: Record<string, unknown> = { fiscal_parent_id: capofilaId }
+  if (capofilaId) {
+    const figlio = righe.find(r => r.id === clientId)!, capo = righe.find(r => r.id === capofilaId)!
+    const norm = (v: string | null | undefined) => (v ?? '').replace(/\s+/g, '').toLowerCase()
+    if (figlio.piva && capo.piva && norm(figlio.piva) !== norm(capo.piva)) throw new Error('La partita IVA è diversa da quella del capofila: non sono la stessa società')
+    for (const k of CAMPI_FISCALI) if (!String(figlio[k] ?? '').trim() && String(capo[k] ?? '').trim()) patch[k] = capo[k]
+  }
+  const { error: e2 } = await createActorClient(uid).from('clients').update(patch).eq('id', clientId)
+  if (e2?.code === '42703') throw new Error('Esegui prima la migration dell\'anagrafica condivisa (§585)')
+  if (e2) throw new Error(e2.message)
+
+  revClient(clientId)
+  if (capofilaId) revClient(capofilaId)
+  revalidatePath('/clienti')
+  revalidatePath('/economics')
+}
+
+export type StatoAnagraficaCondivisa = {
+  capofila: { id: string; nome: string } | null
+  collegati: { id: string; nome: string }[]
+  /** a chi si può collegare: i clienti che non sono collegati a nessuno e non hanno collegati; `suggerito` = stessa P.IVA o ragione sociale */
+  scelte: { id: string; nome: string; suggerito: boolean }[]
+}
+
+/** §585 — com'è collegata l'anagrafica di un cliente, e a chi la si può collegare */
+export async function statoAnagraficaCondivisa(clientId: string): Promise<StatoAnagraficaCondivisa | null> {
+  await requireAdmin()
+  if (!/^[0-9a-f-]{36}$/i.test(clientId)) return null
+  const { data, error } = await createAdminClient().from('clients').select('id, company_name, display_name, legal_name, piva, fiscal_parent_id, is_internal, client_label')
+  if (error) return null // migration non applicata: la sezione non compare
+  const righe = (data ?? []) as { id: string; company_name: string; display_name: string | null; legal_name: string | null; piva: string | null; fiscal_parent_id: string | null; is_internal: boolean | null; client_label: string }[]
+  const me = righe.find(r => r.id === clientId)
+  if (!me) return null
+  const nome = (r: typeof righe[number]) => r.display_name || r.company_name
+  const capi = new Set(righe.filter(r => r.fiscal_parent_id).map(r => r.fiscal_parent_id as string))
+  const suggeriti = new Set(candidatiCapofila(me, righe))
+  const collegati = righe.filter(r => r.fiscal_parent_id === clientId)
+  return {
+    capofila: me.fiscal_parent_id ? { id: me.fiscal_parent_id, nome: nome(righe.find(r => r.id === me.fiscal_parent_id) ?? me) } : null,
+    collegati: collegati.map(r => ({ id: r.id, nome: nome(r) })),
+    scelte: collegati.length || me.fiscal_parent_id ? [] : righe
+      .filter(r => r.id !== clientId && !r.fiscal_parent_id && !r.is_internal && r.client_label !== 'perso')
+      .map(r => ({ id: r.id, nome: nome(r), suggerito: suggeriti.has(r.id) }))
+      .sort((a, b) => Number(b.suggerito) - Number(a.suggerito) || a.nome.localeCompare(b.nome, 'it')),
+  }
 }
 
 /**

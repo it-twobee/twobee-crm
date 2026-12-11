@@ -182,6 +182,8 @@ export interface Client {
   display_name?: string | null
   /** §24: ragione sociale legale — fatture, preventivi, documenti fiscali. */
   legal_name?: string | null
+  /** §585: capofila dell'anagrafica fiscale condivisa (fatture e accordo stanno lì). */
+  fiscal_parent_id?: string | null
   /** Diciture con cui i bonifici del cliente compaiono in banca (migration `clienti_nomi_banca`). */
   bank_aliases?: string[] | null
   mrr: number

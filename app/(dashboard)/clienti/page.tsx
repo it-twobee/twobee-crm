@@ -130,7 +130,8 @@ export default async function ClientiPage() {
         oneOff: sold.filter(x => x.billing === 'one_off').reduce((t, x) => t + n(x.amount), 0),
         // di quel lavoro a corpo, quanto deve ancora entrare
         oneOffOpen: openInst.reduce((t, i) => t + n(i.amount), 0),
-        contracts: sold.length,
+        // §585 — un cliente con l'anagrafica condivisa non è «da quotare»: l'accordo è quello del capofila
+        contracts: sold.length || (c.fiscal_parent_id ? ((streams ?? []) as S[]).filter(x => x.client_id === c.fiscal_parent_id && x.status !== 'bozza').length : 0),
         quoted: sold.filter(x => x.billing === 'one_off').length,
         // §177: senza rate e senza righe di mese lo stato pagamenti non è
         // calcolabile — il valore in colonna è un residuo, e va detto

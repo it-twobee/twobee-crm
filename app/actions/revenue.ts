@@ -9,6 +9,7 @@ import {
 } from '@/lib/pl-realign'
 import { shiftMonth, monthLabel } from '@/lib/pl'
 import { canValidate, canUnvalidate, type StreamState } from '@/lib/stream-validation'
+import { gruppoDi } from '@/lib/client-group'
 
 const PL_PATH = '/economics'
 
@@ -382,10 +383,21 @@ export type { RevenueStream }
    percentuali e, se scritte, devono fare 100% su tutti i progetti scelti. Nessuna
    quota = parti uguali. Un solo progetto = l'accordo sta lì per intero. */
 /** I progetti di un cliente (non eliminati): per scegliere quale collegare a un accordo. */
+/** gli id del gruppo fiscale di un cliente: il capofila e i collegati (lui solo, se non è collegato a nessuno) */
+async function idGruppo(db: ReturnType<typeof createAdminClient>, clientId: string): Promise<string[]> {
+  const { data, error } = await db.from('clients').select('id, fiscal_parent_id')
+  // senza la colonna (migration non applicata) il gruppo è il cliente stesso: com'era
+  if (error) return [clientId]
+  return gruppoDi(clientId, (data ?? []) as { id: string; fiscal_parent_id: string | null }[])
+}
+
 export async function progettiDelCliente(clientId: string): Promise<{ id: string; name: string; status: string | null }[]> {
   await requireAdmin()
   if (!/^[0-9a-f-]{36}$/i.test(clientId)) return []
-  const { data, error } = await createAdminClient().from('projects').select('id, name, status').eq('client_id', clientId).is('deleted_at', null).order('name')
+  /* §585 — un accordo può coprire i progetti di tutti i clienti che condividono l'anagrafica fiscale
+     (Sartoria Condotti e Condotti & Co): si offrono i progetti dell'intero gruppo. */
+  const gruppo = await idGruppo(createAdminClient(), clientId)
+  const { data, error } = await createAdminClient().from('projects').select('id, name, status').in('client_id', gruppo).is('deleted_at', null).order('name')
   return error ? [] : ((data ?? []) as { id: string; name: string; status: string | null }[])
 }
 
@@ -515,7 +527,9 @@ export async function collegaProgettoAccordo(projectId: string, streamId: string
     db.from('projects').select('client_id').eq('id', projectId).maybeSingle(),
     db.from('revenue_streams').select('client_id, project_id').eq('id', streamId).maybeSingle(),
   ])
-  if (!p?.client_id || p.client_id !== s?.client_id) throw new Error('Il progetto e l\'accordo devono essere dello stesso cliente')
+  if (!p?.client_id || !s?.client_id) throw new Error('Il progetto e l\'accordo devono essere dello stesso cliente')
+  // §585 — «stesso cliente» vuol dire stessa anagrafica fiscale: i progetti di un cliente collegato valgono
+  if (!(await idGruppo(createAdminClient(), s.client_id as string)).includes(p.client_id as string)) throw new Error('Il progetto e l\'accordo devono essere dello stesso cliente o di clienti con la stessa anagrafica fiscale')
 
   const { data: bridge } = await db.from('revenue_stream_projects').select('project_id, share_pct').eq('stream_id', streamId)
   const cur = (bridge ?? []) as { project_id: string; share_pct: number | string | null }[]

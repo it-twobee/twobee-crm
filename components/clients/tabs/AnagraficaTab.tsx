@@ -6,6 +6,7 @@ import { Plus, Loader2, Trash2, Pencil, Save, X, Check, Building2, Receipt, User
 import { getInitials } from '@/lib/utils'
 import { segmentOf, SEGMENT_LABEL, SEGMENT_HINT, type ClientSegment } from '@/lib/clients'
 import { toast } from 'sonner'
+import { AnagraficaCondivisa } from '@/components/clients/AnagraficaCondivisa'
 import {
   updateClientRecord, createClientContact, updateClientContact, deleteClientContact,
   saveClientStakeholder, deleteClientStakeholder, setClientTeam, setClientSegment,
@@ -200,6 +201,7 @@ export function AnagraficaTab({
           {!hideEconomics && <Field label="Ragione Sociale" value={client.legal_name} editMode={editAzienda}>
             <Input label="Ragione sociale" value={form.legal_name ?? ''} onChange={(v) => setForm((p) => ({ ...p, legal_name: v }))} placeholder="es. Seven Holding S.r.l." />
           </Field>}
+          {!hideEconomics && <AnagraficaCondivisa clientId={client.id} canEdit />}
           {!hideEconomics && <Field label="Nomi in banca" value={client.bank_aliases === undefined ? 'migration non ancora applicata' : (client.bank_aliases ?? []).join(', ')} editMode={editAzienda && client.bank_aliases !== undefined}>
             <Input label="Nomi in banca" value={(form.bank_aliases ?? []).join(', ')} onChange={(v) => setForm((p) => ({ ...p, bank_aliases: v.split(',').map((x) => x.trim()).filter(Boolean) }))} placeholder="es. SVN HOLDING, Seven Group — come compare nei bonifici" />
           </Field>}
