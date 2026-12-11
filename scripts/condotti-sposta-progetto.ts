@@ -27,12 +27,10 @@ async function main() {
   if (p.data.client_id === A) { console.log('Già al suo posto.'); return }
   if (p.data.client_id !== DA) throw new Error('Il progetto non è sul cliente atteso: mi fermo')
   const t = await db.from('tasks').select('id', { count: 'exact', head: true }).eq('project_id', PROGETTO)
-  const ch = await db.from('chat_channels').select('id', { count: 'exact', head: true }).eq('project_id', PROGETTO)
-  console.log(`  task da riallineare: ${t.count ?? 0} · canali: ${ch.count ?? 0}`)
+  console.log(`  task da riallineare: ${t.count ?? 0}`)
   if (!APPLY) { console.log('\nDry-run: niente scritto. Rilancia con --apply.'); return }
   for (const [tab, q] of [['projects', db.from('projects').update({ client_id: A }).eq('id', PROGETTO)],
-    ['tasks', db.from('tasks').update({ client_id: A }).eq('project_id', PROGETTO)],
-    ['chat_channels', db.from('chat_channels').update({ client_id: A }).eq('project_id', PROGETTO)]] as const) {
+    ['tasks', db.from('tasks').update({ client_id: A }).eq('project_id', PROGETTO)]] as const) {
     const r = await q
     if (r.error) throw new Error(`${tab}: ${r.error.message}`)
     console.log(`  ${tab}: ok`)
